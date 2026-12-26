@@ -66,7 +66,13 @@ void musica_nivel(float n);         /* volumen de la musica 0..1 (opcion de musi
 #define MUSICA_PISTA_EXTRA8 84
 #define MUSICA_AVANCE_EXTRA8 85
 #define MUSICA_MARCA_RC4 0x36334352u       /* 'RC36' */
-#define MUSICA_ES_EXTRA(k) ((unsigned)((k) - MUSICA_TEMA_EXTRA) <= MUSICA_TEMA_EXTRA8 - MUSICA_TEMA_EXTRA)   /* con tarjeta y avance propios (29..36) */
+/* (Rev 2.15.85) la tarjeta 22, detras de la 21: tema 37, MUS86.ADP y avance MUS87.ADP (BLOSTEANDO LA CIUDAD, del usuario,
+   tools/menu_tema.py --sitio 21), marca 'RC37' en el primer campo libre de MUSICA0 (MUSICA1 ya tiene los cuatro): la novena de la seccion */
+#define MUSICA_TEMA_EXTRA9 37
+#define MUSICA_PISTA_EXTRA9 86
+#define MUSICA_AVANCE_EXTRA9 87
+#define MUSICA_MARCA_RC5 0x37334352u       /* 'RC37' */
+#define MUSICA_ES_EXTRA(k) ((unsigned)((k) - MUSICA_TEMA_EXTRA) <= MUSICA_TEMA_EXTRA9 - MUSICA_TEMA_EXTRA)   /* con tarjeta y avance propios (29..37) */
 int musica_pista_tema(int k);       /* pista de carrera del tema k del selector (k; el 28, la 67; el 29, la 70; el 30, la 72) */
 int musica_avance_tema(int k);      /* pista del avance del tema k (0x21 + k; el 29, la 71; el 30, la 73; el 28 no tiene) */
 int musica_tema_pista(int n);       /* al reves (la 67: el 28; la 70: el 29; la 72: el 30) */

@@ -706,44 +706,69 @@ def moto_al_disco(D, W, informe):
 
 
 def cancion_al_disco(D, W, informe):
-    """(Rev 2.15.79) KANEDABLOST, la cancion de BlostKira Bike (del autor, en el paquete cifrado), en un disco de RetroCars con la seccion de
-    canciones de la 2.15.71 (siete tarjetas): su tarjeta en MENU.DAT (tools/menu_tema.py --sitio 20) y MUS84 / MUS85. Todo o nada"""
+    """las canciones del autor que van en el paquete cifrado, en un disco de RetroCars con la seccion de canciones de la 2.15.71 (siete
+    tarjetas): (Rev 2.15.79) KANEDABLOST y (Rev 2.15.85) BLOSTEANDO LA CIUDAD, cada una con su tarjeta en MENU.DAT (tools/menu_tema.py
+    --sitio 20 y 21) y sus MUSnn. Cada una, todo o nada; sin una no entra la siguiente"""
+    import menu_tema as mt
+    return all(una_cancion(D, W, informe, *c) for c in (
+        (20, CANCION, 'KANEDABLOST', ('MUSICA1', 10, mt.MARCA_19), ('MUSICA1', 11, mt.MARCA_20)),
+        (21, ['MUS86.ADP', 'MUS87.ADP'], 'BLOSTEANDO LA CIUDAD', ('MUSICA1', 11, mt.MARCA_20), ('MUSICA0', 8, mt.MARCA_21))))
+
+
+def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
     if not os.path.isfile(PAQUETE): return False
-    import menu_musica, menu_tema, paquete_rc, retrocars_iso
-    m = os.path.join(D, 'MENU.DAT'); M = menu_musica.Dat(m); q = M.pan[M.p('MUSICA1')]
-    puesta = q[11] == menu_tema.MARCA_20
-    if q[10] != menu_tema.MARCA_19: return False              # (sin las otras tarjetas no hay donde ponerla)
-    if puesta and all(os.path.isfile(os.path.join(D, f)) for f in CANCION): return True
+    import menu_musica, paquete_rc, retrocars_iso
+    m = os.path.join(D, 'MENU.DAT'); M = menu_musica.Dat(m); hay = lambda x: M.pan[M.p(x[0])][x[1]] == x[2]
+    puesta = hay(marca); car = 'caratula%d.png' % sitio; reg = 'cancion%d.txt' % sitio
+    if not hay(previa): return False                          # (sin las otras tarjetas no hay donde ponerla)
+    if puesta and all(os.path.isfile(os.path.join(D, f)) for f in pistas): return True
     t = os.path.join(W, 'cancion')
     if os.path.isdir(t): shutil.rmtree(t)
     os.makedirs(t)
     for c in paquete_rc.CERRADURAS:
         if os.path.isfile(os.path.join(D, c[0])): shutil.copyfile(os.path.join(D, c[0]), os.path.join(t, c[0]))
-    try: paquete_rc.saca(PAQUETE, t, CANCION + ['caratula20.png'])
-    except paquete_rc.Fallo as e: informe('AVISO: %s (tu disco se queda sin KANEDABLOST)' % e); shutil.rmtree(t); return False
+    try: paquete_rc.saca(PAQUETE, t, pistas + [car])
+    except paquete_rc.Fallo as e: informe('AVISO: %s (tu disco se queda sin %s)' % (e, nombre)); shutil.rmtree(t); return False
     bien = True
     if not puesta:
-        with open(os.path.join(W, 'registro', 'cancion.txt'), 'w', encoding='utf-8', errors='replace') as log:
-            bien = not subprocess.run([sys.executable, os.path.join(o2.TOOLS, 'menu_tema.py'), m, t, '--sitio', '20', '--caratula', os.path.join(t, 'caratula20.png')],
+        with open(os.path.join(W, 'registro', reg), 'w', encoding='utf-8', errors='replace') as log:
+            bien = not subprocess.run([sys.executable, os.path.join(o2.TOOLS, 'menu_tema.py'), m, t, '--sitio', str(sitio), '--caratula', os.path.join(t, car)],
                                       stdout=log, stderr=subprocess.STDOUT).returncode
     if bien:
-        for f in CANCION + ([] if puesta else ['MENU.DAT']): os.replace(os.path.join(t, f), os.path.join(D, f))
-        retrocars_iso.carrusel(m, D, informe)                 # (hecho desde la ISO: solo las canciones que haya)
-        informe('== KANEDABLOST, la cancion de BlostKira Bike, en la seccion RETROCARS')
-    else: informe('AVISO: no se pudo anadir KANEDABLOST (ver registro/cancion.txt): la seccion se queda como estaba')
+        for f in pistas + ([] if puesta else ['MENU.DAT']): os.replace(os.path.join(t, f), os.path.join(D, f))
+        retrocars_iso.carrusel(m, D, informe if sitio == 21 else lambda *x: None)   # (hecho desde la ISO: solo las canciones que haya)
+        informe('== %s, en la seccion RETROCARS de la musica' % nombre)
+    else: informe('AVISO: no se pudo anadir %s (ver registro/%s): la seccion se queda como estaba' % (nombre, reg))
     shutil.rmtree(t, ignore_errors=True); return bien
 
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT']   # y CURSO / TAPD
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
 
+# (Rev 2.15.85) etapas del juego que tools/pak_union.py dejo sueltas: comprimidas sin perdida, solo si el disco no cabe. En
+# marcha tardan mas en cargar (Flycast: SEG08 de 6,3 a 9,0 s; SEG13 de 9,2 a 11,0): solo las que quedan por debajo de los 9,2 s que ya
+# tardaba la SEG13 sin comprimir. La SEG46 tampoco: llena el hueco de etapa y no le queda ventana de lectura (comun/gd.c zdef_lee)
+ETAPAS_ZDEF = (['SEG08.DAT', 'SEG41.DAT'], ['SEG22.DAT', 'SEG29.DAT'])
+
+
+def etapas_z(k):
+    def f(D, informe):
+        import zdef
+        L = [f for f in ETAPAS_ZDEF[k] if os.path.isfile(os.path.join(D, f))]
+        if L: zdef.carpeta(D, L, informe=lambda l: informe('  etapas comprimidas sin perdida: ' + l))
+    return f
+
 
 def madrid_quita(D):
     """(Rev 2.15.82) lo que dejo madrid_al_disco en unos datos cortados a medias: tools/regenera.py no lo entiende"""
-    import zdef
     for f in MADRID:
         if os.path.isfile(os.path.join(D, f)): os.remove(os.path.join(D, f))
-    for f in [os.path.join(D, x) for x in MADRID_ZDEF]:
+    suelta(D, MADRID_ZDEF + sum(ETAPAS_ZDEF, []))
+
+
+def suelta(D, nombres):
+    import zdef
+    for f in [os.path.join(D, x) for x in nombres]:
         if not os.path.isfile(f): continue
         with open(f, 'rb') as q: b = q.read()
         if b[:4] == b'ZDEF':
@@ -755,7 +780,7 @@ def madrid_al_disco(D, W, informe):
     de D, aparte (W/madrid), y solo si todo sale bien pasa al disco. Si ya esta la de esta revision, nada"""
     import madrid, zdef
     if madrid.version_de(D) == madrid.VERSION and all(os.path.isfile(os.path.join(D, f)) for f in MADRID): informe('  MADRID DREAM: ya es la de esta revision'); return True
-    informe('== MADRID DREAM, de dia y de noche (tools/madrid.py)')
+    informe('== MADRID DREAM, de dia y de noche (tools/madrid.py)'); suelta(D, sum(ETAPAS_ZDEF, []))   # (saca texturas de las etapas)
     t = os.path.join(W, 'madrid')
     if os.path.isdir(t): shutil.rmtree(t)
     os.makedirs(t); reg = os.path.join(W, 'registro', 'madrid.txt'); t0 = time.time()
@@ -779,7 +804,7 @@ def graba(car, primero, ip, D, t0, informe):
         if p >= ultimo[0] + 10: ultimo[0] = p; informe('  track03: %d %%' % p)
     import musica_frec
     # (Rev 2.15.79) con la moto y su cancion, los discos con todas las canciones se pasan unos 4,3 MB: solo si no cabe, y en este orden
-    for apuro in (musica_frec.silencios, musica_frec.remaster, None):
+    for apuro in (etapas_z(0), etapas_z(1), musica_frec.silencios, musica_frec.remaster, None):
         try: gdi.escribe(car, primero, ip, D, progreso=progreso, informe=informe); break
         except gdi.NoCabe as e:
             if apuro is None: raise

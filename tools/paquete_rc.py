@@ -27,8 +27,8 @@ VUELTAS = 200000
 CERRADURAS = [('PARAM.DAT', 'conv_param.py', 'fichero'), ('SALIDA.DAT', 'conv_salida.py', 'dir'), ('FAROS.DAT', 'conv_faros.py', 'fichero')]
 COCHES = ['COCHE%d%s.DAT' % (k, l) for k in (10, 11, 12, 13, 14) for l in ('', 'L')] + ['COCHE08.DAT']   # (Rev 2.15.79: la 8, BlostKira Bike)
 SONIDOS = ['BARIE.DAT', 'BSFX.DAT', 'DLSFX.DAT', 'ECSFX.DAT', 'KITT.DAT', 'KSFX.DAT', 'KTURB.DAT', 'MSFX.DAT', 'MTURB.DAT', 'SALTO.DAT', 'VDESP.DAT', 'VSFX.DAT', 'VSILB.DAT', 'VUELO.DAT']
-CANCIONES = ['MUS%d.ADP' % k for k in range(78, 86)]   # las del autor: NEON COAST OVERDRIVE, COASTAL DRIVE-A, PULSE BLOSTE KNIGHT y KANEDABLOST
-RECURSOS = ['logo.png', 'titulo.png', 'titulo.json', 'caratula18.png', 'caratula19.png', 'caratula20.png']
+CANCIONES = ['MUS%d.ADP' % k for k in range(78, 88)]   # las del autor: NEON COAST OVERDRIVE, COASTAL DRIVE-A, PULSE BLOSTE KNIGHT, KANEDABLOST y BLOSTEANDO LA CIUDAD
+RECURSOS = ['logo.png', 'titulo.png', 'titulo.json', 'caratula18.png', 'caratula19.png', 'caratula20.png', 'caratula21.png']
 NUNCA = ['COCHE07.DAT', 'COCHE09.DAT', 'COCHE09L.DAT', 'MUS67.ADP'] + ['MUS%d.ADP' % k for k in range(70, 78)]   # de otros juegos o de terceros
 
 
@@ -205,7 +205,9 @@ def cambia(ruta, nuevos, I, informe=print):
     """(Rev 2.15.80) el paquete con otros ficheros propios sin huecos (rutas en `nuevos`) y todo lo demas tal cual: volver a crearlo desde los
     abiertos rehace los mapas de reflejo, que pierden algo cada vez"""
     v = {os.path.basename(r): r for r in nuevos}; cab, fs = contenido(ruta, llaves_dir(I))
-    for n in v:
+    for n in v:                                              # (Rev 2.15.85: tambien uno nuevo, si es de las listas de lo propio)
+        if n not in fs and n in SONIDOS + CANCIONES + RECURSOS:
+            cab['ficheros'].append([n, 'recursos' if n in RECURSOS else 'datos']); fs[n] = (None, b'')
         if n not in fs or cab['huecos'].get(n): raise Fallo('%s no esta en el paquete o tiene huecos' % n)
         with open(v[n], 'rb') as f: fs[n] = (fs[n][0], f.read())
     trozos = io.BytesIO(); L = []

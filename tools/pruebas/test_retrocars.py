@@ -178,7 +178,7 @@ def test_temas_retrocars():
     d = {k: int(v.rstrip('u'), 0) for k, v in re.findall(r'#define (MUSICA_\w+) (0x[0-9A-Fa-f]+u?|\d+)\b', h)}
     antes = dict(vars(mt))
     try:
-        for sitio, t, m in ((17, 'EXTRA5', 'MUSICA_MARCA_RC'), (18, 'EXTRA6', 'MUSICA_MARCA_RC2'), (19, 'EXTRA7', 'MUSICA_MARCA_RC3')):
+        for sitio, t, m in ((17, 'EXTRA5', 'MUSICA_MARCA_RC'), (18, 'EXTRA6', 'MUSICA_MARCA_RC2'), (19, 'EXTRA7', 'MUSICA_MARCA_RC3'), (20, 'EXTRA8', 'MUSICA_MARCA_RC4'), (21, 'EXTRA9', 'MUSICA_MARCA_RC5')):
             mt.configura(sitio)
             assert (16 + mt.TEMA, mt.PISTA, mt.PISTA_AVANCE, mt.MARCA) == (d['MUSICA_TEMA_' + t], d['MUSICA_PISTA_' + t], d['MUSICA_AVANCE_' + t], d[m])
     finally: vars(mt).update(antes)

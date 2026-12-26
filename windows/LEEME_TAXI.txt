@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.84, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.85, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,8 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.85) BLOSTEANDO LA CIUDAD, la novena cancion de la seccion RETROCARS de ELEGIR MUSICA, con su tarjeta: se anade a los discos
+2.15.71 o posteriores. Para hacerle sitio se comprimen sin perdida algunas etapas; no se quita ninguna cancion.
 (Rev 2.15.84) MADRID DREAM: Puerta de Alcala, Cibeles y Neptuno mucho mayores, con las figuras rehechas, y el horizonte cerrado con terreno
 y siluetas de la ciudad, sin huecos blancos. Un disco 2.15.82 o 2.15.83 recibe la etapa nueva.
 (Rev 2.15.83) MADRID DREAM pasa a 10,5 km y es la primera etapa de OUTRUN: en la tarjeta OUTRUN2, arriba / abajo elige MADRID DIURNO,

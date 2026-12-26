@@ -12,7 +12,7 @@ la ISO de PS2"). Lo usa windows/outrun_taxi.py; tambien a mano:
    - PARAM.DAT (las camaras de cada coche) y TRAFC.DAT (la caja de choque del Ecto-1);
    - MVTS.VQV: la pelicula del titulo con la fila RetroCars.
   <recursos/>: logo.png, titulo.png (solo la fila "RetroCars": lo demas del logotipo sale de tu ISO), caratula18.png,
-  caratula19.png, caratula20.png y titulo.json (el sitio del logotipo en cada cuadro: tools/titulo_retrocars.py). Son del autor y van en el paquete cifrado.
+  caratula19.png, caratula20.png, caratula21.png y titulo.json (el sitio del logotipo en cada cuadro: tools/titulo_retrocars.py). Son del autor y van en el paquete cifrado.
   --canciones: una carpeta con las canciones que NO van en el paquete (CANCIONES, abajo), en mp3 o wav. Las que falten no salen
   en el selector: ni la tarjeta ni la fila."""
 import os, shutil, struct, subprocess, sys
@@ -25,7 +25,7 @@ NOMBRES = [(12, 'PONTIAC FIREBIRD', None, '550 BARCHETTA'), (10, 'DELOREAN DMC-1
            (7, 'CRAZY TAXI', 'TAXI', None)]
 # las canciones de terceros: no van en el paquete. (pista, sitio de tools/menu_tema.py, nombre del fichero en --canciones, frecuencia)
 CANCIONES = [(70, 13, 'splash_wave_remaster', 22050), (72, 14, 'knight_rider', 22050), (74, 15, 'power_of_love', 22050), (76, 16, 'ghostbusters', 22050)]
-RC_PISTAS = [(12, 67), (14, 72), (15, 74), (16, 76), (17, 78), (18, 80), (19, 82), (20, 84)]   # tarjeta de la seccion RETROCARS -> su pista (comun/menu.c RC_TEMAS)
+RC_PISTAS = [(12, 67), (14, 72), (15, 74), (16, 76), (17, 78), (18, 80), (19, 82), (20, 84), (21, 86)]   # tarjeta de la seccion RETROCARS -> su pista (comun/menu.c RC_TEMAS)
 
 
 class Fallo(Exception): pass
@@ -154,7 +154,7 @@ def monta(D, W, R, informe=print, vaina_disco=False, titulo=True):
     _ej(W, 'tabla2', 'retrocars.py', s1, s2, *(vd + ['--emblema', logo, '--blostkira']))
     menu = os.path.join(s1, 'MENU.DAT')
     for f in os.listdir(s2): os.replace(os.path.join(s2, f), os.path.join(s1, f))
-    for s, c in ((17, 'logo.png'), (18, 'caratula18.png'), (19, 'caratula19.png'), (20, 'caratula20.png')):
+    for s, c in ((17, 'logo.png'), (18, 'caratula18.png'), (19, 'caratula19.png'), (20, 'caratula20.png'), (21, 'caratula21.png')):
         t = os.path.join(T, 'tema%d' % s)
         _ej(W, 'tema%d' % s, 'menu_tema.py', menu, t, '--sitio', s, '--caratula', os.path.join(R, c)); shutil.copyfile(os.path.join(t, 'MENU.DAT'), menu)
     carrusel(menu, D, informe)
