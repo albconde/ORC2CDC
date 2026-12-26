@@ -69,7 +69,8 @@ def test_fuentes_del_motor():
     import madrid_mon, madrid_mon2
     class Nada:
         noche = False
-        def __init__(s): s.fuentes = []
+        def __init__(s): s.fuentes, s.mallas, s.verts = [], [], []
+        agranda = madrid.Escena.agranda
         def __getattr__(s, n): return lambda *a, **k: None
     e = Nada(); t = madrid_traza.Traza(); madrid_mon2.neptuno(e, t, madrid.Marco); madrid_mon.cibeles(e, t, madrid.Marco)
     h = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'comun', 'madrid_fuentes.h')).read(); assert h == madrid.cabecera_fuentes(e.fuentes)
@@ -79,3 +80,19 @@ def test_trafico_hasta_el_final():
     """la tabla de trafico propia llega a los 10,5 km (la heredada se quedaba sin coches a los 2,8)"""
     q = madrid.trafico(bytes(644)); r = [struct.unpack_from('<H10B', q, 12 * k) for k in range(8)]; n = [x[0] for x in r].index(0xFFFF)
     assert len(q) == 644 and all(x[3] >= 4 and x[4] >= 10 for x in r[:n]) and r[n - 1][0] > 1200 and [x[0] for x in r[:n]] == sorted(x[0] for x in r[:n])
+
+
+def test_fondo_cierra_el_horizonte():
+    """(Rev 2.15.84) la silueta rodea la calle: curvas cerradas, a mas de 130 m del eje y a menos de 260, en todo el recorrido"""
+    import madrid_fondo as mf
+    t = madrid_traza.Traza(); X, Z, G, F, dc, ic, S, C, T = mf.campo(t, [[t.p(700, 30)[[0, 2]], t.p(710, 30)[[0, 2]], t.p(710, 40)[[0, 2]]]]); L = mf.curvas(X, Z, F); assert L and all(c for _, c in L)
+    P = np.concatenate([p for p, _ in L]); d = T.query(P)[0]; assert d.min() > 130 and d.max() < 260
+    fuera = max(L, key=lambda q: np.ptp(q[0], 0).max())[0]; E = C[:, [0, 2]]; assert (fuera.min(0) < E.min(0)).all() and (fuera.max(0) > E.max(0)).all()
+
+
+def test_fuentes_lejos_de_la_calzada():
+    """(Rev 2.15.84) Cibeles y Neptuno al doble, y sin pisar la acera"""
+    import madrid_mon
+    t = madrid_traza.Traza(); S = np.arange(-t.atras, t.largo, 1.0); C = np.array([t.p(s)[[0, 2]] for s in S]); an = np.array([t.ancho(s) for s in S])
+    for s, r in ((1416, 36.1), (1908, 36.0)):
+        M = madrid_mon.aparta(t, madrid.Marco(t.p(s, 53 if s < 1500 else -55), t.rumbo(s)), madrid.Marco, r); assert (np.hypot(*(C - M.o).T) - an).min() > r + 2.5

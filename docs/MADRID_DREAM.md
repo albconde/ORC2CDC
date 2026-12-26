@@ -65,11 +65,20 @@ Puerta de Alcala 43,97 x 21,95 m; Telefonica 89,3 m; Edificio Espana 117 m; Torr
 torres de 60 m y cupula de 73; Puerta de Europa 114 m y 15 grados; Cristal 249, Moeve 248, PwC 236, Emperador 224 y
 Caleido 181 m. Las Cuatro Torres y Caleido van en arco en la meta (en Madrid estan en fila) para que se vean al acabar.
 
-## Comprobado (Rev 2.15.83)
-Solo en Flycast: recorridos enteros de dia y de noche con el piloto automatico (10,5 km, control intermedio a los 65 s, tunel y paso a
-PALM BEACH sin pantalla de carga), la campana hasta dos metas (por la izquierda y por la derecha), los menus de dia, de noche y SIN
-MADRID, y la etapa suelta. Memoria: RAM libre >= 700 KB; VRAM libre 450 KB (dia) y 363 KB (noche) en la zona del curso, 0 texturas
-rebajadas. El GD-ROM queda con 0,2 MB libres. **Sin comprobar**: la consola de verdad, los cuadros por segundo y Windows real.
+## Monumentos y horizonte (Rev 2.15.84)
+- La Puerta de Alcala va a 2,5 veces su tamano sobre un zocalo de dos gradas. Cibeles esta por fuera de la curva, delante de su palacio
+  (que se retira 80 m), y Neptuno 60 m antes: son los sitios que mas tiempo quedan dentro del plano de la camara. Las figuras son
+  cuerpos de seccion eliptica (`madrid_mon.bulto`); `Escena.agranda` escala un grupo entero, con sus chorros, y `aparta` lo separa de
+  la acera.
+- `tools/madrid_fondo.py` cierra el horizonte: terreno en losas de 40 m por debajo de la calle y una silueta de 40 m de alto (casas,
+  torres o arboles; de noche, con ventanas encendidas) en la curva de nivel de 150 m a la calle y 45 m a los monumentos.
+
+## Comprobado (Rev 2.15.84)
+Solo en Flycast: el recorrido entero de dia y de noche con el piloto automatico, el paso a PALM BEACH y la etapa suelta de dia en la
+meta. 0 texturas rebajadas; VRAM libre 420 KB (dia) y 333 KB (noche) en la zona del curso; GD-ROM con 118 KB libres. En 417 vistas
+desde la calzada no queda cielo por debajo del horizonte salvo en los ultimos 350 m, que tapa la escena de meta. Como la silueta
+tapa lo de detras, cada seccion dibuja de media el 15 % de las tiras (46 % en la 2.15.83); 296 vistas al azar salen identicas con y
+sin las listas. **Sin comprobar**: la consola de verdad, los cuadros por segundo y Windows real.
 
 ## En el programa de Windows (Rev 2.15.82)
 `madrid_al_disco` (windows/outrun_taxi.py) lanza `tools/madrid.py` sobre los datos ya convertidos, aparte, y solo si todo sale bien

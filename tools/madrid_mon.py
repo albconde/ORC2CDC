@@ -22,6 +22,31 @@ def estatua(e, M, x, z, y, h, tex='bronce', ancho=1.0):
         e.prisma(tex, circulo(M, x, z, r0 * h * ancho, n), M.y + y + a * h, M.y + y + b * h, 2, 2, pol2=circulo(M, x, z, r1 * h * ancho, n))
 
 
+def bulto(e, tex, M, eje, n=7, tono=1.0):
+    """un cuerpo de seccion eliptica a lo largo de un eje cualquiera: eje = [(x, y, z, radio en x, radio en el otro), ...]"""
+    E = np.array(eje, float); A = np.arange(n + 1) * 2 * np.pi / n; an = []
+    for i, q in enumerate(E):
+        d = E[min(i + 1, len(E) - 1), :3] - E[max(i - 1, 0), :3]; d /= np.linalg.norm(d) + 1e-9; u = np.array([1.0, 0, 0]) - d * d[0]; u /= np.linalg.norm(u) + 1e-9; w = np.cross(d, u); an.append([q[:3] + u * np.cos(a) * q[3] + w * np.sin(a) * q[4] for a in A])
+    from madrid import luz
+    for i in range(len(E) - 1):
+        P, C, UV = [], [], []
+        for k in range(n + 1):
+            for j in (i, i + 1):
+                N = an[j][k] - E[j, :3]; N = N / (np.linalg.norm(N) + 1e-9); W = M.p(*an[j][k]) - M.p(*E[j, :3]); W = W / (np.linalg.norm(W) + 1e-9); P.append(M.p(*an[j][k])); UV.append((k / n * 2, j)); C.append(luz(W) * tono * (.86 + .14 * N[1]))
+        e.tira(tex, P, UV, C)
+
+
+def rueda(e, tex, M, x, y, z, r, g=.18):
+    """rueda de carro, de canto en x: llanta, cubo y seis radios"""
+    A = np.arange(13) * np.pi / 6
+    for r0, r1 in ((r * .8, r), (0, r * .24)):
+        for s in (-1, 1): e.tira(tex, [M.p(x + s * g, y + q * np.sin(a), z + q * np.cos(a)) for a in A for q in (r0, r1)], [(i / 3, k) for i in range(13) for k in (0, 1)], (.94, .92, .88))
+        e.tira(tex, [M.p(x + s * g, y + r1 * np.sin(a), z + r1 * np.cos(a)) for a in A for s in (-1, 1)], [(i / 3, k) for i in range(13) for k in (0, 1)], (.7, .69, .68))
+    for a in A[:12:2]:
+        c, s = np.cos(a), np.sin(a); h = r * .06
+        for q in (-1, 1): e.tira(tex, [M.p(x + q * g, y + b * s + k * h * c, z + b * c - k * h * s) for b in (0, r * .85) for k in (-1, 1)], [(0, 0), (0, 1), (1, 0), (1, 1)], (.86, .84, .8))
+
+
 def explanada(e, M, x0, x1, z0, z1, tex=(30, 65), h=.02, t=None):
     """suelo de los edificios que quedan mas alla del terreno de la calle; con t, sin las losas que pisarian la calzada"""
     n = max(1, round((x1 - x0) / 20)); m = max(1, round((z1 - z0) / 20)); e.nodo(9)
@@ -42,7 +67,7 @@ def pasillo(t, s0, s1, l0, l1):
 
 def alcala_en(e, M, k=1.0):
     """la Puerta de Alcala en el marco M (madrid_mon2.glorieta la pone en el centro de la rotonda)"""
-    e.nodo(9); W = 22; D = 5; S = M
+    e.nodo(12); W = 22; D = 5; S = M
     class Esc:                                                  # algo mayor que la de verdad: se ve de lejos
         y = S.y; ang = S.ang
         q = staticmethod(lambda x, z: S.q(x * k, z * k)); p = staticmethod(lambda x, y, z: S.p(x * k, y * k, z * k))
@@ -57,26 +82,46 @@ def alcala_en(e, M, k=1.0):
     e.tira('granito', [M.p(x, y, z) for x, y in q for z in (-D, D)], [(i / 3, k * 2) for i in range(9) for k in (0, 1)], (.95, .93, .88))
 
 
+def aparta(t, M, Marco, r):
+    """el marco M, corrido lo justo para que un circulo de radio r no pise ninguna acera"""
+    S = np.arange(-t.atras, t.largo, 4.0); C = np.array([t.p(s)[[0, 2]] for s in S]); an = np.array([t.ancho(s) for s in S]) + 3.2; o = M.o.copy()
+    for _ in range(400):
+        d = o - C; q = np.hypot(*d.T); i = int((q - an).argmin())
+        if q[i] - an[i] >= r: break
+        o += d[i] / q[i] * .5
+    return Marco((o[0], M.y, o[1]), M.ang)
+
+
 def cibeles(e, t, Marco):
-    s = 1299; a = t.rumbo(s); M = Marco(t.p(s) - np.array([np.sin(a), 0, np.cos(a)]) * 58 - np.array([np.cos(a), 0, -np.sin(a)]) * 62, t.rumbo(1240)); e.nodo(8); g = 'granito'; e.claro = (1.75, 1.7, 1.6)
+    s = 1416; M = Marco(t.p(s, 53), t.rumbo(1310) - np.radians(52)); e.nodo(12); g = 'granito'; e.claro = (1.55, 1.51, 1.43); k = 1.9; M = aparta(t, M, Marco, 19 * k); desde = len(e.mallas), len(e.fuentes)
     e.prisma(g, circulo(M, 0, 0, 16, 16), M.y, M.y + 1.1, 5, 2); e.tapa('agua', circulo(M, 0, 0, 15.4, 16), M.y + .9, 6); e.tapa((0, 4), circulo(M, 0, 0, 19, 16), M.y + .17, 7)
-    e.prisma(g, circulo(M, 0, 0, 6.5, 10), M.y + .9, M.y + 2.6, 4, 2, pol2=circulo(M, 0, 0, 5, 10)); e.tapa(g, circulo(M, 0, 0, 5, 10), M.y + 2.6, 4)
-    e.fuentes.append((*M.p(0, .9, 0), 11, 4.2)); e.prisma(g, circulo(M, 0, 0, 4.6, 10), M.y + 2.6, M.y + 5.4, 4, 2, pol2=circulo(M, 0, 0, 3.9, 10)); e.tapa(g, circulo(M, 0, 0, 3.9, 10), M.y + 5.4, 4)   # mas alta que la de verdad: se ve por encima de la valla
-    M1 = M; M = Marco(M.p(0, 2.8, 0), M.ang)
-    mar = 'marmol'; e.caja(mar, M, -1.5, 1.5, -.4, 3.2, 2.6, 4.6, 3, 3, techo=mar)               # el carro
-    for x in (-1.9, 1.9): e.prisma(mar, [M.q(x - .15, 0), M.q(x + .15, 0), M.q(x + .15, 2.6), M.q(x - .15, 2.6)], M.y + 2.7, M.y + 5, 2, 2)
-    e.caja(mar, M, -.8, .8, 1.0, 2.4, 4.6, 6.0, 2, 2); estatua(e, M, 0, 1.4, 5.0, 4.0, mar, 1.15)  # la diosa sentada
-    for x in (-1.6, 1.6):                                       # los leones
-        e.caja(mar, M, x - .6, x + .6, -4.4, -1.4, 3.2, 4.7, 2, 2, techo=mar); e.prisma(mar, circulo(M, x, -4.5, 1.0, 7), M.y + 3.9, M.y + 5.7, 2, 2, pol2=circulo(M, x, -4.5, .6, 7))
-        for z in (-4.2, -1.8): e.caja(mar, M, x - .5, x + .5, z - .25, z + .25, 2.4, 3.3, 2, 2)
-    M = M1
-    for a in np.arange(8) * np.pi / 4: e.cruz('chorro', M.p(11 * np.cos(a), .9, 11 * np.sin(a)), 1.8, 4.2)
-    e.claro = None
-    return [circulo(M, 0, 0, 20, 8), pasillo(t, 1200, 1330, -t.ancho(s) - 3, -52)]
+    e.prisma(g, circulo(M, 0, 0, 11.8, 14), M.y + .9, M.y + 2.6, 4, 2, pol2=circulo(M, 0, 0, 10.2, 14)); e.tapa(g, circulo(M, 0, 0, 10.2, 14), M.y + 2.6, 4)
+    e.fuentes.append((*M.p(0, .9, 0), 13.6, 5.2)); e.prisma(g, circulo(M, 0, 0, 9.4, 14), M.y + 2.6, M.y + 5.4, 4, 2, pol2=circulo(M, 0, 0, 8.7, 14)); e.tapa(g, circulo(M, 0, 0, 8.7, 14), M.y + 5.4, 4)   # mas alta que la de verdad: se ve por encima de la valla
+    M1 = M; M = Marco(M.p(0, 2.8, 2.2), M.ang); figuras = len(e.mallas), len(e.fuentes)
+    mar = 'marmol'; e.caja(mar, M, -1.35, 1.35, -.6, 3.0, 2.6, 4.1, 3, 3, techo=mar); e.caja(mar, M, -1.6, 1.6, 2.2, 3.2, 4.1, 5.2, 3, 3, techo=mar)      # el carro y su respaldo
+    for x in (-1.75, 1.75): rueda(e, mar, M, x, 4.0, 1.5, 1.45); e.cuadro(mar, M.p(x * .86, 4.1, -.5), M.p(x * .86, 4.1, 2.3), .5, (0, 1, 0, 1), (.8, .79, .76), M.p(0, 0, .5) - M.p(0, 0, 0))
+    e.caja(mar, M, -.95, .95, .9, 2.4, 4.1, 5.5, 2, 2, techo=mar)      # el trono y la diosa: manto, torso, cabeza con la corona de torres, brazos con el cetro y la llave
+    for x in (-.42, .42): bulto(e, mar, M, ((x, 5.75, 1.7, .5, .42), (x, 5.75, .45, .46, .38), (x * 1.1, 4.9, .15, .42, .36), (x * 1.2, 4.1, .05, .52, .4)))
+    bulto(e, mar, M, ((0, 5.4, 1.7, .95, .7), (0, 6.2, 1.7, .72, .52), (0, 7.1, 1.62, .86, .55), (0, 7.55, 1.62, .7, .4), (0, 7.75, 1.62, .24, .24), (0, 7.95, 1.6, .3, .32), (0, 8.35, 1.58, .4, .42), (0, 8.65, 1.6, .36, .4)), 8)
+    e.prisma(mar, circulo(M, 0, 1.6, .42, 8), M.y + 8.6, M.y + 9.25, 1, 1, pol2=circulo(M, 0, 1.6, .54, 8)); e.tapa(mar, circulo(M, 0, 1.6, .54, 8), M.y + 9.25, 1)
+    for s in (-1, 1): bulto(e, mar, M, ((s * .8, 7.35, 1.6, .24, .24), (s * 1.2, 6.65, 1.3, .22, .22), (s * 1.15, 6.4, .4, .17, .17)), 6)
+    bulto(e, mar, M, ((1.15, 5.4, .3, .07, .07), (1.15, 8.3, .5, .07, .07)), 5); bulto(e, mar, M, ((1.15, 8.2, .5, .18, .18), (1.15, 8.6, .52, .05, .05)), 6)
+    for x in (-1.15, 1.15):                                     # los leones, al paso: cuerpo, melena, morro, patas y cola
+        bulto(e, mar, M, ((x, 4.5, -1.7, .3, .4), (x, 4.6, -2.1, .55, .68), (x, 4.5, -3.0, .5, .58), (x, 4.75, -3.9, .62, .8), (x, 5.1, -4.4, .5, .6)), 8)
+        bulto(e, mar, M, ((x, 4.9, -3.5, .5, .62), (x, 5.15, -3.9, .82, 1.1), (x, 5.5, -4.5, .8, 1.0), (x, 5.56, -4.85, .5, .6)), 9, .74)      # la melena, mas oscura que la cara
+        bulto(e, mar, M, ((x, 5.6, -4.6, .42, .46), (x, 5.62, -5.0, .4, .42), (x, 5.45, -5.25, .27, .28), (x, 5.38, -5.65, .24, .24), (x, 5.34, -5.72, .04, .04)), 8, 1.06); e.cuadro('bronce', M.p(x - .13, 5.42, -5.73), M.p(x + .13, 5.42, -5.73), .13, (0, 1, 0, 1), (.4, .38, .36))
+        for s in (-1, 1): bulto(e, mar, M, ((x + s * .36, 5.95, -4.8, .17, .12), (x + s * .4, 6.14, -4.8, .13, .09), (x + s * .41, 6.2, -4.8, .03, .03)), 5); e.cuadro('bronce', M.p(x + s * .2 - .07, 5.72, -5.13), M.p(x + s * .2 + .07, 5.72, -5.13), .12, (0, 1, 0, 1), (.3, .28, .26))
+        for z, dz in ((-2.0, .25), (-4.0, -.35)):
+            for s in (-.32, .32): bulto(e, mar, M, ((x + s, 4.4, z, .24, .3), (x + s, 3.5, z + dz * (1 if s > 0 else -1), .17, .18), (x + s, 2.7, z + dz * (1.3 if s > 0 else -.6), .2, .26)), 5)
+        bulto(e, mar, M, ((x, 4.7, -1.75, .09, .09), (x * 1.15, 4.3, -1.2, .08, .08), (x * 1.2, 3.6, -1.1, .14, .14)), 5)
+    e.agranda(figuras, Marco(M.p(0, 2.6, 0), M.ang), 1.88); M = M1
+    for a in np.arange(8) * np.pi / 4: e.cruz('chorro', M.p(13.6 * np.cos(a), .9, 13.6 * np.sin(a)), 1.8, 5.2)
+    e.claro = None; e.agranda(desde, M, k)                      # (casi el doble de la de verdad: se tiene que ver a 150 por hora)
+    return [circulo(M, 0, 0, 20 * k, 10), *(pasillo(t, q, q + 40, t.ancho(q) + 3, 50) for q in range(1260, 1500, 40))]
 
 
 def palacio_cibeles(e, t, Marco):
-    s = 1299; a = t.rumbo(s); M = Marco(t.p(s) - np.array([np.sin(a), 0, np.cos(a)]) * 176 - np.array([np.cos(a), 0, -np.sin(a)]) * 18, a); explanada(e, M, -110, 110, -60, 60, t=t); e.nodo(9); p = 'palacio'
+    s = 1299; a = t.rumbo(s); M = Marco(t.p(s) - np.array([np.sin(a), 0, np.cos(a)]) * 258 - np.array([np.cos(a), 0, -np.sin(a)]) * 14, a); explanada(e, M, -110, 110, -60, 60, t=t); e.nodo(9); p = 'palacio'
     e.caja(p, M, -36, 36, 0, 40, 0, 27, 18, 27, techo='liso')
     for x in (-36, 36): e.caja(p, M, x - 6, x + 6, -3, 10, 0, 38, 12, 19, techo='liso'); e.prisma('liso', circulo(M, x, 3, 4, 8), M.y + 38, M.y + 47, 3, 4, pol2=circulo(M, x, 3, 2.6, 8)); cupula(e, 'pizarraL', M, x, 3, 2.7, 47, 4, 8, 3)
     e.caja(p, M, -11, 11, 6, 26, 27, 48, 11, 21, techo='liso')

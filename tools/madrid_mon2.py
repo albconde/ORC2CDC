@@ -1,7 +1,7 @@
 """madrid_mon2.py: los monumentos de los kilometros nuevos de MADRID DREAM (Rev 2.15.83): el paseo del Prado, Atocha, el Madrid
 de los Austrias y el de alrededor de la plaza de Espana. Volumenes propios, como los de madrid_mon.py."""
 import numpy as np
-from madrid_mon import circulo, rect, cupula, estatua, pasillo
+from madrid_mon import aparta, circulo, rect, cupula, estatua, pasillo, bulto
 
 
 def al_lado(t, Marco, s, sg, d):
@@ -26,10 +26,10 @@ def tejado(e, tex, M, x0, x1, z0, z1, y, alto, vuelo=.6):
     e.prisma(tex, rect(M, x0, x1, z0, z1), M.y + y, M.y + y + alto, 6, 6, pol2=rect(M, x0 + q, x1 - q, z0 + q, z1 - q))
 
 
-def fuente(e, M, r, y=0.0, chorros=6, h=3.4):
-    e.fuentes.append((*M.p(0, y + .8, 0), r * .68, h))           # (el motor les pone gotas: fuentes_pide en demo/main.c)
+def fuente(e, M, r, y=0.0, chorros=6, h=3.4, f=.68):
+    e.fuentes.append((*M.p(0, y + .8, 0), r * f, h))           # (el motor les pone gotas: fuentes_pide en demo/main.c)
     e.prisma('granito', circulo(M, 0, 0, r, 14), M.y + y, M.y + y + 1, 5, 2); e.tapa('agua', circulo(M, 0, 0, r - .5, 14), M.y + y + .8, 6)
-    for a in np.arange(chorros) * 2 * np.pi / max(1, chorros): e.cruz('chorro', M.p(r * .68 * np.cos(a), y + .8, r * .68 * np.sin(a)), h * .42, h)
+    for a in np.arange(chorros) * 2 * np.pi / max(1, chorros): e.cruz('chorro', M.p(r * f * np.cos(a), y + .8, r * f * np.sin(a)), h * .42, h)
 
 
 def glorieta(e, t, Marco):
@@ -44,13 +44,16 @@ def glorieta(e, t, Marco):
         e.tira(tx, P, UV, (1, 1, .98))
     for i in range(12):                                         # parterres en corona, con su bordillo
         if i % 3 == 0: e.nodo(8)
-        a = (i + .5) * np.pi / 6; q = [(r * np.cos(a + u), r * np.sin(a + u)) for r, u in ((44, -.17), (54, -.15), (54, .15), (44, .17))]; q = [M.q(*v) for v in q]
+        if i % 6 in (0, 5): continue                            # (por ahi llega el zocalo)
+        a = (i + .5) * np.pi / 6; q = [(r * np.cos(a + u), r * np.sin(a + u)) for r, u in ((54, -.15), (63, -.13), (63, .13), (54, .15))]; q = [M.q(*v) for v in q]
         e.prisma('granito', q, M.y + .15, M.y + .5, 5, 2); e.tapa('flores', q, M.y + .5, 6)
     for i in range(16):
         if i % 4 == 0: e.nodo(8)
-        a = (i + .5) * np.pi / 8; p = M.p(35 * np.cos(a), .15, 35 * np.sin(a)); e.cruz('farola', p, 2.1, 8.4, 1, a, uno=True)
+        a = (i + .5) * np.pi / 8; p = M.p(72 * np.cos(a), .15, 72 * np.sin(a)); e.cruz('farola', p, 2.1, 8.4, 1, a, uno=True)
         if e.noche: e.cruz('halo', p + [0, 5.1, 0], 4.6, 4.6, 1, a, uno=True)
-    f = e.foco; e.foco = (1.0, .80, .52) if e.noche else None; madrid_mon.alcala_en(e, M, 1.3); e.foco = f
+    f = e.foco; e.foco = (1.0, .80, .52) if e.noche else None; e.claro = (1.2, 1.14, 1.0)
+    for j, (a, b) in enumerate(((62, 21), (58.5, 17.5))): e.caja('granito', M, -a, a, -b, b, j * 1.3, (j + 1) * 1.3, 8, 4, techo='granito')      # el zocalo, en dos gradas
+    M2 = Marco(M.p(0, 2.6, 0), M.ang); madrid_mon.alcala_en(e, M2, 2.5); e.claro = None; e.foco = f
     return [circulo(M, 0, 0, ri, 16)]
 
 
@@ -68,16 +71,21 @@ def retiro(e, t, Marco):
 
 
 def neptuno(e, t, Marco):
-    s = 1915; M = de_frente(t, Marco, s, 55, -55); M = Marco(M.p(0, 0, 0), t.rumbo(1850)); e.nodo(8); e.claro = (1.7, 1.65, 1.55); fuente(e, M, 13, chorros=8, h=3.6); e.tapa((0, 4), circulo(M, 0, 0, 18, 14), M.y + .16, 7); m = 'marmol'
-    e.prisma('granito', circulo(M, 0, 0, 4.4, 10), M.y + .8, M.y + 2.4, 4, 2, pol2=circulo(M, 0, 0, 3.6, 10)); e.tapa('granito', circulo(M, 0, 0, 3.6, 10), M.y + 2.4, 4)
-    e.prisma(m, circulo(M, 0, 0, 2.4, 9), M.y + 2.4, M.y + 3.6, 2, 2, pol2=circulo(M, 0, 0, 1.9, 9)); e.tapa(m, circulo(M, 0, 0, 1.9, 9), M.y + 3.6, 2); estatua(e, M, 0, 0, 3.6, 4.8, m)
+    s = 1915; M = Marco(t.p(1908, -55), t.rumbo(1850)); e.nodo(12); e.claro = (1.55, 1.51, 1.43); k = 2.0; M = aparta(t, M, Marco, 18 * k); desde = len(e.mallas), len(e.fuentes); fuente(e, M, 13, chorros=8, h=4.4, f=.88); e.tapa((0, 4), circulo(M, 0, 0, 18, 14), M.y + .16, 7); m = 'marmol'
+    e.prisma('granito', circulo(M, 0, 0, 10, 14), M.y + .8, M.y + 2.6, 4, 2, pol2=circulo(M, 0, 0, 9, 14)); e.tapa('granito', circulo(M, 0, 0, 9, 14), M.y + 2.6, 4); e.prisma('granito', circulo(M, 0, 0, 8.2, 14), M.y + 2.6, M.y + 4.4, 4, 2, pol2=circulo(M, 0, 0, 7.6, 14)); e.tapa('granito', circulo(M, 0, 0, 7.6, 14), M.y + 4.4, 4); M1 = M; M = Marco(M.p(0, 2, 1.5), M.ang); figuras = len(e.mallas), len(e.fuentes)
+    e.prisma(m, circulo(M, 0, 0, 2.4, 9), M.y + 2.4, M.y + 3.6, 2, 2, pol2=circulo(M, 0, 0, 1.9, 9)); e.tapa(m, circulo(M, 0, 0, 1.9, 9), M.y + 3.6, 2)
+    for s in (-1, 1): bulto(e, m, M, ((s * .3, 6.1, 0, .4, .42), (s * .38, 5.0, -.1 * s, .3, .32), (s * .42, 4.7, -.1 * s, .24, .26), (s * .46, 3.6, .05 - .2 * s, .28, .36)), 7)       # el dios: piernas, torso, barba y corona, pano a la cintura
+    bulto(e, m, M, ((0, 5.6, 0, .62, .5), (0, 6.2, 0, .56, .42), (0, 7.0, 0, .84, .5), (0, 7.4, 0, .72, .4), (0, 7.58, 0, .24, .24), (0, 7.75, -.06, .32, .38), (0, 8.1, -.04, .38, .4), (0, 8.45, 0, .36, .36), (0, 8.7, 0, .44, .44)), 9)
+    bulto(e, m, M, ((.75, 7.25, 0, .24, .24), (1.2, 6.7, -.1, .2, .2), (1.22, 7.3, -.2, .16, .16)), 6); bulto(e, m, M, ((-.75, 7.25, 0, .24, .24), (-1.15, 6.4, .1, .19, .19), (-1.0, 5.6, -.3, .17, .17)), 6); bulto(e, m, M, ((-1.0, 5.9, -.1, .3, .3), (-.8, 4.8, .3, .42, .3), (-.7, 3.7, .35, .5, .35)), 7)
     e.prisma('bronce', circulo(M, 1.2, -.2, .09, 4), M.y + 4.2, M.y + 9.2, 2, 2)                 # el tridente
     for x in (-.45, 0, .45): e.prisma('bronce', circulo(M, 1.2 + x, -.2, .08, 4), M.y + 9, M.y + 10, 2, 2)
     e.caja('bronce', M, .7, 1.7, -.28, -.12, 8.85, 9.05, 2, 2)
     for x in (-1.9, 1.9):                                       # los hipocampos
-        e.prisma(m, [M.q(x - .5, -4), M.q(x + .5, -4), M.q(x + .5, -1.6), M.q(x - .5, -1.6)], M.y + 2.1, M.y + 3.7, 2, 2, pol2=[M.q(x - .4, -4.6), M.q(x + .4, -4.6), M.q(x + .4, -2), M.q(x - .4, -2)]); e.prisma(m, circulo(M, x, -4.4, .45, 6), M.y + 3.5, M.y + 5.1, 2, 2, pol2=circulo(M, x, -5.0, .3, 6))
-    e.claro = None
-    return [circulo(M, 0, 0, 18, 8), pasillo(t, 1850, 1960, -t.ancho(s) - 3, -50)]
+        bulto(e, m, M, ((x * 1.7, 2.5, 1.6, .12, .4), (x * 1.5, 2.4, .6, .3, .34), (x * 1.15, 2.7, -.6, .5, .5), (x, 3.3, -2.0, .66, .74), (x, 4.0, -3.0, .62, .7), (x, 5.0, -3.5, .38, .56), (x, 5.8, -3.9, .3, .46)), 8)
+        bulto(e, m, M, ((x, 6.0, -3.7, .3, .36), (x, 5.8, -4.3, .3, .34), (x, 5.35, -4.95, .2, .2), (x, 5.25, -5.05, .05, .05)), 7); bulto(e, m, M, ((x, 6.2, -3.55, .05, .1), (x, 5.2, -2.85, .1, .3), (x, 4.3, -2.3, .06, .1)), 5)
+        for s in (-.4, .4): bulto(e, m, M, ((x + s, 3.8, -3.1, .22, .26), (x + s, 3.9, -4.2, .16, .16), (x + s, 3.1, -4.5 - s, .15, .17)), 5)
+    e.agranda(figuras, Marco(M.p(0, 2.4, 0), M.ang), 1.95); M = M1; e.claro = None; e.agranda(desde, M, k)
+    return [circulo(M, 0, 0, 18 * k, 10), *(pasillo(t, q, q + 40, -t.ancho(q) - 3, -50) for q in range(1790, 1990, 40))]
 
 
 def hoteles(e, t, Marco):

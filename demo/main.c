@@ -8261,7 +8261,7 @@ static void agua_pide(const float *vc)                         /* 0x10c988 */
     }
 }
 /* (Rev 2.15.83) el agua de las fuentes de MADRID DREAM (Cibeles, Neptuno): gotas de las de aqui arriba, que suben por los
-   chorros de la mas cercana al coche. Como mucho FUENTE_GOTAS a la vez: el sitio de NAGUA que queda es de las ruedas */
+   chorros de la mas cercana al coche (Rev 2.15.84: mas altos, la gota dura 2,5 s: 3 cada 8 pasos). Como mucho FUENTE_GOTAS a la vez: el sitio de NAGUA que queda es de las ruedas */
 #include "../comun/madrid_fuentes.h"
 #define FUENTE_LEJOS 170.0f
 #define FUENTE_GOTAS 72
@@ -8270,14 +8270,14 @@ static void fuentes_pide(const float *ojo)
 {
     static const float EP[3] = { 0.15f, 0.05f, 0.15f }, EV[3] = { 0.0099999998f, 0.0099999998f, 0.0099999998f };
     int k, j, m = -1; float w[3], c[3] = { 0, 0, 0 }, d, dm = FUENTE_LEJOS * FUENTE_LEJOS, v[3];
-    if ((part_cuadro & 3) || agua_n > FUENTE_GOTAS - 3 || cur_nodo < 0 || !madrid_en(cur_nodo)) return;
+    if ((part_cuadro & 7) || agua_n > FUENTE_GOTAS - 3 || cur_nodo < 0 || !madrid_en(cur_nodo)) return;
     for (k = 0; k < MADRID_NFUENTES; k++) {
         camp_marco_(madrid_fuentes[k], w); d = (w[0] - ojo[0]) * (w[0] - ojo[0]) + (w[2] - ojo[2]) * (w[2] - ojo[2]);
         if (d < dm) { dm = d; m = k; memcpy(c, w, 12); }
     }
     if (m < 0) return;
     for (j = 0; j < 3; j++) {
-        float a = (float)((part_cuadro >> 2) * 3 + j) * 0.7853982f * 3.0f, sn = sinf(a), cs = cosf(a), b[3]; agua_t *h = aguas + agua_n++;
+        float a = (float)((part_cuadro >> 3) * 3 + j) * 0.7853982f * 3.0f, sn = sinf(a), cs = cosf(a), b[3]; agua_t *h = aguas + agua_n++;
         b[0] = c[0] + madrid_fuentes[m][3] * cs; b[1] = c[1]; b[2] = c[2] + madrid_fuentes[m][3] * sn;
         v[0] = -cs * 0.03f; v[2] = -sn * 0.03f; v[1] = sqrtf(2.0f * 0.0027f * madrid_fuentes[m][4]);      /* hacia dentro y arriba */
         part_nace(h->p, h->v, b, EP, v, EV); h->tam = 0.5f; h->vida = (int)(2.0f * v[1] / 0.0027f); h->fuente = 1;

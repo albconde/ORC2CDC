@@ -17,7 +17,7 @@ from madrid_tex2 import BRILLAN
 
 SEG, ARBOL, POS, BK = 66, 400, 8.0, 900                         # (la de noche: SEG + 1, ARBOL + 1, BK + 1 y la misma colision)
 #                        # etapa, arbol de CURSO.DAT, m por posicion y union de la meta
-VERSION = 2                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
+VERSION = 3                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
 Q_BK = 676                                                      # f_bk en el registro de etapa (demo/main.c etapa_t)
 VERT = np.dtype([('x', '<f4'), ('y', '<f4'), ('z', '<f4'), ('u', '<f4'), ('v', '<f4'), ('c', '<u4')])
 SOL = np.array([-0.52, 0.72, 0.46]); SOL = SOL / np.linalg.norm(SOL)      # hacia el sol
@@ -135,6 +135,13 @@ class Escena:
         """dos cuadros cruzados (arboles, farolas) o uno"""
         for q in range(1 if uno else 2):
             a = ang + q * np.pi / 2; d = np.array([np.cos(a), 0, np.sin(a)]) * ancho / 2; s.cuadro(clave, p - d, p + d, alto, (u[0], u[1], 0, 1), np.array([1.0, .99, .96]) * tono)
+
+    def agranda(s, desde, M, k):
+        """multiplica por k, desde el pie del marco M, todo lo puesto a partir de desde = (mallas, fuentes)"""
+        for v, m in zip(s.verts[desde[0]:], s.mallas[desde[0]:]):
+            for c, o in (('x', M.o[0]), ('y', M.y), ('z', M.o[1])): v[c] = o + (v[c] - o) * k
+            P = np.stack([v['x'], v['y'], v['z']], 1); m[2] = (P.min(0) + P.max(0)) / 2; m[3] = float(np.linalg.norm(P - m[2], axis=1).max())
+        O = np.array([M.o[0], M.y, M.o[1]]); s.fuentes[desde[1]:] = [(*(O + (np.array(q[:3]) - O) * k), q[3] * k, q[4] * k) for q in s.fuentes[desde[1]:]]
 
     def cierra(s):
         """esferas de los nodos"""
@@ -302,7 +309,7 @@ def propias(e):
     P['farola'] = (mt.de_noche(mt.farola, 1) if e.noche else mt.farola()), 1
     P['neon'] = mt.neones(), 0; P['nicho'] = m3.piedra((58, 54, 48), 32, 32, 8, 8), 0
     if e.noche: P['halo'] = mt.halo(), 2
-    import madrid_tex2 as m2
+    import madrid_tex2 as m2, madrid_fondo; madrid_fondo.propias(e)
     for q, (f, li) in m2.todas().items():
         P[q] = f(), li
         if e.noche and q in m2.NOCHES: P[q + '_n'] = mt.de_noche(f, len(P)), li
@@ -539,10 +546,10 @@ def meta(D, sal, Marco, noche=False):
 
 
 def etapa(D, sal, t, noche):
-    import modelo, pvs, grupos_nodos, madrid_mon, madrid_calle
+    import modelo, pvs, grupos_nodos, madrid_mon, madrid_calle, madrid_fondo
     e = Escena(Puerto(D), noche); propias(e); seg = SEG + noche
     if noche: e.lum = np.array([]) if False else np.array([t.p(q, sg * (t.ancho(q) + 3.0))[[0, 2]] for s in range(-140, madrid_traza.LARGO - 16, 32) for sg, q in ((-1, s), (1, s + 16))])
-    cielo(e); calle(e, t); valla(e, t); tunel(e, t); oc = madrid_mon.monumentos(e, t, Marco); libre = ciudad(e, t, list(oc) + sitio_salida(t)); madrid_calle.todo(e, t, libre); salida(e, t); pantallas(e, t); e.cierra()
+    cielo(e); calle(e, t); valla(e, t); tunel(e, t); oc = madrid_mon.monumentos(e, t, Marco); libre = ciudad(e, t, list(oc) + sitio_salida(t)); madrid_calle.todo(e, t, libre); salida(e, t); pantallas(e, t); madrid_fondo.pon(e, t, oc); e.cierra()
     m = modelo.Modelo(); m.mallas, m.verts, m.nv, m.texs, m.blob, m.nodos = e.mallas, e.verts, e.nv, e.texs, e.blob, e.nodos; m._comprimido = m._ajustadas = True
     m.ruta = ruta(t); fn = os.path.join(sal, 'SEG%d.DAT' % seg); m.escribe(fn); grupos_nodos.aplica(fn)
     if os.environ.get('PVS', '1') != '0': visibilidad(fn, noche)
