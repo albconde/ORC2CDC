@@ -744,8 +744,8 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
           'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT', 'COLBK91.DAT', 'COLBK92.DAT', 'COLBK93.DAT',
-          'SEG72.DAT', 'COL72.DAT', 'BK909.DAT', 'COLBK94.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
-RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 73)] + ['BK%d.DAT' % i for i in range(904, 910)]
+          'SEG72.DAT', 'COL72.DAT', 'BK909.DAT', 'COLBK94.DAT', 'SEG73.DAT', 'COL73.DAT', 'BK910.DAT', 'COLBK95.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 74)] + ['BK%d.DAT' % i for i in range(904, 911)]
 # (Rev 2.15.89) el port de OutRunners, que deja su sitio a la ruta: su programa y sus datos (nada del juego los lee)
 OUTRUNNERS = ['OUTRUNNERS.BIN', 'SPRITES.Z', 'TILES4.Z', 'CORE.ASSETS', 'PCM.BIN', 'AICA_FIXED.BIN', 'AICA_INDEX.BIN', 'SPLASH.BIN']
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
@@ -789,7 +789,7 @@ def cabecera_al_disco(D, informe):
 def ruta_al_menu(D, informe, W=None):
     """(Rev 2.15.89) RUTA ESPANOLA en el menu principal, en el sitio de OUTRUNNERS (tools/ruta_menu.py), y los ficheros de aquel port, fuera"""
     import menu_musica, ruta_menu
-    if not os.path.isfile(os.path.join(D, 'SEG72.DAT')): return    # (sin la ruta, el menu se queda como estaba)
+    if not os.path.isfile(os.path.join(D, 'SEG73.DAT')): return    # (sin la ruta, el menu se queda como estaba)
     m = os.path.join(D, 'MENU.DAT'); r = imagenes_ruta(D, W, informe)
     try:
         M = menu_musica.Dat(m)

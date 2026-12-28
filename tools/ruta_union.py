@@ -1,5 +1,5 @@
 """ruta_union.py: las uniones al aire libre de la RUTA ESPANOLA (Rev 2.15.90, pedido del autor del port: tuneles, solo en Madrid):
-BK905 (La Mancha - Murcia), BK906 (Murcia - Levante) BK907 (Levante - Valencia) y BK908 (Valencia - Costa Dorada), con sus colisiones COLBK91..94. Kilometro y medio de
+BK905 (La Mancha - Murcia), BK906 (Murcia - Levante) BK907 (Levante - Valencia), BK908 (Valencia - Costa Dorada) y BK909 (Costa Dorada - Barcelona), con sus colisiones COLBK91..95. Kilometro y medio de
 carretera entre lomas: lo que tarda en leerse la etapa siguiente, que queda tapada por el monte hasta la ultima curva. El terreno casa
 con el del final de una etapa y el del principio de la otra, y la luz pasa de la de una a la de la otra (ruta_luz.py)."""
 import os
@@ -12,18 +12,21 @@ COL = 90                                                        # COLBKnn.DAT de
 CURVAS = {2: [(.130, -38, 170), (.330, 62, 150), (.580, -74, 140), (.840, 66, 150), (1.090, -52, 150), (1.290, 30, 190)],
           3: [(.130, 40, 170), (.340, -64, 150), (.590, 70, 140), (.840, -66, 150), (1.090, 50, 150), (1.290, -28, 190)],
           4: [(.130, -34, 180), (.330, 58, 160), (.580, -72, 140), (.840, 70, 145), (1.090, -54, 150), (1.290, 28, 190)],
-          5: [(.130, 36, 175), (.330, -60, 155), (.580, 68, 145), (.840, -70, 145), (1.090, 56, 150), (1.290, -30, 190)]}
+          5: [(.130, 36, 175), (.330, -60, 155), (.580, 68, 145), (.840, -70, 145), (1.090, 56, 150), (1.290, -30, 190)],
+          6: [(.130, -36, 175), (.330, 62, 152), (.580, -70, 142), (.840, 68, 148), (1.090, -54, 150), (1.290, 30, 190)]}
 ALTURA = {2: [(0, 0), (60, 0), (260, 9), (470, 5), (720, 19), (950, 11), (1180, 14), (1420, 1), (1500, 0), (1560, 0)],       # el puerto hacia la vega
           3: [(0, 0), (60, 0), (250, 6), (450, 2), (700, 14), (930, 7), (1170, 11), (1420, 1), (1500, 0), (1560, 0)],
           4: [(0, 0), (60, 0), (260, 5), (480, 1), (720, 9), (960, 3), (1180, 8), (1420, 1), (1500, 0), (1560, 0)],
-          5: [(0, 0), (60, 0), (250, 6), (460, 2), (700, 12), (940, 4), (1170, 9), (1420, 1), (1500, 0), (1560, 0)]}
+          5: [(0, 0), (60, 0), (250, 6), (460, 2), (700, 12), (940, 4), (1170, 9), (1420, 1), (1500, 0), (1560, 0)],
+          6: [(0, 0), (60, 0), (260, 7), (470, 3), (720, 15), (950, 6), (1180, 10), (1420, 1), (1500, 0), (1560, 0)]}         # el Garraf
 ANCHOS = [(0, 17), (60, 17), (140, 16.5), (1460, 16.5), (1560, 17)]
 # lo que cambia de una a otra. campo: (hasta s, cultivo a la izquierda, a la derecha); arbol: (hasta s, lo que crece en fila junto a la carretera);
 # monte: lo que hay por las lomas; alto: el de las lomas a los lados
 COSAS = {2: dict(cartel='tunelM', campo=[(330, 'cereal', 'vina'), (900, 'monteB', 'monteB'), (1250, 'huertoL', 'monteB'), (9999, 'lechugas', 'huertoN')], arbol=[(300, 'chopo'), (980, 'pino'), (9999, 'limonero')], monte=[(980, ('pino', 'encina', 'pino')), (9999, ('pino', 'limonero', 'palmera'))], alto=27, telon='telon_lomas'),
          3: dict(cartel='tunelL', campo=[(420, 'huertoL', 'huertoN'), (1000, 'monteB', 'monteB'), (9999, 'huertoN', 'huertoL')], arbol=[(360, 'limonero'), (900, 'pino'), (9999, 'palmera')], monte=[(420, ('limonero', 'naranjo', 'palmera')), (900, ('pino', 'pino', 'palmera')), (9999, ('palmera', 'palmera', 'limonero'))], alto=24, telon='telon_huerta'),
          4: dict(cartel='tunelV', campo=[(300, 'arrozal', 'huertoN'), (640, 'huertoN', 'monteB'), (1000, 'monteB', 'huertoN'), (9999, 'huertoN', 'huertoN')], arbol=[(300, 'palmera'), (640, 'naranjo'), (1000, 'pino'), (9999, 'naranjo')], monte=[(9999, ('pino', 'naranjo', 'naranjo', 'palmera'))], alto=20, telon='telon_huerta'),
-         5: dict(cartel='tunelC', campo=[(360, 'huertoN', 'huertoN'), (900, 'huertoN', 'monteB'), (9999, 'huertoN', 'huertoN')], arbol=[(360, 'palmera'), (900, 'pino'), (9999, 'naranjo')], monte=[(9999, ('naranjo', 'pino', 'palmera', 'naranjo'))], alto=22, telon='telon_huerta')}
+         5: dict(cartel='tunelC', campo=[(360, 'huertoN', 'huertoN'), (900, 'huertoN', 'monteB'), (9999, 'huertoN', 'huertoN')], arbol=[(360, 'palmera'), (900, 'pino'), (9999, 'naranjo')], monte=[(9999, ('naranjo', 'pino', 'palmera', 'naranjo'))], alto=22, telon='telon_huerta'),
+         6: dict(cartel='tunelB', campo=[(380, 'huertoN', 'monteB'), (1080, 'monteB', 'monteB'), (9999, 'huertoN', 'monteB')], arbol=[(1100, 'pino'), (9999, 'palmera')], monte=[(9999, ('pino', 'pino', 'encina', 'pino'))], alto=30, telon='telon_lomas')}
 PLANTA = {'pino': (9, 11), 'encina': (7, 7.6), 'chopo': (4.4, 14.5), 'limonero': (5.4, 5.4), 'naranjo': (5.4, 5.4), 'palmera': (7, 14)}
 
 
@@ -150,6 +153,7 @@ def detalles(e, t, g, k):
         e.nodo(9); u, v = g.p(170, 44, -.1), g.p(188, 48, -.1); e.cuadro('ovejas', u, v, 2.4, (0, 1, 0, 1), (1, 1, 1))
         L = [(1010, -1, 0), (1130, 1, 0), (1330, -1, 1), (1420, 1, 0)]
     elif k == 3: L = [(150, -1, 1), (230, 1, 0), (1040, 1, 0), (1180, -1, 0), (1370, 1, 0)]
+    elif k == 6: L = [(120, -1, 0), (240, -1, 0), (1260, -1, 0), (1390, 1, 0)]
     else: L = [(110, -1, 1), (210, -1, 1), (280, 1, 0), (420, 1, 1), (560, -1, 0), (1060, 1, 1), (1200, -1, 0), (1390, 1, 0)]
     for s, sg, q in L:
         M = g.marco(s, sg * (t.ancho(s) + 19), -sg * np.pi / 2 + r.uniform(-.2, .2), 1.2)

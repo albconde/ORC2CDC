@@ -2,9 +2,9 @@
 
 En el juego se llama **GUIA BLOTEMPSA** desde la Rev 2.15.91 (nombre del autor del port); en el codigo y aqui sigue siendo la ruta espanola.
 
-Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 a Murcia y, por la costa de Levante, llega a Valencia y a las puertas de Barcelona. No sustituye nada del juego: las campanas,
+Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 a Murcia y, por la costa de Levante, llega a Valencia y a Barcelona. No sustituye nada del juego: las campanas,
 las etapas sueltas y sus records son los de siempre. Plan del usuario: Madrid, A-3 por La Mancha, Murcia, carretera a Valencia, Valencia,
-carretera a Barcelona y Barcelona. **Hechas (Rev 2.15.92): las seis primeras** (42,3 km), con una meta provisional a las puertas de Barcelona. Ocupa en el disco y en el menu
+carretera a Barcelona y Barcelona. **Completa desde la Rev 2.15.93: siete etapas, 50,1 km**, y la meta ante la fuente magica de Montjuic. Ocupa en el disco y en el menu
 principal el sitio del port de OutRunners, que se quito a peticion del autor del port.
 
 ## Donde esta
@@ -19,15 +19,16 @@ En el menu principal, tercera opcion: GUIA BLOTEMPSA (abre el tablero con ella y
 | 3 | Costa de Levante (6 km) | SEG70, COL70 | 80 s al entrar |
 | 4 | Valencia (6,2 km) | SEG71, COL71 | 82 s al entrar |
 | 5 | Costa Dorada (6,2 km) | SEG72, COL72 | 82 s al entrar |
+| 6 | Barcelona, de noche (6,2 km) | SEG73, COL73 | 84 s al entrar |
 
 Uniones: BK904, de Madrid a la A-3, es un tunel (`madrid_union.py`, colision COLBK90), con el de la M-30 los unicos de la ruta. (Rev 2.15.90) BK905, de la A-3 a
-Murcia, BK906, a Levante, BK907, a Valencia, y BK908, a la Costa Dorada, van al aire libre (`ruta_union.py`, COLBK91 a COLBK94): 1.560 m de curvas entre lomas que tapan la etapa que se deja y la que
-llega, con el portico de adonde se va y el paisaje cambiando de una tierra a la otra. En todas se lee y se cambia de etapa en marcha, sin pantalla de carga. Meta provisional: BK909 (`BK_META`), con Barcelona encendida al fondo.
+Murcia, BK906, a Levante, BK907, a Valencia, BK908, a la Costa Dorada, y BK909, a Barcelona, van al aire libre (`ruta_union.py`, COLBK91 a COLBK95): 1.560 m de curvas entre lomas que tapan la etapa que se deja y la que
+llega, con el portico de adonde se va y el paisaje cambiando de una tierra a la otra. En todas se lee y se cambia de etapa en marcha, sin pantalla de carga. Meta: BK910 (`BK_META`, `ruta.meta`), la avenida de las torres venecianas con dos castells, la fuente magica y el Palacio Nacional con sus haces de luz.
 
 ## La hora (`tools/ruta_luz.py`, Rev 2.15.90)
-Madrid y la A-3, de dia; Murcia, luz calida de tarde; Levante, tarde avanzada; Valencia, atardecer. La Costa Dorada (Rev 2.15.92) va del ultimo sol a la noche, con ventanas encendidas, farolas con halo, monumentos con focos y estrellas; la noche cerrada (hora 2) se guarda para Barcelona. Medidas en Flycast: 40 FPS casi siempre, de 32 a 35 en las uniones a Levante y Valencia, y un minimo de 27 a 30 los dos o tres segundos que tarda en leerse la etapa siguiente. Se tinen los vertices, la niebla y las luces
+Madrid y la A-3, de dia; Murcia, luz calida de tarde; Levante, tarde avanzada; Valencia, atardecer. La Costa Dorada (Rev 2.15.92) va del ultimo sol a la noche, con ventanas encendidas, farolas con halo, monumentos con focos y estrellas; Barcelona (Rev 2.15.93) es noche cerrada (hora 2); sus aceras llevan la luz de las farolas (`FAROLAS`). Medidas en Flycast: 40 FPS casi siempre, de 32 a 35 en las uniones a Levante y Valencia, y un minimo de 27 a 30 los dos o tres segundos que tarda en leerse la etapa siguiente. Se tinen los vertices, la niebla y las luces
 de CURSO.DAT a lo largo de cada etapa y de cada union (`HORAS`), y el cielo de Levante y el de Valencia son propios (`CIELOS`), con el sol bajo delante a la izquierda. No cambia el motor.
-Desde que se va el sol (hora de entrada mayor que 1: la Costa Dorada y lo que venga detras) el registro lleva las banderas de noche de METR (`FAROS`): el motor enciende
+Desde que se va el sol (hora de entrada mayor que 1: la Costa Dorada y Barcelona) el registro lleva las banderas de noche de METR (`FAROS`): el motor enciende
 los faros con su luz en la calzada y los pilotos, los del jugador y los del trafico, ya en la union que lleva a esa etapa.
 
 ## La A-3 (m)
@@ -69,6 +70,20 @@ barracas y flamencos · 2.290 castillo de Tortosa · 2.495-2.605 puente del Ebro
 3.030 catedral · 3.270 faro del puerto · 3.520 acueducto (Pont del Diable) · 3.760 arco de Bera · 3.760-4.600 vinas del Penedes, con Montserrat al fondo y dos
 bodegas · 4.240 un castell · 4.720 iglesia de Sitges · 4.970-5.900 el Garraf · 6.200 Barcelona a lo lejos y meta.
 
+## Barcelona (m, Rev 2.15.93)
+464-576 puente del Llobregat · 690 Montjuic y su castillo · 930 gruas del puerto · 1.170 Drassanes · 1.400 Colon, con un crucero detras · 1.640 la Boqueria ·
+1.880 catedral · 2.110 Palau de la Musica · 2.350 torres del puerto olimpico y el pez · 2.590 torre de San Sebastian · 2.440-3.040 paseo de la Barceloneta ·
+2.810 hotel de la vela · 3.060 torre Glories · 3.300 Sagrada Familia · 3.550 arco de Triunfo · 3.790 casas Batllo y Amatller · 4.030 la Pedrera · 4.270 parque
+Guell · 4.510 el Tibidabo y la torre de Collserola · 4.750 plaza de Cataluna · 4.990 casa de les Punxes · 5.230 las Arenas · 5.470 torre de Montjuic y palau
+Sant Jordi · 5.720 estadio olimpico, con el pebetero · 6.040 torres venecianas · 6.200 meta.
+
+Desde la entrada se veia la ciudad entera (60.000 vertices, 28 FPS). `ruta.LEJANIA` acorta la distancia a la que dejan de dibujarse las cosas de
+menos de 130 m: casas y plantas de 800 a 1.600 m, monumentos de 1.600 a 3.200 m (el motor va por octavas); detras siguen los telones. Medido en
+Flycast: entrada 33 a 40 FPS, resto de la ciudad 39 a 40.
+
+(Rev 2.15.93) En Murcia, Valencia y Barcelona, detras de cada plaza sigue la ciudad (`ruta_murcia.telones`: dos filas de casas pintadas y una hilera de
+arboles delante) en vez del suelo pelado hasta la sierra, y las casas de la segunda fila que no tapa otra llevan sus tiendas (`tapada`).
+
 (Rev 2.15.89) Como las otras, recreaciones inspiradas en los sitios de verdad, juntos y a otra escala, dibujadas sin fotografias de referencia. Rampas de
 hasta el 7 % en Levante y el 6 % en Valencia. Texturas en `tools/ruta_tex_lv.py`, `tools/ruta_tex_va.py` y `tools/ruta_tex_do.py` (`NOCHE`: con luz propia; `FOCOS`: iluminadas).
 
@@ -89,8 +104,8 @@ del camion de reparto. Pruebas: `-DPRUEBA_DESFILE=4` (los cuatro junto al jugado
 
 ## Ficheros
 - `tools/ruta_traza.py`: planta, rasante y ancho. `tools/ruta_tex.py`: las texturas, dibujadas por codigo. `tools/ruta_mancha.py`: el terreno
-  (una rejilla de 40 m con cerros y parcelas), la autovia y lo que se ve. `tools/ruta_murcia.py` y `tools/ruta_tex_mu.py`: Murcia y sus texturas. `tools/ruta_levante.py`: la costa (el terreno `Costa`, el mar, la playa y los viaductos, que tambien usa Valencia). `tools/ruta_valencia.py`: Valencia. `tools/ruta_dorada.py`: la Costa Dorada. `tools/ruta_menu.py`: el rotulo y la portada del menu principal. `tools/ruta.py`: etapa, colision, union, meta, trafico y arbol 404.
-- Lo llama `tools/madrid.py`: se hace todo de una vez. La visibilidad ya calculada va en `tools/madrid_vis.bin` (siete bloques).
+  (una rejilla de 40 m con cerros y parcelas), la autovia y lo que se ve. `tools/ruta_murcia.py` y `tools/ruta_tex_mu.py`: Murcia y sus texturas. `tools/ruta_levante.py`: la costa (el terreno `Costa`, el mar, la playa y los viaductos, que tambien usa Valencia). `tools/ruta_valencia.py`: Valencia. `tools/ruta_dorada.py`: la Costa Dorada. `tools/ruta_barcelona.py` y `tools/ruta_tex_ba.py`: Barcelona. `tools/ruta_menu.py`: el rotulo y la portada del menu principal. `tools/ruta.py`: etapa, colision, union, meta, trafico y arbol 404.
+- Lo llama `tools/madrid.py`: se hace todo de una vez. La visibilidad ya calculada va en `tools/madrid_vis.bin` (ocho bloques).
 - Horizonte en dos capas: lomas a unos 520 m siguiendo el terreno y sierra en un anillo convexo (desde dentro no se pliega).
 - Bordillos, tunel, cielo, publico y barreras salen del disco de quien la genera, como en MADRID DREAM.
 - Motor: `ES_RUTA`, `RUTA_T` y `ruta_casillas` en demo/main.c; `TB_RUTA` y `menu_ruta` en comun/menu.c; la tarjeta es la tercera de MADCART.DAT.

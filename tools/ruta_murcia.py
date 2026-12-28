@@ -151,6 +151,9 @@ def ciudad(e, t, g, ocupado, Q=None):
         q = rect(M, 0, an, 0, fo); m = [np.asarray(p) for p in q] + [M.q(an / 2, 0), M.q(an / 2, fo), M.q(0, fo / 2), M.q(an, fo / 2), M.q(an / 2, fo / 2)]
         if min(g.libre(p) for p in m) < 5.5: return False
         c = np.mean(q, 0); pp = [c + (np.asarray(p) - c) * .985 for p in q]; return not any(cruzan(pp, o) for o in puestos)
+    def tapada(M, an, sg):
+        """si delante de esa fachada, hacia la calle, hay casa en todo su ancho (Rev 2.15.93: si no la hay, lleva sus tiendas)"""
+        return all(any(cruzan(rect(M, x - .5, x + .5, -26, -2), o) for o in puestos[len(ocupado):]) for x in (2, an * .3, an * .5, an * .7, an - 2))
     for a, b, z, *lados in Q.ZONAS:
         for sg in lados or (-1, 1):
             for fila in (0, 1):
@@ -158,9 +161,27 @@ def ciudad(e, t, g, ocupado, Q=None):
                 while s < b - 6:
                     an = r.uniform(15, 25); fo = r.uniform(13, 17); d = (6.2 if z == 'vieja' else 8.6 if z != 'gran' else 11) + (fila * 25 + r.uniform(0, 5) * fila); m = s + an / 2; o = t.p(min(m, t.largo), sg * (t.ancho(min(m, t.largo)) + 2.1 + d), .1)
                     M = Marco(o, t.rumbo(m) - sg * np.pi / 2); M.o = M.o - M.ex * an / 2; p0, p1 = Q.PLANTAS[z]
-                    if libre(M, an, fo): E = Q.EST[z]; bloque(e, M, an, fo, r.randint(p0, p1) + fila * 2, E[r.randint(len(E))], r.randint(6), fila > 0); puestos.append(rect(M, 0, an, 0, fo)); n += 1; s += an + (0 if r.rand() > .12 or fila else 7)
+                    if libre(M, an, fo): E = Q.EST[z]; bloque(e, M, an, fo, r.randint(p0, p1) + fila * 2, E[r.randint(len(E))], r.randint(6), fila > 0 and tapada(M, an, sg)); puestos.append(rect(M, 0, an, 0, fo)); n += 1; s += an + (0 if r.rand() > .12 or fila else 7)
                     else: s += 5
     print('ciudad: %d edificios' % n); return puestos
+
+
+def telones(e, t, g, Q, tx, saltar=(), fin=(1, 1, 1), lejos=(.86, .88, .94)):
+    """(Rev 2.15.93) detras de cada plaza que se ve al entrar en una curva, la ciudad que sigue, en dos filas, donde no estorba a la carretera ni al
+    mar: sin ella, el suelo de la plaza llegaba pelado hasta el horizonte"""
+    n = 0; mar = getattr(g, 'a', lambda p: -999); cerca = lambda q: g.S[g.arb.query(q[[0, 2]])[1]]
+    for s, d, w in Q.VISTAS:
+        if s in saltar or not Q.C0 - 40 < s < Q.C1: continue
+        for R, h, j in ((d + 105, 34, 0), (d + 150, 48, 1)):
+            A = np.radians(np.arange(-56, 57, 8.0)) + j * .06; P = [sitio(t, s, R * np.cos(a), R * np.sin(a)) for a in A]; P = [np.array([p[0], g.y(p[[0, 2]]), p[2]]) for p in P]
+            for i, (a, b) in enumerate(zip(P[:-1], P[1:])):
+                if min(g.libre(q[[0, 2]]) for q in (a, (a + b) / 2, b)) < 74 or any(en_puente(cerca(q), 70, Q) for q in (a, b)) or max(mar(a[[0, 2]]), mar(b[[0, 2]])) > -20 or np.ptp([a[1], b[1]]) > 9 or max(a[1], b[1]) > t.p(s)[1] + 14: continue
+                y = min(a[1], b[1]) - 1; e.nodo(12); u = (i * 5 + j * 3 + s // 10) % 7 * .25; e.cuadro(tx, (a[0], y, a[2]), (b[0], y, b[2]), h, (u, u + .5, 0, 1), fin if j == 0 else lejos); n += 1
+        for i, a in enumerate(np.radians(np.arange(-54, 55, 6.0))):      # y delante, una hilera de arboles que tapa su pie
+            p = sitio(t, s, (d + 92) * np.cos(a), (d + 92) * np.sin(a)); q = p[[0, 2]]; p[1] = g.y(q) - .1
+            if g.libre(q) < 40 or mar(q) > -14 or en_puente(cerca(p), 60, Q) or p[1] > t.p(s)[1] + 12: continue
+            e.grupo(('ht', s, i // 5), 11); e.cruz('naranjo', p, 11 + i % 3, 12 + i * 5 % 4, 1, i)
+    print('telones: %d' % n)
 
 
 def grande(e, k, f, M, *a, **q):
@@ -321,6 +342,6 @@ def todo(e, t):
             k += 1
     for s, x in ((1560, 33), (1560, -33), (1800, 36), (1800, -36), (2360, 42), (2830, 34), (2830, -34), (4330, 46), (4330, -46)):          # las palmeras de las plazas
         for d in (112, 126, 140): M = cara(s, d, x); e.grupo(('pp', s, x > 0), 10); e.cruz('palmera', np.array(M.p(0, 1.9, 0)), 7, 14.5, 1, d + x)
-    orilla(e, t, g, puestos); terrazas(e, t, g); pinar(e, t, g)
+    orilla(e, t, g, puestos); terrazas(e, t, g); pinar(e, t, g); telones(e, t, g, YO, 'manzanas')
     portico(e, t, 190, 'murA', (0,)); portico(e, t, 860, 'murA', (1, 2)); portico(e, t, 1270, 'murB', (1,)); portico(e, t, 2290, 'murA', (2,)); portico(e, t, 3120, 'murA', (3,)); portico(e, t, 4240, 'murC', (3,)); portico(e, t, 4960, 'murB', (2,)); portico(e, t, 5640, 'murC', (1, 2))
     cartel(e, t, 240, 'murB', 0); cartel(e, t, 4740, 'murB', 2); return g

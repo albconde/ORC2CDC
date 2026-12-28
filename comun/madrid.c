@@ -27,7 +27,7 @@ int madrid_prologo_hay(void)
 int ruta_hay(void)
 {
     static int hay = -1; uint32_t a, b;
-    if (hay < 0) hay = !gd_busca("MADCART.DAT", &a, &b) && b >= 32 + NT * TAM_T && !gd_busca("SEG72.DAT", &a, &b);
+    if (hay < 0) hay = !gd_busca("MADCART.DAT", &a, &b) && b >= 32 + NT * TAM_T && !gd_busca("SEG73.DAT", &a, &b);
     return hay;
 }
 void madrid_sube(void)

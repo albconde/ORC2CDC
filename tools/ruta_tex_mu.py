@@ -88,6 +88,23 @@ def telon(ciudad, w=512, h=64):
 
 
 # ---------------------------------------------------------------- la ciudad
+def manzanas(tejados=.45, w=256, h=64):
+    """(Rev 2.15.93) la ciudad de detras, de dia: casas de distinta altura con sus ventanas, balcones, aleros y tejados"""
+    im, d = lienzo(w, h); r = np.random.RandomState(231)
+    for y0, dy, f in ((13, 7, 1.02), (27, 7, .95)):
+        a = 0.0
+        while a < w:
+            an = min(r.uniform(17, 32), w - a); an = w - a if w - a - an < 12 else an; b = y0 + r.uniform(-dy, dy); c = np.array(((236, 206, 152), (222, 160, 126), (242, 234, 214), (196, 104, 78), (216, 196, 168))[r.randint(5)]) * f * r.uniform(.94, 1.04); R(d, a, b, a + an, h, mul(c, 1)); R(d, a + an - 1.4, b, a + an, h, mul(c, .66)); R(d, a, b + 1.6, a + an, b + 2.8, mul(c, .74))
+            if r.rand() < tejados: d.polygon([(x * K, y * K) for x, y in ((a - .5, b), (a + 3, b - 4.5), (a + an - 3, b - 4.5), (a + an + .5, b))], fill=(186, 96, 62, 255)); R(d, a, b, a + an, b + .8, (128, 62, 42))
+            else: R(d, a, b, a + an, b + 1.6, mul(c, 1.12)); u = a + r.uniform(2, an - 8); R(d, u, b - 3.5, u + 6, b, mul(c, .88))
+            pe = r.rand() < .4
+            for v in np.arange(b + 4.4, h - 2, 5.2):
+                if pe: R(d, a + 2, v + 3.0, a + an - 3, v + 3.9, mul(c, .70))
+                for u in np.arange(a + 2.6, a + an - 3.4, 4.6): R(d, u, v, u + 2.2, v + 3.0, (74, 84, 92)); R(d, u, v, u + 2.2, v + .8, (46, 52, 60))
+            a += an
+    a = recorta(baja(im)); a[-3:, :, 3] = 255; return a
+
+
 def pisos(muro, toldo, n=4, plantas=4, semilla=2, visto=True):
     """un bloque de pisos con terrazas y toldos (los verdes de casi cualquier calle)"""
     q = Relieve(128, 128, muro, semilla=semilla); fh, fw = 128 / plantas, 128 / n; b = (232, 226, 212)
@@ -251,7 +268,7 @@ def todas():
     T = ruta_tex.todas(); v = (238, 230, 210); O = {q: T[q] for q in ('cuneta', 'monteB', 'pino', 'encina', 'olivo', 'chopo', 'adelfas', 'cono', 'sillarejo', 'almenas', 'casas', 'teja', 'cal', 'hormigon', 'asfalto', 'rio')}
     O.update({'huertoN': (lambda: huerto((250, 146, 26), 5), 0), 'huertoL': (lambda: huerto((250, 220, 54), 7), 0), 'lechugas': (lambda: bancal(((66, 112, 32), (134, 186, 66), (204, 230, 128)), P2=((62, 28, 40), (126, 62, 66), (176, 132, 96))), 0), 'pimientos': (lambda: bancal(((34, 66, 24), (80, 128, 46), (142, 180, 84)), 9, 9.4), 0),
               **{q: (getattr(pl, q), 1) for q in ('naranjo', 'limonero', 'palmera', 'canas')}, 'paja': (paja, 0), 'barraca': (barraca, 0), 'pena': (pena, 0), 'cristo': (cristo, 1),
-              'telon_sierra': (sierra, 1), 'telon_ciudad': (lambda: telon(1), 1), 'telon_huerta': (lambda: telon(0), 1),
+              'telon_sierra': (sierra, 1), 'telon_ciudad': (lambda: telon(1), 1), 'telon_huerta': (lambda: telon(0), 1), 'manzanas': (manzanas, 1),
               'muA': (lambda: m3.estuco((236, 200, 134), v, semilla=41), 0), 'muB': (lambda: m3.estuco((224, 142, 112), v, semilla=42, remates=('curvo', 'recto'), postigo=(74, 112, 84)), 0), 'muC': (lambda: m3.estuco((244, 236, 216), (222, 190, 142), arco=True, semilla=43), 0), 'muD': (lambda: m3.estuco((190, 88, 66), v, semilla=44, remates=('recto', 'triangulo')), 0),
               'muE': (lambda: pisos((190, 116, 82), (46, 112, 72), semilla=45), 0), 'muF': (lambda: pisos((238, 230, 212), (52, 120, 78), semilla=46, visto=False), 0), 'muG': (lambda: pisos((224, 186, 132), (226, 120, 40), semilla=47, visto=False), 0),
               'tiendas': (m3.tiendas, 0), 'cornisa': (lambda: m3.cornisa((236, 222, 194)), 0), 'imafronte': (imafronte, 1), 'torreA': (lambda: torre(True), 0), 'torreB': (lambda: torre(False), 0), 'oro': (lambda: m3.piedra(ORO, semilla=12, var=.03), 0), 'cupula': (lambda: suelo((92, 122, 158), 32, 6, .10, .08), 0), 'episcopal': (episcopal, 0), 'ayto': (ayuntamiento, 0), 'romea': (romea, 0), 'coso': (coso, 0), 'fuensanta': (fuensanta, 0), 'rosa': (lambda: mt.liso((236, 190, 156), 32, 32, 6), 0),

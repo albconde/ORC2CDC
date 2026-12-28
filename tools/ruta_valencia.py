@@ -229,5 +229,5 @@ def todo(e, t):
     for s, sg in ((110, 1), (170, -1), (200, 1), (6060, -1), (6120, -1)):
         l = sg * (t.ancho(s) + 18); M = g.marco(s, l, -sg * np.pi / 2 + r.uniform(-.25, .25), 1.2)
         if g.libre(M.o) > 11 and not any(cruzan(rect(M, -11, 15, 0, 10), o) for o in oc): mu.casa_huerta(e, M, r)
-    parque(e, t, g); lv.flota(e, t, g, ((5300, 6150, 24, 30, 300),), r); lv.playa(e, t, g, ((5420, 6060),), r); lv.orilla(e, t, g, YO, lambda s, sg: 2960 < s < 3240 or 4600 < s or (s // 220) % 3 == 0, 37)
+    mu.telones(e, t, g, YO, 'manzanas'); parque(e, t, g); lv.flota(e, t, g, ((5300, 6150, 24, 30, 300),), r); lv.playa(e, t, g, ((5420, 6060),), r); lv.orilla(e, t, g, YO, lambda s, sg: 2960 < s < 3240 or 4600 < s or (s // 220) % 3 == 0, 37)
     portico(e, t, 190, 'valA', (0,)); portico(e, t, 1190, 'valA', (1, 2)); portico(e, t, 1960, 'valA', (2,)); portico(e, t, 2430, 'valB', (0, 1)); portico(e, t, 3180, 'valB', (2,)); portico(e, t, 4150, 'valB', (3,)); portico(e, t, 4660, 'valC', (2,)); portico(e, t, 5190, 'valC', (0, 1)); portico(e, t, 6060, 'valC', (3,)); cartel(e, t, 5400, 'valA', 3, sg=-1); return g

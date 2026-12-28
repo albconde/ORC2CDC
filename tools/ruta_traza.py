@@ -90,3 +90,22 @@ DO_ANCHO = [(0, 17), (60, 17), (140, 16.5), (6100, 16.5), (6200, 17)]
 
 
 def do(): return Traza(DO_CURVAS, DO_ALTURA, DO_ANCHO, DO_LARGO, 0)
+
+
+# (Rev 2.15.93) BARCELONA: el Llobregat, el puerto, la Barceloneta y, tierra adentro, el Ensanche hasta la plaza de Espana. De noche
+BA_LARGO = 6200
+BA_RIO = 520                                                    # el Llobregat (centro del puente)
+BA_PUENTE = (464, 576)
+BA_CIUDAD = (1180, 6194)                                        # entre casas
+BA_CURVAS = [(0.240, 40, 170), (0.690, -78, 122), (0.930, 74, 125), (1.170, -58, 135),           # el Llobregat, Montjuic y las gruas del puerto
+             (1.400, 84, 118), (1.640, -88, 116), (1.880, 62, 130),                             # Colon, la Boqueria y la catedral
+             (2.110, -92, 115), (2.350, 70, 125), (2.590, -54, 145), (2.810, 86, 118),          # el Palau de la Musica, el puerto olimpico y la Barceloneta
+             (3.060, -80, 120), (3.300, 90, 116), (3.550, -84, 118), (3.790, 66, 128),          # la torre Glories, la Sagrada Familia, el arco de Triunfo y la casa Batllo
+             (4.030, -90, 115), (4.270, 78, 120), (4.510, -62, 132), (4.750, 88, 116),          # la Pedrera, el parque Guell, el Tibidabo y la plaza de Cataluna
+             (4.990, -76, 122), (5.230, 58, 138), (5.470, -86, 118), (5.720, 48, 155), (5.920, -20, 240)]      # las Arenas, la torre de Montjuic y las torres venecianas
+BA_ALTURA = [(0, 0), (60, 0), (220, 4), (420, 0), (464, 0), (576, 0), (760, 9), (960, 3), (1160, 10), (1380, 2), (1600, 8), (1830, 2), (2060, 7), (2300, 1), (2540, 6), (2780, 1), (3000, 7), (3240, 2), (3480, 10), (3720, 3),
+             (3960, 11), (4180, 5), (4400, 16), (4640, 7), (4880, 13), (5120, 4), (5360, 10), (5600, 3), (5840, 7), (6080, 2), (6200, 2)]
+BA_ANCHO = [(0, 17), (60, 17), (140, 16.5), (6100, 16.5), (6200, 17)]
+
+
+def ba(): return Traza(BA_CURVAS, BA_ALTURA, BA_ANCHO, BA_LARGO, 0)
