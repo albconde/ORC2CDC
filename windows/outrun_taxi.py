@@ -750,7 +750,8 @@ MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, s
 # (Rev 2.15.85) etapas del juego que tools/pak_union.py dejo sueltas: comprimidas sin perdida, solo si el disco no cabe. En
 # marcha tardan mas en cargar (Flycast: SEG08 de 6,3 a 9,0 s; SEG13 de 9,2 a 11,0): solo las que quedan por debajo de los 9,2 s que ya
 # tardaba la SEG13 sin comprimir. La SEG46 tampoco: llena el hueco de etapa y no le queda ventana de lectura (comun/gd.c zdef_lee)
-ETAPAS_ZDEF = (['SEG08.DAT', 'SEG41.DAT'], ['SEG22.DAT', 'SEG29.DAT'])
+# (Rev 2.15.86) la SEG29 tampoco: pasa de 7,2 a 9,8 s; la SEG22, de 6,2 a 8,1
+ETAPAS_ZDEF = (['SEG08.DAT', 'SEG41.DAT'], ['SEG22.DAT'])
 
 
 def etapas_z(k):
