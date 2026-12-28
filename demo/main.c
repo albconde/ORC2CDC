@@ -8904,7 +8904,7 @@ static int curso_id = -1;
 /* la RUTA ESPANOLA (docs/RUTA_ESPANOLA.md): nodo k = etapa k, sin bifurcaciones; la primera es la de Madrid. Lo que da entrar en
    cada una, en segundos (RUTA_T) */
 #define ES_RUTA(id) ((id) == RUTA_ARBOL)
-static const uint8_t RUTA_T[] = { 110, 75 };
+static const uint8_t RUTA_T[] = { 110, 20 };
 static int tiempo_de(int nodo, int nivel) { return ES_RUTA(curso_id) && nodo >= 0 && nodo < (int)sizeof RUTA_T ? RUTA_T[nodo] * 60 : tim_zona(nodo, nivel); }
 static int une_recta(const etapa_t *e) { return e->izq >= 0 && e->izq == e->der; }
 static int madrid_en(int nodo) { return ES_MADRID(curso_id) || (ES_RUTA(curso_id) && nodo == 0) || (ES_PROLOGO(curso_id) && nodo == NODO_PROLOGO); }

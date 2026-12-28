@@ -17,7 +17,7 @@ from madrid_tex2 import BRILLAN
 
 SEG, ARBOL, POS, BK = 66, 400, 8.0, 900                         # (la de noche: SEG + 1, ARBOL + 1, BK + 1 y la misma colision)
 #                        # etapa, arbol de CURSO.DAT, m por posicion y union de la meta
-VERSION = 4                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
+VERSION = 5                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
 Q_BK = 676                                                      # f_bk en el registro de etapa (demo/main.c etapa_t)
 VERT = np.dtype([('x', '<f4'), ('y', '<f4'), ('z', '<f4'), ('u', '<f4'), ('v', '<f4'), ('c', '<u4')])
 SOL = np.array([-0.52, 0.72, 0.46]); SOL = SOL / np.linalg.norm(SOL)      # hacia el sol
@@ -212,11 +212,11 @@ def calle(e, t):
 OSC = np.array([.60, .55, .47])
 
 
-def calzada(e, t, s0, s1, c=None):
+def calzada(e, t, s0, s1, c=None, tx=(30, 5)):
     """dos franjas de media calzada en tiras de 8 m, y los arcenes"""
     for q in (-1, 0):
         f0 = lambda s, q=q: q * t.ancho(s); f1 = lambda s, q=q: (q + 1) * t.ancho(s); fm = lambda s, q=q: (q + .5) * t.ancho(s)
-        for a, b in ((f0, fm), (fm, f1)): banda(e, t, (30, 5), s0, s1, a, b, 0, 0, lambda s, l, a=a, b=b: ((a, b)[l](s) / 7.6, s / 48), luzv=c)
+        for a, b in ((f0, fm), (fm, f1)): banda(e, t, tx, s0, s1, a, b, 0, 0, lambda s, l, a=a, b=b: ((a, b)[l](s) / 7.6, s / 48), luzv=c)
     for sg in (-1, 1):
         a = lambda s, sg=sg: sg * t.ancho(s); b = lambda s, sg=sg: sg * (t.ancho(s) + 2.1); banda(e, t, (30, 4), s0, s1, a, b, 0, 0, lambda s, l: (s / 48, l), luzv=c)
 

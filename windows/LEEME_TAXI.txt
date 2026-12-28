@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.86, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.87, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,8 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.87) RUTA ESPANOLA: la A-3 por La Mancha, rehecha: curvas enlazadas y lomas, carretera mas estrecha, los molinos, el toro, el
+castillo y los pueblos de frente en cada curva, arboles y casas en la orilla, colores mas calidos y menos tiempo. Un disco 2.15.86 la recibe.
 (Rev 2.15.86) RUTA ESPANOLA, una carrera sin bifurcaciones: MADRID DREAM y, por un tunel y sin pantalla de carga, la A-3 por La Mancha,
 con una meta provisional. Esta en OUTRUN, en el tablero de cursos: la ultima a la derecha. No guarda records. Se anade a los discos 2.15.62
 o posteriores; para hacerle sitio se comprimen sin perdida algunas etapas. No se quita nada.

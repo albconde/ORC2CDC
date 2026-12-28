@@ -9,18 +9,31 @@ from madrid_mon import circulo, rect
 LADO = 40.0                                                     # m de la rejilla del terreno
 LEJOS = 520.0                                                   # de la carretera a la silueta del horizonte
 PUENTE = rt.A3_PUENTE; RIO_Y = -17.0
-# cerros: s, desvio, alto, radio (m)
-CERROS = [(1290, 190, 20, 85), (2430, 112, 18, 80), (3040, 142, 27, 105), (3190, 205, 25, 105), (2900, 230, 20, 110), (4600, 150, 34, 100),
-          (700, -330, 22, 170), (1900, 360, 26, 180), (2500, -330, 24, 170), (3700, -380, 30, 190), (4300, 390, 26, 170), (5300, -330, 28, 170), (5700, 340, 24, 170)]
+# un sitio: (s, d, l) = desde el eje en s, d m de frente y l a la derecha (de frente a la entrada de una curva: por fuera de ella)
+# cerros: s, d, l, alto, radio (m)
+CERROS = [(1290, 170, 0, 19, 72), (1960, 158, 0, 15, 66), (1500, 150, -10, 8, 62), (3930, 172, 0, 9, 70), (4360, 165, 0, 10, 60), (2640, 172, 0, 21, 88), (3040, 0, 96, 24, 92), (4540, 172, 0, 27, 86), (4420, 0, -120, 12, 60), (5030, 170, 0, 9, 70),
+          (560, 0, -330, 26, 170), (1500, 0, 380, 30, 180), (2500, 0, 360, 28, 170), (3700, 0, -360, 28, 190), (4300, 0, 390, 30, 170), (5300, 0, 330, 28, 170), (5700, 0, -340, 26, 170)]
 PARCELAS = ('cereal', 'cereal', 'rastrojo', 'arado', 'vina', 'olivar', 'barbecho', 'verde', 'girasol', 'cereal')
 # (desde, hasta, lado o 0, cultivo) junto a la carretera
-CULTIVOS = [(0, 500, 0, 'cereal'), (500, 960, -1, 'arado'), (500, 960, 1, 'olivar'), (960, 1300, 0, 'monteB'), (1300, 1960, 0, 'vina'), (1960, 2300, -1, 'cereal'), (1960, 2660, 1, 'rastrojo'), (2300, 2700, -1, 'olivar'),
-            (2660, 3420, 1, 'monteB'), (2700, 3300, -1, 'cereal'), (3420, 4080, 1, 'girasol'), (3300, 3700, -1, 'barbecho'), (4080, 4380, -1, 'girasol'), (4380, 4900, 1, 'monteB'), (4380, 4900, -1, 'vina'), (4900, 5400, 0, 'cereal'), (5400, 6000, -1, 'olivar'), (5400, 6000, 1, 'rastrojo')]
-OTRA = (10.0, 19.6)                                             # la otra calzada, a la izquierda: del borde de la nuestra a sus dos orillas (m)
-PASOS = (560, 3560, 5120)                                       # pasos superiores
+CULTIVOS = [(0, 290, 0, 'cereal'), (290, 700, 1, 'olivar'), (290, 700, -1, 'arado'), (700, 960, 1, 'vina'), (700, 960, -1, 'girasol'), (960, 1290, 0, 'monteB'), (1290, 1480, 1, 'monteB'), (1290, 1720, -1, 'vina'), (1480, 1720, 1, 'vina'),
+            (1720, 1960, 1, 'cereal'), (1720, 1960, -1, 'olivar'), (1960, 2190, -1, 'monteB'), (1960, 2190, 1, 'girasol'), (2190, 2460, 1, 'rastrojo'), (2190, 2460, -1, 'verde'), (2460, 2640, -1, 'olivar'), (2460, 2640, 1, 'cereal'),
+            (2640, 3400, 1, 'monteB'), (2640, 2860, -1, 'cereal'), (2860, 3250, -1, 'vina'), (3250, 3400, -1, 'arado'), (3400, 3930, 1, 'girasol'), (3400, 3930, -1, 'cereal'), (3930, 4160, -1, 'olivar'), (3930, 4160, 1, 'vina'),
+            (4160, 4500, 1, 'cereal'), (4160, 4500, -1, 'monteB'), (4500, 4800, -1, 'monteB'), (4500, 4800, 1, 'girasol'), (4800, 5030, 0, 'vina'), (5030, 5210, -1, 'verde'), (5030, 5210, 1, 'olivar'), (5210, 5430, 1, 'cereal'), (5210, 5430, -1, 'olivar'),
+            (5430, 6000, -1, 'girasol'), (5430, 6000, 1, 'olivar')]
+# la carretera entre arboles: (desde, hasta, lado o 0, cual, cada, a cuanto de la valla)
+ARBOLEDAS = [(300, 690, 0, 'pino', 18, 3.4), (1010, 1056, 0, 'chopo', 9, 3), (1244, 1290, 0, 'chopo', 9, 3), (1470, 1730, 1, 'chopo', 14, 3), (1580, 1720, -1, 'pino', 20, 5), (2010, 2160, -1, 'pino', 20, 5), (2880, 3200, -1, 'chopo', 17, 4), (3270, 3400, 1, 'pino', 18, 4), (4010, 4150, -1, 'pino', 19, 4), (4170, 4320, 1, 'chopo', 16, 4), (4370, 4500, 1, 'pino', 18, 4), (4610, 4780, -1, 'pino', 20, 5), (5100, 5200, -1, 'chopo', 15, 4), (2170, 2450, 0, 'pino', 18, 3.4), (3420, 3590, 0, 'chopo', 14, 3), (3760, 3920, 0, 'chopo', 14, 3), (4800, 5030, 0, 'pino', 18, 3.4), (5440, 5850, 0, 'chopo', 15, 3)]
+# casas de labor sueltas: s, lado, cultivo de detras aparte
+CASERIAS = [(150, 1), (420, 1), (640, -1), (930, 1), (1420, -1), (1560, 1), (1900, -1), (2130, 1), (2420, -1), (2600, 1), (2800, -1), (3180, -1), (3360, 1), (4130, 1), (4330, 1), (4700, 1), (4980, 1), (5180, 1), (5400, -1), (5560, 1), (5740, -1)]
+OTRA = (3.4, 11.4)                                              # la otra calzada, a la izquierda: del borde de la nuestra a sus dos orillas (m)
+PASOS = (610, 3480, 4900)                                       # pasos superiores
 
 
 def lat_i(t, s, d): return -(t.ancho(s) + 2.1 + d)
+
+
+def sitio(t, s, d, l):
+    """el punto a d m de frente y l a la derecha del eje en s"""
+    p = t.p(s); a = t.rumbo(s); return p + np.array([-np.sin(a) * d + np.cos(a) * l, 0, -np.cos(a) * d - np.sin(a) * l])
 
 
 # ---------------------------------------------------------------- terreno
@@ -33,20 +46,27 @@ class Terreno:
         G = np.stack(np.meshgrid(g.X, g.Z, indexing='ij'), -1); g.G = G; T = cKDTree(C[:, [0, 2]]); g.dc, g.ic = T.query(G); d, i = T.query(G.reshape(-1, 2), k=30); w = 1 / np.maximum(d, 25.0) ** 2
         base = ((C[:, 1][i] * w).sum(1) / w.sum(1)).reshape(g.dc.shape); x, z = G[..., 0], G[..., 1]
         n = 7 * np.sin(x / 210 + 1.1) * np.cos(z / 260) + 5 * np.sin(x / 95 - z / 140 + .6) + 3 * np.cos(z / 71 + x / 190); f = np.clip((g.dc - 60) / 260, 0, 1); f = f * f * (3 - 2 * f); H = base - 2.6 + f * (n + 6)
-        for s, l, h, r in CERROS: p = t.p(s, l); k = np.hypot(x - p[0], z - p[2]) / r; H += h * np.exp(-k ** 2.6) * np.clip((g.dc - 30) / 45, 0, 1)
+        for s, d, l, h, r in CERROS: p = sitio(t, s, d, l); k = np.hypot(x - p[0], z - p[2]) / r; H += h * np.exp(-k ** 2.6) * np.clip((g.dc - 24) / 40, 0, 1)
         a = t.p(rt.A3_RIO); q = t.rumbo(rt.A3_RIO); g.rio = (a, np.array([np.cos(q), -np.sin(q)])); ade = np.array([-np.sin(q), -np.cos(q)]); v = (G - a[[0, 2]]) @ ade; u = (G - a[[0, 2]]) @ g.rio[1]
         v = v - 30 * np.sin(u / 170) * np.clip(abs(u) / 120, 0, 1); g.v = v; k = np.clip((abs(v) - 48) / 46, 0, 1); k = k * k * (3 - 2 * k); H = np.where(abs(u) < 900, (RIO_Y - 2.6) * (1 - k) + H * k, H)
         g.H = H
+        for _ in range(3):                                      # y nunca por encima de las calzadas: se baja la casilla que asome
+            for s in range(0, t.largo + 1, 6):
+                for l in np.linspace(-t.ancho(s) - 24, t.ancho(s) + 9, 9):
+                    p = t.p(s, l); m = g.y(p[[0, 2]]) - p[1] + .9
+                    if m > 0: a, b = int((p[0] - g.X[0]) / LADO), int((p[2] - g.Z[0]) / LADO); H[a:a + 2, b:b + 2] -= m
     def y(g, p):
         """la altura del terreno en p (x, z), la de los triangulos"""
         i, j = (p[0] - g.X[0]) / LADO, (p[1] - g.Z[0]) / LADO; a, b = int(i), int(j); u, v = i - a, j - b; H = g.H; return float((1 - u) * (1 - v) * H[a, b] + u * (1 - v) * H[a + 1, b] + (1 - u) * v * H[a, b + 1] + u * v * H[a + 1, b + 1])
     def p(g, s, l, h=0.0): q = g.t.p(s, l); q[1] = g.y(q[[0, 2]]) + h; return q
     def marco(g, s, l, giro=0.0, h=0.0): return Marco(g.p(s, l, h), g.t.rumbo(s) + giro)
-
-
-def mira(g, s, l, d):
-    """un marco en (s, l) de cara a quien llega, d m antes"""
-    p = g.p(s, l); c = g.t.p(s - d); return Marco(p, float(np.arctan2(c[0] - p[0], c[2] - p[2])))
+    def libre(g, p):
+        """m de campo entre p (x, z) y la carretera mas cercana, contando la otra calzada"""
+        if not hasattr(g, 'arb'): from scipy.spatial import cKDTree; g.arb = cKDTree(g.C[:, [0, 2]])
+        d, i = g.arb.query(p); s = g.S[i]; w = g.t.rumbo(s); q = np.asarray(p) - g.C[i][[0, 2]]; return d - g.t.ancho(s) - 2.6 - (0 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else OTRA[1] + 1.6)
+    def cara(g, s, d, l=0.0, desde=0.0, giro=0.0, h=0.0):
+        """un marco en ese sitio, de cara a quien pasa por s + desde"""
+        p = sitio(g.t, s, d, l); p[1] = g.y(p[[0, 2]]) + h; c = g.t.p(s + desde); return Marco(p, float(np.arctan2(c[0] - p[0], c[2] - p[2])) + giro)
 
 
 def cultivo(s, sg):
@@ -58,7 +78,7 @@ def cultivo(s, sg):
 def terreno(e, t):
     g = Terreno(t); X, Z, H, dc, ic = g.X, g.Z, g.H, g.dc, g.ic; r = np.random.RandomState(12); par = r.randint(len(PARCELAS), size=(len(X) // 4 + 2, len(Z) // 5 + 2)); n = 0
     a = t.rumbo(t.largo); fin = g.C[-1][[0, 2]]; ade = np.array([-np.sin(a), -np.cos(a)]); lad = np.array([-ade[1], ade[0]]); rel = g.G - fin; u, v = rel @ ade, rel @ lad; g.fuera = (u > -10) & (abs(v) < 130) & (u < 900) | (g.G[..., 1] > 8) & (abs(g.G[..., 0]) < 64) & (g.G[..., 1] < 170)
-    dx, dz = np.gradient(H, LADO); N = np.stack([-dx, np.ones_like(H), -dz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); L = np.clip(.62 + .50 * np.maximum(0, N @ SOL), 0, 1.06)
+    dx, dz = np.gradient(H, LADO); N = np.stack([-dx, np.ones_like(H), -dz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); L = np.clip(.44 + .72 * np.maximum(0, N @ SOL), .4, 1.0)
     def lado(i, j): s = g.S[ic[i, j]]; q = g.G[i, j] - g.C[ic[i, j]][[0, 2]]; w = t.rumbo(s); return s, 1 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else -1
     def tex(i, j):
         k = np.s_[i:i + 2, j:j + 2]
@@ -74,7 +94,7 @@ def terreno(e, t):
             c = tex(i, j); j0 = j
             while j < len(Z) - 1 and vale(j) and j - j0 < 8 and tex(i, j) == c: j += 1
             K = [(i + a, b) for b in range(j0, j + 1) for a in (0, 1)]; e.grupo(('terreno', i // 6, j0 // 6), 12); m = 20.0 if c in ('vina', 'olivar') else 32.0
-            e.tira(c, [(X[a], H[a, b], Z[b]) for a, b in K], [(X[a] / m, Z[b] / m) for a, b in K], [np.array([1, .985, .95]) * L[a, b] for a, b in K]); n += 1
+            e.tira(c, [(X[a], H[a, b], Z[b]) for a, b in K], [(X[a] / m, Z[b] / m) for a, b in K], [np.array([1, .97, .90]) * L[a, b] + np.array([0, .01, .05]) * (1 - L[a, b]) for a, b in K]); n += 1
     print('terreno: %d tiras' % n); return g
 
 
@@ -104,11 +124,11 @@ def autovia(e, t, g):
     import madrid as md
     C = sorted(set(list(range(0, t.largo, 64)) + [t.largo, *PUENTE])); w0, w1 = OTRA; cu = luz(np.array([0, 1.0, 0]))
     for s0, s1 in zip(C[:-1], C[1:]):
-        pu = en_puente((s0 + s1) / 2); e.nodo(6); md.calzada(e, t, s0, s1); e.nodo(6)
+        pu = en_puente((s0 + s1) / 2); e.nodo(6); md.calzada(e, t, s0, s1, tx='asfalto'); e.nodo(6)
         f = [lambda s, d=d: lat_i(t, s, d) for d in (0, w0 - 1.6, w0, (w0 + w1) / 2, w1, w1 + 1.6)]
         banda(e, t, 'hormigon' if pu else 'cuneta', s0, s1, f[0], f[1], .02, .02, lambda s, l: (s / 9, l), paso=16)       # la mediana
         for a, b in ((1, 2), (4, 5)): banda(e, t, (30, 4), s0, s1, f[a], f[b], .02, .02, lambda s, l: (s / 48, l), paso=16)
-        for a, b in ((2, 3), (3, 4)): banda(e, t, (30, 5), s0, s1, f[a], f[b], .02, .02, lambda s, l, a=a: ((a - 2 + l) * .5, s / 48), paso=16)
+        for a, b in ((2, 3), (3, 4)): banda(e, t, 'asfalto', s0, s1, f[a], f[b], .02, .02, lambda s, l, a=a: ((a - 2 + l) * .5, s / 48), paso=16)
         if pu: continue
         e.nodo(7)
         for sg in (-1, 1):                                      # la cuneta y el talud, hasta meterse en el terreno
@@ -120,7 +140,7 @@ def autovia(e, t, g):
     k = 0
     for s in range(20, t.largo - 10, 9):                         # las adelfas de la mediana y la bionda del otro lado
         if en_puente(s, 8) or any(abs(s - q) < 9 for q in PASOS): continue
-        e.grupo(('m', s // 72)); al = 1.7 + .5 * ((s * 7) % 5) / 5; e.cuadro('adelfas', t.p(s, lat_i(t, s, 4.2), 0), t.p(s + 6, lat_i(t, s + 6, 4.2), 0), al, (0, 1, 0, 1), (.98, .98, .95)); k += 1
+        e.grupo(('m', s // 72)); al = 1.2 + .4 * ((s * 7) % 5) / 5; e.cuadro('adelfas', t.p(s, lat_i(t, s, .9), 0), t.p(s + 6, lat_i(t, s + 6, .9), 0), al, (0, 1, 0, 1), (.98, .98, .95)); k += 1
     for s0 in range(0, t.largo, 64):
         s1 = min(s0 + 64, t.largo); e.nodo(6)
         for d in (w0 - 1.7, w1 + 1.7): P = [t.p(s, lat_i(t, s, d), h) for s in rango(s0, s1, 16) for h in (0, 1.0)]; e.tira((25, 96), P, [(s / 4, h) for s in rango(s0, s1, 16) for h in (0, 1)], (.95, .95, .93))
@@ -159,7 +179,7 @@ def paso_superior(e, t, g, s):
     M = Marco(t.p(s), t.rumbo(s)); w1 = OTRA[1] + 1.6; x0, x1 = -(t.ancho(s) + 2.1 + w1 + 9), t.ancho(s) + 11; h = 6.6; e.nodo(8); e.caja('hormigon', M, x0, x1, -4.4, 4.4, h, h + 1.5, 8, 4); e.tapa((30, 4), rect(M, x0, x1, -4, 4), M.y + h + 1.52, 8)
     e.tira('hormigon', [M.p(x, h, z) for x in (x0, x1) for z in (-4.4, 4.4)], [(x / 8, z) for x in (x0, x1) for z in (0, 1)], (.5, .49, .47))
     for z in (-4.4, 4.4): e.cuadro((25, 96), M.p(x0, h + 1.5, z), M.p(x1, h + 1.5, z), 1.1, (0, (x1 - x0) / 4, 0, 1), (.95, .95, .92))
-    for x in (x0 + 5, -(t.ancho(s) + 2.1 + 4.2), x1 - 5):
+    for x in (x0 + 5, -(t.ancho(s) + 2.1 + .9), x1 - 5):
         e.nodo(8)
         for z in (-2.8, 2.8): e.prisma('hormigon', circulo(M, x, z, .55, 6), M.y - 1.5, M.y + h, 3, 8)
     for sg, x in ((-1, x0), (1, x1)):                           # las rampas
@@ -204,10 +224,10 @@ def torre(e, M, x, z, r, y0, h, tx='sillarejo', n=10, alm=True):
 
 def castillo(e, M, k=1.0):
     """fortaleza de planta cuadrada: cuatro cubos en las esquinas, la del homenaje mayor, y la puerta entre dos torres"""
-    a, h = 17 * k, 11 * k; e.nodo(11); e.caja('sillarejo', M, -a, a, -a, a, -6, h, 6, 6, base=.85); e.caja('almenas', M, -a - .3, a + .3, -a - .3, a + .3, h - 1, h + 1.9, 3.8, 2.9)
-    for x, z, r, w in ((-a, -a, 4.6, 15), (a, -a, 4.6, 15), (a, a, 4.6, 14), (-a, a, 6.4, 22)): e.nodo(11); torre(e, M, x, z, r * k, -6, w * k + 6)
+    a, h = 17 * k, 11 * k; e.nodo(11); e.caja('sillarejo', M, -a, a, -a, a, -18, h, 6, 6, base=.85); e.caja('almenas', M, -a - .3, a + .3, -a - .3, a + .3, h - 1, h + 1.9, 3.8, 2.9)
+    for x, z, r, w in ((-a, -a, 4.6, 15), (a, -a, 4.6, 15), (a, a, 4.6, 14), (-a, a, 6.4, 22)): e.nodo(11); torre(e, M, x, z, r * k, -18, w * k + 18)
     e.nodo(11)
-    for x in (-4, 4): torre(e, M, x * k, -a, 2.4 * k, -6, 13 * k + 6, n=8)
+    for x in (-4, 4): torre(e, M, x * k, -a, 2.4 * k, -18, 13 * k + 18, n=8)
     e.cuadro('cono', M.p(-1.7 * k, -.5, -a - .15), M.p(1.7 * k, -.5, -a - .15), 5 * k, (0, 1, 0, 1), (.35, .32, .3))
 
 
@@ -223,15 +243,15 @@ def iglesia(e, M, k=1.0):
     e.prisma('teja', q(.4), M.y + 19 * k, M.y + 25 * k, 3, 4, pol2=q(-2.95 * k)); e.cuadro('cono', M.p(-1.1 * k, 25 * k, 1 * k), M.p(-.9 * k, 25 * k, 1 * k), 2, (0, 1, 0, 1), (.3, .3, .3))
 
 
-def pueblo(e, g, s, l, n, r, torre_=True, ancho=90):
+def pueblo(e, g, s, d0, l0, n, r, torre_=True, ancho=62, fondo=40):
     """casas apinadas en torno a la iglesia"""
-    t = g.t; k = 0
-    if torre_: iglesia(e, g.marco(s, l, .3), 1.0)
+    t = g.t; k = 0; O = g.cara(s, d0, l0); a = O.ang; ux, uz = np.array([np.cos(a), -np.sin(a)]), np.array([-np.sin(a), -np.cos(a)])
+    if torre_: iglesia(e, O, 1.35)
     puestos = [np.array([0.0, 0.0])]
     for _ in range(n * 12):
-        q = np.array([r.uniform(-ancho, ancho), r.uniform(-34, 34)])
-        if k == n or min(np.hypot(*(q - p)) for p in puestos) < 15.5: continue
-        puestos.append(q); e.grupo(('pu', s, int(q[0]) // 45), 10); an, fo = r.uniform(10, 16), r.uniform(8, 11); M = g.marco(s + q[0], l + q[1], (np.pi / 2 if l > 0 else -np.pi / 2) * (1 if r.rand() < .7 else 0) + r.uniform(-.2, .2)); casa(e, M, an, fo, r.uniform(3.6, 6.2)); k += 1
+        q = np.array([r.uniform(-ancho, ancho), r.uniform(-fondo, fondo)]); P = O.o + ux * q[0] + uz * q[1]
+        if k == n or min(np.hypot(*(q - p)) for p in puestos) < 15 or g.libre(P) < 17: continue
+        puestos.append(q); e.grupo(('pu', s, int(q[0]) // 45), 10); an, fo = r.uniform(10, 16), r.uniform(8, 11); M = Marco((P[0], g.y(P), P[1]), a + r.uniform(-.25, .25)); casa(e, M, an, fo, r.uniform(4.4, 7.4)); k += 1
 
 
 def tinaja(e, M, x, z, h=3.4):
@@ -239,8 +259,8 @@ def tinaja(e, M, x, z, h=3.4):
     for (r0, y0), (r1, y1) in zip(P[:-1], P[1:]): e.prisma('tinaja', circulo(M, x, z, r0 * h * .36, 8), M.y + y0 * h, M.y + y1 * h, 2, 2, pol2=circulo(M, x, z, r1 * h * .36, 8))
 
 
-def bodega(e, g, s, l):
-    M = g.marco(s, l, np.pi / 2 if l < 0 else -np.pi / 2); M = Marco((M.o[0], M.y + 1.0, M.o[1]), g.t.rumbo(s) + (np.pi / 2 if l < 0 else -np.pi / 2)); e.nodo(10); casa(e, M, 34, 13, 6.4, 'cal'); e.nodo(10); casa(e, Marco(M.p(36, 0, 2), M.ang), 14, 10, 4.4)
+def bodega(e, g, M):
+    e.nodo(10); casa(e, M, 34, 13, 6.4, 'cal'); e.nodo(10); casa(e, Marco(M.p(36, 0, 2), M.ang), 14, 10, 4.4)
     e.nodo(9); e.cuadro('bodega', M.p(8, 3.3, -.12), M.p(18, 3.3, -.12), 2.4, (0, 1, 0, 1), (1, 1, 1)); [e.cuadro('cono', M.p(x, -1, -.1), M.p(x + 3.2, -1, -.1), 4.0, (0, 1, 0, 1), (.62, .42, .3)) for x in (3, 22, 28)]
     e.nodo(9); [tinaja(e, M, x, -6 - (i % 2) * 2.4) for i, x in enumerate((2, 6, 10, 15, 20, 25, 30))]
 
@@ -263,6 +283,25 @@ def paca(e, M):
     for x in (-1, 1): e.tira('cereal', [M.p(x, 1.3 + 1.3 * np.sin(a), 1.3 * np.cos(a)) for i in range(5) for a in ((i * 2 * np.pi / 9), (-(i + 1) * 2 * np.pi / 9))][:9], [(i / 18, i / 18) for i in range(9)], (.92, .88, .78))
 
 
+def caseria(e, g, s, sg, r):
+    """una casa de labor junto a la carretera: la casa, el pajar, un par de tinajas y su arbol"""
+    d = g.t.ancho(s) + 2.6 + (OTRA[1] + 1.6 if sg < 0 else 0); M = g.marco(s, sg * (d + 13), np.pi / 2 * (1 if sg < 0 else -1) + r.uniform(-.2, .2))
+    if g.libre(M.o) < 10: return 0
+    e.nodo(9); al = r.uniform(4.6, 6.6); casa(e, M, 15, 8.5, al); N = Marco(M.p(-13, 0, 3), M.ang); casa(e, N, 10, 7, 3.6, 'cal'); [tinaja(e, M, x, -2.4, 2.6) for x in (3.4, 11.8)]; e.cruz('encina', np.array(M.p(20, -.3, 2)), 7.5, 8.5, 1, .4); return 1
+
+
+def arboledas(e, g):
+    """los arboles de la orilla, en fila: son los que dan la velocidad"""
+    t = g.t; r = np.random.RandomState(23); n = 0
+    for a, b, l, c, paso, d in ARBOLEDAS:
+        for s in np.arange(a, b, paso):
+            for sg in (-1, 1) if l == 0 else (l,):
+                q = sg * (t.ancho(s) + 2.6 + d + (OTRA[1] + 1.6 if sg < 0 else 0))
+                if abs(t.hueco(s, q)) < abs(q) - .5 or any(abs(s - x) < 16 for x in PASOS): continue
+                al = r.uniform(12, 16) if c == 'chopo' else r.uniform(8.5, 11); p = t.p(s, q, -1.2); e.grupo(('ar', int(s) // 48, sg), 9); e.cruz(c, p, al * (.3 if c == 'chopo' else .95), al, r.uniform(.88, 1.05), t.rumbo(s) * -1 + .6); n += 1
+    print('arboledas: %d' % n)
+
+
 def campo(e, t, g):
     """las plantas de cerca, segun el cultivo de cada lado"""
     r = np.random.RandomState(17); n = 0; w1 = OTRA[1] + 1.6
@@ -270,41 +309,46 @@ def campo(e, t, g):
         if en_puente(s, 40) or any(abs(s - q) < 26 for q in PASOS): continue
         for sg in (-1, 1):
             c = cultivo(s, sg); d0 = t.ancho(s) + 2.1 + (w1 if sg < 0 else 0)
-            if 3770 < s < 3890 and sg > 0: continue
+            if 3600 < s < 3730 and sg > 0 or any(abs(s - q) < 26 and sg == z for q, z in CASERIAS): continue
             def pon(tx, d, al, an, k=1.0):
                 l = sg * (d0 + d)
-                if abs(t.hueco(s, l)) < abs(l) - 3: return
+                if abs(t.hueco(s, l)) < abs(l) - 3 or g.libre(g.t.p(s, l)[[0, 2]]) < d - 4: return
                 e.grupo(('v', s // 48, sg, d > 28), 9 if al > 3 else 8); e.cruz(tx, g.p(s + r.uniform(-4, 4), l, -.25), an, al, r.uniform(.88, 1.06), r.uniform(0, 1.5))
             if c == 'vina':                                     # hileras a lo largo de la carretera
-                for d in (17, 20.2, 23.4, 26.6, 31, 36):
+                for d in (9, 12.2, 15.4, 18.6, 23):
                     a, b = (g.p(q, t.hueco(q, sg * (d0 + d)), -.2) for q in (s, s + 12)); a[1], b[1] = (max(p[1], t.p(q)[1] - .3 - (d - 7) * 4.1 / 23 - .15) for p, q in ((a, s), (b, s + 12))); e.grupo(('v', s // 48, sg, d > 28), 8); e.cuadro('cepas', a, b, 1.75, (0, 2.6, 0, 1), (1.0, 1.0, .96)); n += 1
             elif c == 'girasol':
                 for d in (9, 11.5, 14, 17):
                     a, b = (t.p(q, sg * (d0 + d), -.4 - max(0, d - 7) * 4.1 / 23) for q in (s, s + 12)); e.grupo(('v', s // 48, sg, 0), 8); e.cuadro('girasoles', a, b, 2.0, (0, 3, 0, 1), (1, 1, .97)); n += 1
             elif c == 'olivar':
-                for d in (14, 25, 36, 47) if s % 24 == 0 else (): pon('olivo', d, r.uniform(4.4, 5.6), r.uniform(4.8, 6)); n += 1
+                for d in (11, 21, 31) if s % 24 == 0 else (): pon('olivo', d, r.uniform(4.4, 5.6), r.uniform(4.8, 6)); n += 1
             elif c == 'monteB':
-                for d in (r.uniform(11, 24), r.uniform(30, 62)):
-                    if r.rand() < .6: a = r.uniform(4.4, 7.5); pon('encina' if r.rand() < .6 else 'pino', d, a, a * r.uniform(.9, 1.1)); n += 1
+                for d in (r.uniform(8, 16), r.uniform(18, 34)):
+                    if r.rand() < .62: a = r.uniform(5, 8.5); pon('encina' if r.rand() < .6 else 'pino', d, a, a * r.uniform(.9, 1.1)); n += 1
             elif c == 'rastrojo':
-                if r.rand() < .30: l = sg * (d0 + r.uniform(24, 50)); e.grupo(('v', s // 48, sg, 1), 9); paca(e, g.marco(s, l, r.uniform(0, 3))); n += 1
-            if c in ('cereal', 'arado', 'barbecho', 'rastrojo') and r.rand() < .14: a = r.uniform(6, 8.5); pon('encina', r.uniform(14, 48), a, a * 1.08); n += 1
+                if r.rand() < .30: l = sg * (d0 + r.uniform(12, 28)); e.grupo(('v', s // 48, sg, 1), 9); paca(e, g.marco(s, l, r.uniform(0, 3))); n += 1
+            if c in ('cereal', 'arado', 'barbecho', 'rastrojo') and r.rand() < .30: a = r.uniform(6, 9); pon('encina', r.uniform(9, 26), a, a * 1.08); n += 1
     print('campo: %d plantas' % n)
 
 
 def todo(e, t):
-    g = terreno(e, t); horizonte(e, g); autovia(e, t, g); puente(e, t, g); r = np.random.RandomState(5)
+    g = terreno(e, t); horizonte(e, g); autovia(e, t, g); puente(e, t, g); r = np.random.RandomState(5); a = t.rumbo
     for s in PASOS: paso_superior(e, t, g, s)
-    M = g.marco(1290, 190, -np.pi / 2 - .3); e.nodo(11); e.caja('sillarejo', M, -4, 4, -4, 4, -3, 15, 6, 6); e.caja('almenas', M, -4.2, 4.2, -4.2, 4.2, 14, 16.4, 3.6, 2.4); e.caja('sillarejo', M, 4, 20, -.8, .8, -3, 5, 6, 6, techo='sillarejo'); e.caja('sillarejo', M, -15, -4, -.8, .8, -3, 3.4, 6, 6, techo='sillarejo')       # la torre de los Piquillos, en su cerro
-    pueblo(e, g, 1360, 112, 15, r); bodega(e, g, 1700, -78)
-    toro(e, mira(g, 2430, 108, 260), 1.75)
-    for i, (s, l) in enumerate(((2905, 116), (2960, 142), (3010, 128), (3062, 150), (3118, 140), (3172, 168), (3225, 160))): molino(e, mira(g, s, l, 150), 1.75, .3 * i)
-    e.nodo(9); M = Marco(g.p(2842, 62), t.rumbo(2842) - .25); e.cuadro('quijote', M.p(-6.5, -.3, 0), M.p(6.5, -.3, 0), 6.5, (0, 1, 0, 1), (1, 1, 1))
-    servicio(e, g, 3830, t.ancho(3830) + 2.1 + 24); pueblo(e, g, 3690, -170, 12, r); castillo(e, g.marco(4600, 150, -np.pi / 2 - .5), 1.25); pueblo(e, g, 4500, 96, 9, r, False, 60); pueblo(e, g, 5330, 150, 12, r)
-    for i, (s, l) in enumerate(((3380, -330), (3500, -350), (3620, -385), (3740, -390), (3860, -380), (3980, -350), (5200, -300), (5300, -330), (5420, -335), (5540, -310))): aerogenerador(e, g, s, l, t.rumbo(s) + .5 + .13 * i)
+    pueblo(e, g, 700, 172, 6, 13, r)                             # Tarancon, de frente al entrar en la curva
+    M = g.cara(1290, 170, 0, h=-.6); e.nodo(11); e.caja('sillarejo', M, -5, 5, -5, 5, -3, 21, 6, 6); e.caja('almenas', M, -5.3, 5.3, -5.3, 5.3, 20, 23, 3.8, 3); e.caja('sillarejo', M, 5, 26, -1, 1, -5, 7, 6, 6, techo='sillarejo'); e.caja('sillarejo', M, -22, -5, -1, 1, -5, 5, 6, 6, techo='sillarejo')       # la torre de los Piquillos, en su cerro
+    bodega(e, g, g.cara(1500, 134, -22, h=.8)); pueblo(e, g, 1740, 160, 0, 12, r)
+    toro(e, g.cara(1960, 156, 0, h=-.4), 1.9); pueblo(e, g, 2200, 170, 0, 9, r, False, 50)
+    # el cerro de los molinos: dos de frente al llegar y los demas alrededor, por dentro de la vuelta
+    for i, (s, d, l, f) in enumerate(((2640, 150, -16, 0), (2640, 178, 14, 0), (2640, 136, 26, 0), (2930, 0, 60, -80), (3000, 0, 74, -90), (3060, 0, 62, -90), (3130, 0, 66, -90), (3040, 0, 112, -120))): molino(e, g.cara(s, d, l, f, h=-.5), 1.9, .3 * i)
+    e.nodo(9); M = g.cara(2850, 0, 27, -70); e.cuadro('quijote', M.p(-7.5, -.3, 0), M.p(7.5, -.3, 0), 7.5, (0, 1, 0, 1), (1, 1, 1))
+    servicio(e, g, 3665, t.ancho(3665) + 2.1 + 21); pueblo(e, g, 3930, 172, 0, 14, r)
+    castillo(e, g.cara(4540, 170, 0, giro=.35, h=-1), 1.6); pueblo(e, g, 4360, 165, 0, 8, r, False, 46); pueblo(e, g, 5210, 172, 0, 12, r); molino(e, g.cara(5030, 150, -12, h=-.5), 1.9, .4); molino(e, g.cara(5030, 172, 16, h=-.5), 1.9, .9)
+    k = sum(caseria(e, g, s, sg, r) for s, sg in CASERIAS); print('caserias: %d' % k); arboledas(e, g)
+    for i, (s, l) in enumerate(((3330, -190), (3440, -170), (3550, -190), (3660, -165), (3770, -190), (3880, -210), (5480, -170), (5580, -190), (5690, -165), (5800, -190))): aerogenerador(e, g, s, l, a(s) + .5 + .13 * i)
     for s in range(200, t.largo - 100, 170):                     # la linea electrica
-        if not en_puente(s, 60): e.nodo(11); p = g.p(s, 86 if not 2350 < s < 3300 and not 4400 < s < 4800 else -92, -.5); e.cruz('torreta', p, 6, 24, 1, t.rumbo(s) + np.pi / 2, uno=False)
-    for s, l in ((2120, -62), (5010, 66)): e.nodo(9); a, b = g.p(s, l, -.1), g.p(s + 16, l * 1.1, -.1); e.cuadro('ovejas', a, b, 2.3, (0, 1, 0, 1), (1, 1, 1))
-    portico(e, t, 210, 'rutaA', (0,)); portico(e, t, 860, 'rutaA', (1, 2)); portico(e, t, 4960, 'rutaB', (2, 1)); portico(e, t, 5330, 'rutaA', (0, 3)); portico(e, t, 5700, 'rutaB', (0, 1))
-    for s, q in ((960, 0), (2700, 2), (3500, 3), (4260, 1)): cartel(e, t, s, 'rutaC', q)
+        p = sitio(t, s, 0, 70)
+        if not en_puente(s, 60) and g.libre(p[[0, 2]]) > 40 and not 2600 < s < 3300 and not 4300 < s < 4800: e.nodo(11); p[1] = g.y(p[[0, 2]]) - .5; e.cruz('torreta', p, 6, 24, 1, a(s) + np.pi / 2, uno=False)
+    for s, l in ((400, -40), (2290, -42), (3850, 30), (5120, -42)): e.nodo(9); u, v = g.p(s, l, -.1), g.p(s + 16, l * 1.1, -.1); e.cuadro('ovejas', u, v, 2.4, (0, 1, 0, 1), (1, 1, 1))
+    portico(e, t, 210, 'rutaA', (0,)); portico(e, t, 860, 'rutaA', (1, 2)); portico(e, t, 3750, 'rutaB', (2, 1)); portico(e, t, 5420, 'rutaA', (0, 3)); portico(e, t, 5760, 'rutaB', (0, 1))
+    for s, q in ((960, 0), (2560, 2), (3420, 3), (4300, 1)): cartel(e, t, s, 'rutaC', q)
     campo(e, t, g); return g

@@ -26,9 +26,16 @@ def escribe(e, t, fn):
     return m
 
 
+def tarde(e):
+    """el cielo de la tarde manchega: el del port, dorado hacia el horizonte"""
+    for x, v in zip(e.mallas, e.verts):
+        if x[7] not in (-256, -257): continue
+        c = v['c']; f = (.62 * np.exp(-np.maximum(v['y'], 0) / 260.0))[:, None]; g = np.stack([c >> 16 & 255, c >> 8 & 255, c & 255], 1); g = np.clip(g * (1 - f) + np.array([255, 224, 168]) * f, 0, 255).astype(np.uint32); v['c'] = (c & 0xff000000) | g[:, 0] << 16 | g[:, 1] << 8 | g[:, 2]
+
+
 def etapa(D, sal):
     import madrid as md, ruta_mancha, grupos_nodos
-    e = md.Escena(md.Puerto(D)); propias(e); t = rt.a3(); md.cielo(e); ruta_mancha.todo(e, t); md.valla(e, t); e.cierra(); m = escribe(e, t, None); fn = os.path.join(sal, 'SEG%d.DAT' % SEG); m.escribe(fn); grupos_nodos.aplica(fn)
+    e = md.Escena(md.Puerto(D)); propias(e); t = rt.a3(); md.cielo(e); tarde(e); ruta_mancha.todo(e, t); md.valla(e, t); e.cierra(); m = escribe(e, t, None); fn = os.path.join(sal, 'SEG%d.DAT' % SEG); m.escribe(fn); grupos_nodos.aplica(fn)
     if os.environ.get('PVS', '1') != '0': md.visibilidad(fn, False)
     print('SEG%d: %d tiras, %d vertices, %d nodos, %d texturas (%d KB), %d KB' % (SEG, len(m.mallas), m.nv, len(m.nodos), len(m.texs), len(m.blob) >> 10, os.path.getsize(fn) >> 10))
 
@@ -36,7 +43,7 @@ def etapa(D, sal):
 def meta(D, sal):
     """BK906.DAT: la meta provisional: la de NEWY sin su estatua (madrid.meta_base), en un campo de cereal, con molinos y el castillo"""
     import madrid as md, ruta_mancha as rm
-    e = md.Escena(md.Puerto(D)); propias(e); m, k0 = md.meta_base(e); r = np.random.RandomState(8)
+    e = md.Escena(md.Puerto(D)); propias(e); m, k0 = md.meta_base(e); tarde(e); r = np.random.RandomState(8)
     def y(x, z): d = max(0.0, abs(x) - 30); return -.14 - .5 * min(1, d / 30) + 9 * np.clip((d - 60) / 160, 0, 1) ** 2 + 10 * np.clip((-z - 300) / 160, 0, 1) ** 2
     T = ('cereal', 'vina', 'rastrojo', 'olivar', 'cereal', 'barbecho'); X = np.arange(-260, 261, 40.0); Z = np.arange(20, -521, -45.0)
     for i in range(len(X) - 1):
@@ -61,7 +68,7 @@ def arbol(regs, r, u, ue):
 def trafico(ny):
     """las apariciones de trafico de la A-3 (madrid.trafico)"""
     import madrid as md
-    return md.trafico(ny, rt.A3_LARGO, [(0, 5, 16), (900, 6, 15), (2600, 5, 16), (4200, 6, 15), (5600, 4, 18)],
+    return md.trafico(ny, rt.A3_LARGO, [(0, 5, 14), (900, 6, 13), (2600, 5, 14), (4200, 6, 13), (5600, 4, 17)],
                       [(8, 1, 9, 1), (360, 4, 0x25, 0), (820, 1, 8, 1), (1420, 0, 0x25, 0), (1980, 4, 9, 1), (2500, 1, 0x25, 0), (3150, 4, 8, 1), (3700, 0, 9, 1), (4250, 1, 0x25, 0), (4800, 4, 8, 1), (5300, 1, 9, 1)])
 
 

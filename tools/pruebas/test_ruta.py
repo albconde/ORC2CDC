@@ -7,9 +7,9 @@ from test_madrid import dentro, lee
 
 
 def test_trazado():
-    """6 km, rampas de menos del 5 %, empieza donde acaba la union y ningun tramo se acerca a otro"""
+    """6 km, rampas del 10 % como mucho, empieza donde acaba la union y ningun tramo se acerca a otro"""
     t = rt.a3(); P = np.array([t.p(s) for s in range(0, t.largo + 1)]); assert t.largo == 6000 and t.atras == 0 and np.abs(P[0]).max() < .05 and abs(t.rumbo(0)) < .01
-    assert np.abs(np.diff(P[:, 1])).max() < .05; Q = P[::10][:, [0, 2]]
+    assert np.abs(np.diff(P[:, 1])).max() < .101; Q = P[::10][:, [0, 2]]
     assert min(np.hypot(*(Q[i + 40:] - Q[i]).T).min() for i in range(0, len(Q) - 41)) > 200
 
 

@@ -234,11 +234,28 @@ def torreta():
     return recorta(baja(im), 70)
 
 
+def asfalto(n=256):
+    """dos carriles (7,6 m) y 48 m de largo: asfalto gris calido, las roderas mas claras y pulidas, juntas, parches y marcas nitidas"""
+    q = suelo((112, 108, 104), n, 41, .085, .05).astype(float); x = np.arange(n) / n; f = np.ones(n)
+    for c in (.25, .75):
+        for d in (-.115, .115): f += .10 * np.exp(-((x - c - d) / .045) ** 2)
+        f -= .085 * np.exp(-((x - c) / .035) ** 2)
+    q[..., :3] *= f[None, :, None]; im = Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); r = np.random.RandomState(42)
+    for a, b, l in ((22, 150, 46),): d.rectangle([a, b, a + 80, b + l], fill=(101, 97, 94, 255))
+    for _ in range(4):
+        x, y = r.uniform(0, n), r.uniform(0, n); P = [(x, y)]
+        for _ in range(7): x += r.uniform(-7, 7); y += r.uniform(6, 18); P.append((x, y))
+        d.line(P, fill=(88, 85, 82, 255), width=1)
+    for y in (18, 103, 188):
+        for x in (0, 128, 256): d.rectangle([x - 4, y, x + 3, y + 38], fill=(244, 241, 230, 255))
+    a = np.asarray(im).copy(); g = ruido(n, ((1.2, 1.0),), 44)[..., None]; a[..., :3] = np.clip(a[..., :3] * (1 + .05 * g), 0, 255); return a
+
+
 def sierra(w=512, h=64, lomas=False):
     """el horizonte: dos lineas de cerros con bruma o (lomas) el campo con sus encinas, la mitad de abajo; por arriba, transparente"""
     r = np.random.RandomState(14); x = np.arange(w) / w * 2 * np.pi; o = np.zeros((h, w, 4)); y = np.arange(h)[:, None]
     def perfil(y0, L): return y0 - sum(a * np.sin(k * x + r.uniform(0, 6.28)) for k, a in L)
-    capas = ((perfil(24, ((1, 7), (2, 5), (3, 3.4), (7, 1.4))), (150, 166, 186), .10), (perfil(36, ((2, 4.6), (3, 3), (5, 2), (11, .8))), (164, 162, 146), .12), (perfil(47, ((1, 2), (4, 1.6), (9, .8))), (198, 180, 124), .10))
+    capas = ((perfil(24, ((1, 7), (2, 5), (3, 3.4), (7, 1.4))), (150, 166, 186), .10), (perfil(36, ((2, 4.6), (3, 3), (5, 2), (11, .8))), (164, 162, 146), .12), (perfil(47, ((1, 2), (4, 1.6), (9, .8))), (212, 176, 96), .12))
     for p, c, f in capas[2:] if lomas else capas[:2]:
         m = y >= p[None]; g = 1 + f * np.clip((y - p[None]) / 26, 0, 1); o[m] = np.concatenate([np.array(c)[None, None] * g[..., None], np.full((h, w, 1), 255)], 2)[m]
     im = Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)).resize((w * 2, h * 2)); d = ImageDraw.Draw(im)
@@ -260,12 +277,12 @@ def tarjeta(w=256, h=256):
 
 def todas():
     """{nombre: (funcion, lista 0 opaca / 1 recortada)}"""
-    return {'cereal': (lambda: suelo((222, 186, 96), semilla=1, surcos=8, hondo=.07), 0), 'rastrojo': (lambda: suelo((206, 178, 112), semilla=4, surcos=16, hondo=.09, c2=(170, 150, 92)), 0), 'arado': (lambda: suelo((164, 104, 70), semilla=7, surcos=12, hondo=.20), 0),
-            'barbecho': (lambda: suelo((186, 146, 98), semilla=10, c2=(140, 136, 78)), 0), 'verde': (lambda: suelo((122, 142, 62), semilla=13, surcos=10, hondo=.08), 0), 'cuneta': (lambda: suelo((196, 172, 112), semilla=16, c2=(138, 140, 74), corte=.4), 0), 'monteB': (lambda: suelo((178, 152, 98), semilla=19, c2=(126, 126, 72), corte=.35), 0),
-            'vina': (lambda: filas((186, 124, 82), (88, 124, 44)), 0), 'olivar': (lambda: filas((190, 142, 96), (96, 110, 72), k=2, bolas=2, ancho=.5, semilla=5), 0), 'girasol': (lambda: filas((142, 140, 48), (244, 196, 34), k=8, ancho=.7, semilla=8), 0), 'rio': (rio, 0),
+    return {'cereal': (lambda: suelo((238, 190, 78), semilla=1, fino=.15, gordo=.10, surcos=8, hondo=.12, c2=(204, 146, 48), corte=.5), 0), 'rastrojo': (lambda: suelo((224, 184, 98), semilla=4, fino=.16, surcos=12, hondo=.16, c2=(178, 142, 70)), 0), 'arado': (lambda: suelo((178, 92, 54), semilla=7, fino=.16, surcos=10, hondo=.30, c2=(140, 70, 44), corte=.6), 0),
+            'barbecho': (lambda: suelo((204, 142, 84), semilla=10, fino=.16, gordo=.12, c2=(140, 136, 58)), 0), 'verde': (lambda: suelo((116, 152, 48), semilla=13, fino=.16, surcos=10, hondo=.14, c2=(86, 122, 38), corte=.6), 0), 'cuneta': (lambda: suelo((206, 166, 96), semilla=16, fino=.17, gordo=.11, c2=(122, 132, 52), corte=.32), 0), 'monteB': (lambda: suelo((190, 146, 86), semilla=19, fino=.17, gordo=.12, c2=(104, 116, 52), corte=.28), 0),
+            'vina': (lambda: filas((198, 108, 62), (82, 130, 34)), 0), 'olivar': (lambda: filas((206, 132, 76), (88, 108, 56), k=2, bolas=2, ancho=.5, semilla=5), 0), 'girasol': (lambda: filas((142, 140, 48), (244, 196, 34), k=8, ancho=.7, semilla=8), 0), 'rio': (rio, 0),
             'olivo': (olivo, 1), 'encina': (encina, 1), 'chopo': (chopo, 1), 'pino': (pino, 1), 'cepas': (cepas, 1), 'girasoles': (girasoles, 1), 'adelfas': (adelfas, 1),
             'molino': (molino, 0), 'aspas': (aspas, 1), 'cono': (cono, 0), 'sillarejo': (sillarejo, 0), 'almenas': (almenas, 1), 'casas': (casas, 0), 'teja': (teja, 0), 'cal': (lambda: mt.liso(CAL, 32, 32, 4), 0), 'tinaja': (tinaja, 0), 'hormigon': (hormigon, 0), 'celosia': (celosia, 1),
-            'toro': (toro, 1), 'quijote': (quijote, 1), 'helice': (helice, 1), 'ovejas': (ovejas, 1), 'torreta': (torreta, 1), 'telon_sierra': (sierra, 1), 'telon_lomas': (lambda: sierra(lomas=True), 1),
+            'toro': (toro, 1), 'quijote': (quijote, 1), 'helice': (helice, 1), 'ovejas': (ovejas, 1), 'torreta': (torreta, 1), 'telon_sierra': (sierra, 1), 'asfalto': (asfalto, 0), 'telon_lomas': (lambda: sierra(lomas=True), 1),
             'rutaA': (lambda: rotulos(('A-3 VALENCIA', 'TARANCON', 'HONRUBIA', 'A-31 MURCIA')), 0), 'rutaB': (lambda: rotulos(('ALBACETE', 'MURCIA', 'VALENCIA', 'A-3')), 0), 'rutaC': (lambda: rotulos(('RIO TAJO', 'CASTILLO', 'MOLINOS', 'SERVICIO'), (112, 62, 34, 255), flecha=False), 0),
             'gasolina': (lambda: pintado('ARKRETRO OIL', (206, 26, 34), (250, 246, 236)), 0), 'venta': (lambda: pintado('VENTA RETROCARS', CAL, (150, 40, 34), borde=(58, 96, 168)), 0), 'bodega': (lambda: pintado('BODEGA', CAL, (112, 26, 44)), 0), 'tunelA': (lambda: pintado('A-3 LA MANCHA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0)}
 
