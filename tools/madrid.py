@@ -17,7 +17,7 @@ from madrid_tex2 import BRILLAN
 
 SEG, ARBOL, POS, BK = 66, 400, 8.0, 900                         # (la de noche: SEG + 1, ARBOL + 1, BK + 1 y la misma colision)
 #                        # etapa, arbol de CURSO.DAT, m por posicion y union de la meta
-VERSION = 7                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
+VERSION = 8                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
 Q_BK = 676                                                      # f_bk en el registro de etapa (demo/main.c etapa_t)
 VERT = np.dtype([('x', '<f4'), ('y', '<f4'), ('z', '<f4'), ('u', '<f4'), ('v', '<f4'), ('c', '<u4')])
 SOL = np.array([-0.52, 0.72, 0.46]); SOL = SOL / np.linalg.norm(SOL)      # hacia el sol
@@ -32,6 +32,7 @@ class Puerto:
             from sombra_ruta import Ord7, lee_ord7
             if isinstance(n, str): s.m[n] = lee_ord7(s.D, n); return s.m[n]
             b = open(os.path.join(s.D, 'SEG%02d.DAT' % n), 'rb').read()
+            if b[:4] == b'ZDEF': import zdef; b = zdef.expande(b)
             if b[:4] == b'PAKD':
                 import pak_union
                 if s.pak is None: s.f = open(os.path.join(s.D, 'SEGS.PAK'), 'rb'); s.pak = mmap.mmap(s.f.fileno(), 0, access=mmap.ACCESS_READ)
@@ -665,8 +666,8 @@ def modelo_twiddle(w, h):
 def main():
     import multiprocessing, zdef
     D = sys.argv[1]; sal = sys.argv[2] if len(sys.argv) > 2 else D; t = madrid_traza.Traza()
-    import madrid_union, ruta
-    ps = [multiprocessing.Process(target=etapa, args=(D, sal, t, no)) for no in (False, True)] + [multiprocessing.Process(target=madrid_union.todo, args=(D, sal)), *(multiprocessing.Process(target=ruta.etapa, args=(D, sal, k)) for k in range(len(ruta.ETAPAS)))]     # el dia y la noche a la vez
+    import madrid_union, ruta, ruta_union
+    ps = [multiprocessing.Process(target=etapa, args=(D, sal, t, no)) for no in (False, True)] + [multiprocessing.Process(target=madrid_union.todo, args=(D, sal)), *(multiprocessing.Process(target=ruta.etapa, args=(D, sal, k)) for k in range(len(ruta.ETAPAS))), *(multiprocessing.Process(target=ruta_union.union, args=(D, sal, k)) for k in ruta_union.CURVAS)]     # el dia y la noche a la vez
     for p in ps: p.start()
     P = t.p(np.arange(-20, madrid_traza.LARGO, 8.0)); colision(t, os.path.join(sal, 'COL%d.DAT' % SEG), *(max(0, int(np.ceil((-3072 + 120 - P[i].min()) / 24))) for i in (2, 0))); ruta.colision(sal); curso(D, sal, t); tarjetas(sal); taxi(D, sal)
     for p in ps: p.join(); assert p.exitcode == 0

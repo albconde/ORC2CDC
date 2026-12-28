@@ -56,6 +56,6 @@ def todo(D, sal):
     import madrid as md
     import ruta
     for no in (0, 1): union(D, sal, no)
-    for k in range(len(ruta.ETAPAS)): union(D, sal, 0, k + 1)     # las de la ruta: BK904 y siguientes
+    union(D, sal, 0, 1)                                         # la de la ruta con tunel, de Madrid a la A-3: BK904; las demas, al aire libre (ruta_union.py)
     ruta.meta(D, sal)
     md.colision(traza(), os.path.join(sal, 'COLBK90.DAT'), 0, 0, 1)

@@ -3,7 +3,7 @@ import os, struct, sys
 import numpy as np
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'), os.path.dirname(os.path.abspath(__file__))]
 import pytest
-import madrid, ruta, ruta_levante, ruta_mancha, ruta_murcia, ruta_tex, ruta_tex_lv, ruta_tex_mu, ruta_tex_va, ruta_traza as rt, ruta_valencia
+import madrid, ruta, ruta_levante, ruta_mancha, ruta_murcia, ruta_tex, ruta_tex_lv, ruta_tex_mu, ruta_tex_va, ruta_traza as rt, ruta_valencia, ruta_luz, ruta_union as ru
 from test_madrid import dentro, lee
 
 
@@ -24,11 +24,32 @@ def test_colision(tmp_path, k):
             assert any(P[i]['t'] == 1 and dentro(V[P[i]['v']], x, z) for i in L[o + 1:o + 1 + L[o]]), (s, f)
 
 
+@pytest.mark.parametrize('k', [2, 3, 4])
+def test_union_al_aire_libre(tmp_path, k):
+    """(Rev 2.15.90) de la etapa k - 1 a la k: calzada seguida y con colision, y el terreno nunca por encima"""
+    t = ru.traza(k); assert t.largo == ru.LARGO and np.abs(t.p(0)).max() < .05 and abs(t.rumbo(0)) < .01
+    y = np.array([t.p(s)[1] for s in range(0, t.largo + 1)]); assert np.abs(np.diff(y)).max() < .101
+    fn = str(tmp_path / 'u.dat'); P = t.p(np.arange(0, t.largo, 8.0)); madrid.colision(t, fn, *(max(0, int(np.ceil((-3072 + 120 - P[i].min()) / 24))) for i in (2, 0)), 1); h, V, P, G, L = lee(fn); dx, dz = h[10] >> 16, h[10] & 0xFFFF
+    for s in range(1, t.largo - 1, 7):
+        for f in (-.8, 0, .8):
+            x, _, z = t.p(s, f * t.ancho(s)); o = G[int((z + 3072 + 24 * dz) // 24) - h[5], int((x + 3072 + 24 * dx) // 24) - h[4]]; assert o, (s, f)
+            assert any(P[i]['t'] == 1 and dentro(V[P[i]['v']], x, z) for i in L[o + 1:o + 1 + L[o]]), (s, f)
+    g = ru.Lomas(t, k)
+    for s in range(0, t.largo, 10):
+        for f in (-1, 0, 1): p = t.p(s, f * (t.ancho(s) + 1)); assert g.y(p[[0, 2]]) < p[1] - .2, (s, f)
+
+
+def test_la_tarde_avanza():
+    """(Rev 2.15.90) la hora de las etapas crece sin saltos: cada una empieza despues de donde acaba la anterior; Valencia, en pleno atardecer"""
+    H = ruta_luz.HORAS; assert len(H) == len(ruta.ETAPAS) and all(a <= b for a, b in H) and all(H[i][1] <= H[i + 1][0] for i in range(len(H) - 1)) and H[0][0] == 0 and H[-1][1] == 1
+
+
 def test_arbol():
     """cinco etapas seguidas, sin bifurcacion: Madrid (union BK904), la A-3 (BK905), Murcia (BK906), Levante (BK907) y Valencia (meta BK908)"""
-    r = 700; base = bytes(range(140)) * 5; con = bytes(range(100, 240)) * 5; regs = {madrid.ARBOL: base, madrid.ARBOL + 2: base * 15 + con}; b = ruta.arbol(regs, r, None, None); assert len(b) == 5 * r
+    r = 700; con = bytes(r); base = bytes(range(64)) + struct.pack('<I', 1) + bytes(range(68, 140)) + bytes(range(140)) * 4; con = con[:24] + bytes(range(32)) + con[56:64] + struct.pack('<I', 1) + con[68:]; regs = {madrid.ARBOL: base, madrid.ARBOL + 2: base * 15 + con, 0: base + b'CAST' + bytes(r - 4)}; b = ruta.arbol(regs, r, None, None); assert len(b) == 5 * r
     assert struct.unpack_from('<Bbb', b, 5) == (0, 1, 1) and struct.unpack_from('<h', b, madrid.Q_BK)[0] == 904
-    assert struct.unpack_from('<4sBBbb', b, r) == (b'MNCH', 68, 1, 2, 2) and struct.unpack_from('<h', b, r + madrid.Q_BK)[0] == 905 and b[r + 24:r + 56] == con[24:56]      # (lleva su union)
+    assert struct.unpack_from('<4sBBbb', b, r) == (b'MNCH', 68, 1, 2, 2) and struct.unpack_from('<h', b, r + madrid.Q_BK)[0] == 905 and [b[k * r + madrid.Q_BK + 2] for k in (1, 2, 3)] == [91, 92, 93]      # (cada union, su colision)
+    for k in (1, 2, 3): w = ru.traza(k + 1); assert np.allclose(struct.unpack_from('<4f', b, k * r + 24), [*w.p(w.largo), w.rumbo(w.largo)], atol=1e-3)
     assert struct.unpack_from('<4sBBbb', b, 2 * r) == (b'MURC', 69, 2, 3, 3) and struct.unpack_from('<h', b, 2 * r + madrid.Q_BK)[0] == 906
     assert struct.unpack_from('<4sBBbb', b, 3 * r) == (b'LEVA', 70, 3, 4, 4) and struct.unpack_from('<h', b, 3 * r + madrid.Q_BK)[0] == 907
     assert struct.unpack_from('<4sBBbb', b, 4 * r) == (b'VALE', 71, 4, -1, -1) and struct.unpack_from('<h', b, 4 * r + madrid.Q_BK)[0] == 908 == ruta.BK_META

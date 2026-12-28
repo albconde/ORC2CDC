@@ -121,7 +121,7 @@ def pintado(txt, fondo, c, w=128, h=32, e=None, borde=None):
     texto(d, txt, w / 2, h / 2, e or min((w - 10) / (len(txt) * 5.4), h / 9.5), c + (255,)); return baja(im)
 
 
-TUNELES = ('tunelA', 'tunelM', 'tunelL', 'tunelV')                                 # el cartel del tunel que sale de la etapa k: adonde lleva
+TUNELES = ('tunelA', 'tunelM', 'tunelL', 'tunelV')                                 # el cartel de la union que sale de la etapa k: adonde lleva (el primero, sobre la boca del tunel; los demas, en su portico)
 
 
 def celosia():

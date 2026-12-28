@@ -10,7 +10,6 @@ from madrid_mon import circulo, rect, cupula
 from ruta_mancha import sitio, cartel, portico
 
 YO = sys.modules[__name__]
-TARDE = False                                                   # (cielo azul: es la costa)
 MAR, RIO_Y = -7.0, -6.5                                         # el nivel del mar y el del Jucar
 PUENTE = rt.LV_PUENTE; RIO = rt.LV_RIO
 C0, C1 = 1190, 2640                                             # Alicante y Benidorm: paseo a la derecha, casas a la izquierda

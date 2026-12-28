@@ -743,7 +743,7 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
 
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
-          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT', 'COLBK91.DAT', 'COLBK92.DAT', 'COLBK93.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
 RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 72)] + ['BK%d.DAT' % i for i in range(904, 909)]
 # (Rev 2.15.89) el port de OutRunners, que deja su sitio a la ruta: su programa y sus datos (nada del juego los lee)
 OUTRUNNERS = ['OUTRUNNERS.BIN', 'SPRITES.Z', 'TILES4.Z', 'CORE.ASSETS', 'PCM.BIN', 'AICA_FIXED.BIN', 'AICA_INDEX.BIN', 'SPLASH.BIN']

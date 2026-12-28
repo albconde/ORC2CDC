@@ -1,10 +1,10 @@
 """ruta.py: la RUTA ESPANOLA (docs/RUTA_ESPANOLA.md): una carrera sin bifurcaciones que empieza en MADRID DREAM. Hace, por ahora,
 la A-3 por La Mancha (SEG68, ruta_mancha.py), Murcia (SEG69, ruta_murcia.py), la costa de Levante (SEG70, ruta_levante.py) y Valencia (SEG71,
-ruta_valencia.py), sus colisiones, las uniones (BK904..BK907), la meta (BK908) y el arbol 404 de CURSO.DAT. Lo llama madrid.py (main); una
+ruta_valencia.py), sus colisiones, las uniones (BK904, un tunel; BK905..BK907, al aire libre: ruta_union.py), la hora de cada etapa (ruta_luz.py), la meta (BK908) y el arbol 404 de CURSO.DAT. Lo llama madrid.py (main); una
 etapa nueva: su modulo, una fila en ETAPAS y su cartel de tunel."""
 import os, struct
 import numpy as np
-import ruta_traza as rt, ruta_tex
+import ruta_traza as rt, ruta_tex, ruta_luz
 
 ARBOL, SEG = 404, 68
 BK_UNION, BK_META = 904, 908                                    # la union de la etapa k (desde 0, Madrid) con la siguiente es BK_UNION + k
@@ -29,27 +29,20 @@ def escribe(e, t, fn):
     return m
 
 
-def tarde(e):
-    """el cielo de la tarde manchega: el del port, dorado hacia el horizonte"""
-    for x, v in zip(e.mallas, e.verts):
-        if x[7] not in (-256, -257): continue
-        c = v['c']; f = (.62 * np.exp(-np.maximum(v['y'], 0) / 260.0))[:, None]; g = np.stack([c >> 16 & 255, c >> 8 & 255, c & 255], 1); g = np.clip(g * (1 - f) + np.array([255, 224, 168]) * f, 0, 255).astype(np.uint32); v['c'] = (c & 0xff000000) | g[:, 0] << 16 | g[:, 1] << 8 | g[:, 2]
-
-
 def etapa(D, sal, k=0):
     """una etapa propia de la ruta: ETAPAS[k]"""
     import importlib, madrid as md, grupos_nodos
     seg, mod, tex, traza = ETAPAS[k][:4]
-    e = md.Escena(md.Puerto(D)); propias(e, tex); t = traza(); md.cielo(e); M = importlib.import_module(mod); getattr(M, 'TARDE', True) and tarde(e); M.todo(e, t); md.valla(e, t); e.cierra(); m = escribe(e, t, None); fn = os.path.join(sal, 'SEG%d.DAT' % seg); m.escribe(fn); grupos_nodos.aplica(fn)
+    e = md.Escena(md.Puerto(D)); propias(e, tex); t = traza(); ruta_luz.cielo(e, k); M = importlib.import_module(mod); M.todo(e, t); md.valla(e, t); ruta_luz.etapa(e, t, k); e.cierra(); m = escribe(e, t, None); fn = os.path.join(sal, 'SEG%d.DAT' % seg); m.escribe(fn); grupos_nodos.aplica(fn)
     if os.environ.get('PVS', '1') != '0': md.visibilidad(fn, False)
     print('SEG%d: %d tiras, %d vertices, %d nodos, %d texturas (%d KB), %d KB' % (seg, len(m.mallas), m.nv, len(m.nodos), len(m.texs), len(m.blob) >> 10, os.path.getsize(fn) >> 10))
 
 
 def meta(D, sal):
     """la meta de la ruta, a la salida de Valencia (BK_META): la de NEWY sin su estatua (madrid.meta_base) entre palmeras y naranjos, con
-    la Ciudad de las Artes al fondo, el Micalet y el puente de los tirantes, y dos ninots de falla a la entrada"""
-    import madrid as md, ruta_valencia as va, ruta_murcia as mu
-    e = md.Escena(md.Puerto(D)); propias(e, 'ruta_tex_va'); m, k0 = md.meta_base(e); r = np.random.RandomState(8)
+    la Ciudad de las Artes al fondo, el Micalet y el puente de los tirantes, y, detras del publico, el erizo de la falla en su aro y una fallera"""
+    import madrid as md, ruta_valencia as va, ruta_murcia as mu, ruta_falla
+    e = md.Escena(md.Puerto(D)); propias(e, 'ruta_tex_va'); m, k0 = md.meta_base(e); ruta_luz.sin_cielo(e); ruta_luz.cielo(e, len(ETAPAS) - 1); r = np.random.RandomState(8)
     def y(x, z): d = max(0.0, abs(x) - 30); return -.14 - .5 * min(1, d / 30) + 8 * np.clip((d - 80) / 160, 0, 1) ** 2 + 10 * np.clip((-z - 300) / 160, 0, 1) ** 2
     X = np.arange(-260, 261, 40.0); Z = np.arange(20, -521, -45.0)
     for i in range(len(X) - 1):
@@ -58,22 +51,25 @@ def meta(D, sal):
     q = [(-300, 190), (-262, 30), (-262, -140), (-262, -300), (-200, -440), (-90, -515), (0, -520), (90, -515), (200, -440), (262, -300), (262, -140), (262, 30), (300, 190)]
     for i in range(len(q) - 1): (a, b), (c, d) = q[i], q[i + 1]; e.nodo(12); [e.tira(tx, [(a, y(a, b) + o * (b < 99), b) if k < 2 else (c, y(c, d) + o * (d < 99), d) for k, o in enumerate((-5, h, -5, h))], [(i * u, 0), (i * u, 1), ((i + 1) * u, 0), ((i + 1) * u, 1)], (1, 1, 1)) for tx, h, u in (('telon_sierra', 60, .29), ('telon_valencia', 24, .5))]
     mu.grande(e, .62, va.palau, md.Marco((-96, y(-96, -300) + .4, -300), .3)); mu.grande(e, .8, va.hemisferic, md.Marco((88, y(88, -300) + .4, -300), -.28)); va.assut(e, md.Marco((10, y(10, -430) - 4, -430), .1), .8); mu.grande(e, .8, va.catedral, md.Marco((-150, y(-150, -190), -190), .7))
-    for x, k in ((-50, 0), (50, 1)): z = -120; h = 17; e.nodo(10); M = md.Marco((x, y(x, z), z), 0); e.caja('agora', M, -4, 4, -2, 2, -1, 1.6, 6, 3, techo='liso'); e.cuadro('ninot%d' % k, M.p(-h / 4, 1.6, 0), M.p(h / 4, 1.6, 0), h, (0, 1, 0, 1), (1, 1, 1))
+    for x, k in ((-31, 0), (36, 1)): z = -222; h = 20; e.nodo(10); M = md.Marco((x, y(x, z), z), 0); e.caja('agora', M, -4, 4, -2, 2, -1, 1.6, 6, 3, techo='liso'); e.cuadro('ninot1', M.p(-h / 4, 1.6, 0), M.p(h / 4, 1.6, 0), h, (0, 1, 0, 1), (1, 1, 1)) if k else ruta_falla.remate(e, md.Marco(M.p(0, 1.6, 0), 0), .9)
     for k, z in enumerate(np.arange(-10, -330, -15.0)):
         for sg in (-1, 1):
             e.nodo(8); x = sg * 41
             if k % 2: e.cruz('palmera', np.array([x, y(x, z) - .2, z]), 7, 14 + r.uniform(-1, 1), 1, r.uniform(0, 1.5))
-            else: [abs(z + 120) > 12 and e.cruz('naranjo', np.array([sg * v, y(v, z) - .2, z]), 5, 5, r.uniform(.92, 1.05), r.uniform(0, 1.5)) for v in (43, 50)]
-    fn = os.path.join(sal, 'BK%d.DAT' % BK_META); md.meta_cierra(e, m, k0, fn)
+            else: [abs(z + 222) > 14 and e.cruz('naranjo', np.array([sg * v, y(v, z) - .2, z]), 5, 5, r.uniform(.92, 1.05), r.uniform(0, 1.5)) for v in (43, 50)]
+    ruta_luz.meta(e); fn = os.path.join(sal, 'BK%d.DAT' % BK_META); md.meta_cierra(e, m, k0, fn)
 
 
 def arbol(regs, r, u, ue):
-    """el arbol ARBOL: MADRID DREAM de dia (nivel 0) y, seguidas, las ETAPAS. regs: los de madrid.curso; u, ue: el eje de la union (el
-    mismo tunel para todas) y su final"""
-    import madrid as md
+    """el arbol ARBOL: MADRID DREAM de dia (nivel 0) y, seguidas, las ETAPAS. regs: los de madrid.curso; u, ue: el eje del tunel
+    de Madrid y su final; las demas uniones, al aire libre, son de ruta_union.py"""
+    import madrid as md, ruta_union as ru
+    cast = next(q[j:j + r] for q in regs.values() for j in range(0, len(q), r) if q[j:j + 4] == b'CAST')
     con = regs[md.ARBOL + 2][15 * r:16 * r]; q = bytearray(con); q[5:8] = struct.pack('<Bbb', 0, 1, 1); struct.pack_into('<h', q, md.Q_BK, BK_UNION); o = [bytes(q)]
     for k, (seg, _m, _x, traza, zona) in enumerate(ETAPAS, 1):
-        ult = k == len(ETAPAS); t = traza(); a = bytearray(regs[md.ARBOL] if ult else con); h = -1 if ult else k + 1; struct.pack_into('<4sBBbb4f', a, 0, zona, seg, k, h, h, *t.p(t.largo), t.rumbo(t.largo)); struct.pack_into('<f', a, 56, t.largo / round(t.largo / 7.96)); struct.pack_into('<h', a, md.Q_BK, BK_META if ult else BK_UNION + k); o.append(bytes(a))
+        ult = k == len(ETAPAS); t = traza(); a = bytearray(regs[md.ARBOL] if ult else con); h = -1 if ult else k + 1; struct.pack_into('<4sBBbb4f', a, 0, zona, seg, k, h, h, *t.p(t.largo), t.rumbo(t.largo)); struct.pack_into('<f', a, 56, t.largo / round(t.largo / 7.96)); struct.pack_into('<h', a, md.Q_BK, BK_META if ult else BK_UNION + k)
+        if not ult: w = ru.traza(k + 1); struct.pack_into('<8f', a, 24, *([*w.p(w.largo), w.rumbo(w.largo)] * 2)); a[md.Q_BK + 2] = ru.COL + k
+        ruta_luz.registro(a, k - 1, con, cast, ult); o.append(bytes(a))
     return b''.join(o)
 
 

@@ -63,8 +63,8 @@ def calles(e, t, Q=None):
     for s in (Q.C0, Q.C1, *Q.PUENTE):                                 # donde cambia el borde: un murete tapa el escalon
         e.nodo(8)
         for sg in (-1, 1): a, b = (t.p(s, lat(t, s, sg, d), -5) for d in (0, 46)); e.cuadro('muroR', a, b, 5.12, (0, 6, 0, .7), (.86, .84, .8))
-    cu = luz(np.array([0, 1.0, 0])); a = t.ancho(0) + 2.1; e.nodo(8)                                       # delante de la boca del tunel
-    for sg in (-1, 1): e.tira('cuneta', [(sg * a, .02, 24), (sg * 60, .02, 24), (sg * a, .02, 0), (sg * 60, .02, 0)], [(0, 0), (4, 0), (0, 2), (4, 2)], cu)
+    cu = luz(np.array([0, 1.0, 0])); a = t.ancho(0) + 2.1; e.nodo(8)                                       # el talud antes de la entrada, hasta la union (ruta_union.py)
+    for sg in (-1, 1): e.tira('cuneta', [(sg * a, .0, 24), (sg * (a + 30), -4.4, 24), (sg * a, .0, 0), (sg * (a + 30), -4.4, 0)], [(0, 0), (4, 0), (0, 2), (4, 2)], cu)
 
 
 # ---------------------------------------------------------------- el rio
