@@ -652,7 +652,7 @@ def main_iso(op, pos, informe):
     if op.get('solo_preflight'): informe('preflight correcto (--solo-preflight: no se convierte nada)'); return
     op['canciones'] = carpeta_canciones(car, op, informe)
     t0 = time.time()
-    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe)
+    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe)
     if op.get('solo_datos'): informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)
 
@@ -743,8 +743,10 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
 
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
-          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
-RUTA_ZDEF = ['SEG68.DAT', 'SEG69.DAT', 'BK904.DAT', 'BK905.DAT', 'BK906.DAT']
+          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 72)] + ['BK%d.DAT' % i for i in range(904, 909)]
+# (Rev 2.15.89) el port de OutRunners, que deja su sitio a la ruta: su programa y sus datos (nada del juego los lee)
+OUTRUNNERS = ['OUTRUNNERS.BIN', 'SPRITES.Z', 'TILES4.Z', 'CORE.ASSETS', 'PCM.BIN', 'AICA_FIXED.BIN', 'AICA_INDEX.BIN', 'SPLASH.BIN']
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
 
 # (Rev 2.15.85) etapas del juego que tools/pak_union.py dejo sueltas: comprimidas sin perdida, solo si el disco no cabe. En
@@ -770,6 +772,21 @@ def cabecera_al_disco(D, informe):
         M = menu_musica.Dat(m)
         if retrocars_graf.cabecera_coche(M, informe): M.escribe(m + '.nuevo'); os.replace(m + '.nuevo', m)
     except Exception as e: informe('AVISO: la cabecera de ELEGIR COCHE se queda como estaba (%s)' % e)
+
+
+def ruta_al_menu(D, informe):
+    """(Rev 2.15.89) RUTA ESPANOLA en el menu principal, en el sitio de OUTRUNNERS (tools/ruta_menu.py), y los ficheros de aquel port, fuera"""
+    import menu_musica, ruta_menu
+    if not os.path.isfile(os.path.join(D, 'SEG71.DAT')): return    # (sin la ruta, el menu se queda como estaba)
+    m = os.path.join(D, 'MENU.DAT')
+    try:
+        M = menu_musica.Dat(m)
+        if ruta_menu.pon(M, lambda l: informe('  ' + l)): M.escribe(m + '.nuevo'); os.replace(m + '.nuevo', m)
+    except Exception as e: informe('AVISO: el menu principal se queda con el rotulo de antes (%s)' % e)
+    L = [f for f in OUTRUNNERS if os.path.isfile(os.path.join(D, f))]; n = sum(os.path.getsize(os.path.join(D, f)) for f in L)
+    if 'OUTRUNNERS.BIN' in L:
+        for f in L: os.remove(os.path.join(D, f))
+        informe('  sin el port de OutRunners: %.1f MB libres para la ruta' % (n / 1048576.0))
 
 
 def madrid_quita(D):
@@ -920,7 +937,7 @@ def main():
     if hecho:
         informe('== datos: los %d ficheros de tu disco' % len(os.listdir(D))); fichas_sp(D, W, informe); turbo_furgoneta(D, W, informe); coches_al_dia(D, informe); moto_al_disco(D, W, informe); cancion_al_disco(D, W, informe)
     else: convierte(D, W, car, iso, racer, logo, op, informe)
-    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe)
+    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe)
     if op.get('solo_datos'):
         informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)

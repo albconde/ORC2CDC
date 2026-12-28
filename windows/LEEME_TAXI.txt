@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.88, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.89, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,11 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.89) RUTA ESPANOLA: dos etapas mas. La costa de Levante: Elche, Alicante, Benidorm, Altea, el penon de Ifach, Cullera y la
+Albufera. Y Valencia: la Ciudad de las Artes, la estacion del Norte, el Ayuntamiento y la falla, el mercado Central, el Micalet, las
+torres de Quart y de Serranos, el puerto y la Malvarrosa. Ahora tiene su sitio en el menu principal, el que era de OUTRUNNERS: ese port
+sale del disco para dejarle espacio.
+
 (Rev 2.15.88) RUTA ESPANOLA: tercera etapa, Murcia: la huerta y Monteagudo, el Segura, la catedral, el Romea, la Gran Via, la plaza de
 toros y la Fuensanta, con la meta provisional a su salida. Se une a la A-3 por un tunel, sin pantalla de carga. Y ELEGIR COCHE sin las manchas
 de la cabecera roja. Los arboles, las palmeras y los cultivos de la A-3 y de Murcia, dibujados de nuevo con mas detalle.

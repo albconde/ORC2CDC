@@ -1,11 +1,12 @@
 # RUTA ESPANOLA (carrera propia de RetroCars)
 
-Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 y llega a Murcia. No sustituye a nada: las campanas,
+Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 a Murcia y, por la costa de Levante, llega a Valencia. No sustituye nada del juego: las campanas,
 las etapas sueltas y sus records son los de siempre. Plan del usuario: Madrid, A-3 por La Mancha, Murcia, carretera a Valencia, Valencia,
-carretera a Barcelona y Barcelona. **Hechas (Rev 2.15.88): las tres primeras**, con una meta provisional a la salida de Murcia.
+carretera a Barcelona y Barcelona. **Hechas (Rev 2.15.89): las cinco primeras** (34,5 km), con una meta provisional a la salida de Valencia. Ocupa en el disco y en el menu
+principal el sitio del port de OutRunners, que se quito a peticion del autor del port.
 
 ## Donde esta
-OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
+En el menu principal, tercera opcion: RUTA ESPANOLA (abre el tablero con ella ya elegida; `tb_directo`). Tambien en OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
 
 ## Las etapas
 | Nodo | Etapa | Ficheros | Tiempo |
@@ -13,9 +14,11 @@ OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima)
 | 0 | MADRID DREAM, de dia (10,5 km) | SEG66, COL66 | 110 s, y 95 mas en el control de los 5.150 m |
 | 1 | A-3, Castilla-La Mancha (6 km) | SEG68, COL68 | 20 s al entrar |
 | 2 | Murcia (5,8 km) | SEG69, COL69 | 80 s al entrar |
+| 3 | Costa de Levante (6 km) | SEG70, COL70 | 80 s al entrar |
+| 4 | Valencia (6,2 km) | SEG71, COL71 | 82 s al entrar |
 
-Uniones: BK904, de Madrid a la A-3, y BK905, de la A-3 a Murcia (el tunel de `madrid_union.py`, con su rotulo y la salida al campo) y la colision COLBK90. Se lee y se
-cambia de etapa dentro del tunel, sin pantalla de carga. Meta provisional: BK906, siempre detras de la ultima etapa.
+Uniones: BK904, de Madrid a la A-3, BK905, de la A-3 a Murcia, BK906, a Levante, y BK907, a Valencia (el tunel de `madrid_union.py`, con su rotulo y la salida al campo) y la colision COLBK90. Se lee y se
+cambia de etapa dentro del tunel, sin pantalla de carga. Meta provisional: BK908 (`BK_META`), con la Ciudad de las Artes al fondo.
 
 ## La A-3 (m)
 0 salida del tunel · 210 portico A-3 VALENCIA · 610 paso superior · 700 Tarancon, de frente · 1.150 viaducto del Tajo y puente de hierro ·
@@ -33,18 +36,33 @@ Es una recreacion: los sitios estan inspirados en los de verdad y juntos en 6 km
 930 pueblo de la huerta · 1.250 entrada a la ciudad · 1.430 puente sobre el Segura, el puente viejo y la sardina · 1.560 ayuntamiento · 1.800 palacio
 episcopal · 2.030 iglesia de dos torres · 2.100-2.360 la calle recta con la catedral y su torre al fondo · 2.830 teatro Romea · 3.180-3.640 Gran Via, con
 palmeras · 3.640 plaza redonda con su fuente · 4.330 plaza de toros · 4.640 otra vez la huerta · 4.830 pinar de la sierra · 5.030 santuario de la
-Fuensanta en su cerro · 5.560 huerta · 5.800 meta.
+Fuensanta en su cerro · 5.560 huerta · 5.800 tunel.
 
 (Rev 2.15.88) Veintiuna curvas de 115 a 200 m de radio (253 grados por km) y rampas de hasta el 9 %. Es una recreacion inspirada en los sitios de verdad, juntos y cambiados de escala: ni las
 distancias ni las fachadas son las reales, y se dibujo sin fotografias de referencia. Texturas propias en `tools/ruta_tex_mu.py`.
 
-Las plantas de las dos etapas (naranjos, limoneros, palmeras, olivos, encinas, pinos, chopos, cepas, girasoles, adelfas, canas y los
+## La costa de Levante (m)
+Huerta y basilica de Elche con su palmeral y la Dama · Alicante: castillo de Santa Barbara, la Explanada, el edificio Carbonell, el puerto y su faro ·
+Benidorm: rascacielos, playa y las torres gemelas del Intempo · Altea y su cupula azul · el Puig Campana y el Montgo al fondo · el penon de Ifach, en el
+mar · Denia, castillo · molinos · Xativa, castillo · puente del Jucar · Cullera, con su castillo y sus letras en la ladera · arrozales, la Albufera, sus
+velas latinas y las barracas · 6.000 tunel. El mar queda siempre a la derecha.
+
+## Valencia (m)
+260 barracas · 470 Palau de les Arts · 740 Hemisferic · 990 museo de las Ciencias · 1.250 Agora y puente de los tirantes · 1.500 Oceanografic · 1.720 torres ·
+1.900 entrada al ensanche · 2.020 mercado de Colon · 2.260 estacion del Norte · 2.500 plaza de toros · 2.730 Ayuntamiento · 3.060 la falla (invencion nuestra) ·
+3.290 mercado Central · 3.520 Lonja · 3.760 catedral y Micalet · 4.010 Santa Catalina · 4.240 torres de Quart · 4.470-4.590 puente sobre el jardin del Turia ·
+4.700 torres de Serranos · 4.930 el estadio (sin escudos) · 5.250 edificio del Reloj · 5.480 Veles e Vents · 5.420-6.060 playa de la Malvarrosa · 6.200 meta.
+
+(Rev 2.15.89) Como las otras, recreaciones inspiradas en los sitios de verdad, juntos y a otra escala, dibujadas sin fotografias de referencia. Rampas de
+hasta el 7 % en Levante y el 6 % en Valencia. Texturas en `tools/ruta_tex_lv.py` y `tools/ruta_tex_va.py`.
+
+Las plantas de las etapas (naranjos, limoneros, palmeras, olivos, encinas, pinos, chopos, cepas, girasoles, adelfas, canas y los
 cultivos vistos desde arriba) las dibuja `tools/ruta_planta.py`: copas en volumen, hoja a hoja, con luz y sombra interior, a 128 x 128.
 
 ## Ficheros
 - `tools/ruta_traza.py`: planta, rasante y ancho. `tools/ruta_tex.py`: las texturas, dibujadas por codigo. `tools/ruta_mancha.py`: el terreno
-  (una rejilla de 40 m con cerros y parcelas), la autovia y lo que se ve. `tools/ruta_murcia.py` y `tools/ruta_tex_mu.py`: Murcia y sus texturas. `tools/ruta.py`: etapa, colision, union, meta, trafico y arbol 404.
-- Lo llama `tools/madrid.py`: se hace todo de una vez. La visibilidad ya calculada va en `tools/madrid_vis.bin` (cuatro bloques).
+  (una rejilla de 40 m con cerros y parcelas), la autovia y lo que se ve. `tools/ruta_murcia.py` y `tools/ruta_tex_mu.py`: Murcia y sus texturas. `tools/ruta_levante.py`: la costa (el terreno `Costa`, el mar, la playa y los viaductos, que tambien usa Valencia). `tools/ruta_valencia.py`: Valencia. `tools/ruta_menu.py`: el rotulo y la portada del menu principal. `tools/ruta.py`: etapa, colision, union, meta, trafico y arbol 404.
+- Lo llama `tools/madrid.py`: se hace todo de una vez. La visibilidad ya calculada va en `tools/madrid_vis.bin` (seis bloques).
 - Horizonte en dos capas: lomas a unos 520 m siguiendo el terreno y sierra en un anillo convexo (desde dentro no se pliega).
 - Bordillos, tunel, cielo, publico y barreras salen del disco de quien la genera, como en MADRID DREAM.
 - Motor: `ES_RUTA`, `RUTA_T` y `ruta_casillas` en demo/main.c; `TB_RUTA` y `menu_ruta` en comun/menu.c; la tarjeta es la tercera de MADCART.DAT.

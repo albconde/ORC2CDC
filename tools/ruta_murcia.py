@@ -2,12 +2,14 @@
 naranjos, barracas y la noria, Monteagudo, el Segura con el puente viejo y la sardina, la Glorieta, el palacio, la catedral, el teatro,
 la Gran Via de palmeras, la plaza redonda, la de toros y la Fuensanta en su sierra. Trazado: ruta_traza.mu; texturas: ruta_tex_mu.py;
 piezas de base: madrid.py y ruta_mancha.py."""
+import sys
 import numpy as np
 import ruta_traza as rt, ruta_mancha as rm
 from madrid import Marco, luz, rango, banda, cruzan
 from madrid_mon import circulo, rect, cupula, rueda
 from ruta_mancha import sitio, cartel, portico
 
+YO = sys.modules[__name__]
 RIO_Y = -8.0
 C0, C1 = rt.MU_CIUDAD; PUENTE = rt.MU_PUENTE
 CERROS = [(290, 205, 0, 26, 92), (5030, 195, 0, 30, 96), (5030, 330, 40, 46, 150), (4810, 230, 0, 24, 100), (5260, 235, 0, 30, 110), (5450, 210, 10, 22, 90), (4700, 0, -300, 40, 170), (5250, 0, -330, 46, 180), (5650, 0, 330, 34, 170), (500, 155, 0, 7, 62), (710, 158, 0, 6, 62), (930, 175, 0, 7, 60), (500, 0, -420, 40, 190), (1050, 0, 430, 34, 190)]
@@ -19,12 +21,14 @@ HUERTA = [(0, 280, 1, 'huertoN'), (0, 280, -1, 'lechugas'), (280, 500, -1, 'huer
 CAMPOS = ('huertoN', 'lechugas', 'huertoL', 'pimientos', 'huertoN', 'monteB', 'lechugas')
 
 
-def en_ciudad(s): return C0 <= s < C1
-def en_puente(s, m=0): return PUENTE[0] - m < s < PUENTE[1] + m
+# Q, en las funciones de abajo: la etapa (el modulo) de la que salen C0, C1, PUENTE, HUERTA, ZONAS...: esta misma si no se dice otra (las
+# de ruta_levante.py y ruta_valencia.py usan estas piezas)
+def en_ciudad(s, Q=None): Q = Q or YO; return Q.C0 <= s < Q.C1
+def en_puente(s, m=0, Q=None): Q = Q or YO; return Q.PUENTE[0] - m < s < Q.PUENTE[1] + m
 
 
-def cultivo(s, sg):
-    for a, b, l, c in HUERTA:
+def cultivo(s, sg, Q=None):
+    for a, b, l, c in (Q or YO).HUERTA:
         if a <= s < b and l in (0, sg): return c
     return 'huertoN'
 
@@ -43,18 +47,20 @@ def suelo(e, t):
 def lat(t, s, sg, d): return t.hueco(s, sg * (t.ancho(s) + 2.1 + d))
 
 
-def calles(e, t):
+def calles(e, t, Q=None):
+    """la calzada y sus bordes: acera en la ciudad (Q.C0 a Q.C1); fuera, la cuneta y su talud"""
     import madrid as md
-    C = sorted(set(list(range(0, t.largo, 64)) + [t.largo, *PUENTE, C0, C1]))
+    Q = Q or YO
+    C = sorted(set(list(range(0, t.largo, 64)) + [t.largo, *Q.PUENTE, Q.C0, Q.C1]))
     for s0, s1 in zip(C[:-1], C[1:]):
         m = (s0 + s1) / 2; e.nodo(6); md.calzada(e, t, s0, s1, tx='asfalto')
-        if en_puente(m): continue
+        if en_puente(m, 0, Q): continue
         for sg in (-1, 1):
-            e.nodo(7); F = [lambda s, d=d, sg=sg: lat(t, s, sg, d) for d in ((0, 9, 34, 46) if en_ciudad(m) else (0, 6, 30))]
-            if en_ciudad(m):
+            e.nodo(7); F = [lambda s, d=d, sg=sg: lat(t, s, sg, d) for d in ((0, 9, 34, 46) if en_ciudad(m, Q) else (0, 6, 30))]
+            if en_ciudad(m, Q):
                 banda(e, t, 'baldosa', s0, s1, F[0], F[1], .14, .14, lambda s, l: (s / 9, l), paso=16); banda(e, t, 'baldosa', s0, s1, F[1], F[2], .13, .02, lambda s, l: (s / 14, l * 1.8), paso=16); banda(e, t, 'baldosa', s0, s1, F[2], F[3], .02, -5, lambda s, l: (s / 14, l), paso=16, tono=.85)
             else: banda(e, t, 'cuneta', s0, s1, F[0], F[1], .0, -.3, lambda s, l: (s / 14, l * .5), paso=16); banda(e, t, 'cuneta', s0, s1, F[1], F[2], -.3, -4.4, lambda s, l: (s / 14, .5 + l * 1.7), paso=16, tono=.94)
-    for s in (C0, C1, *PUENTE):                                 # donde cambia el borde: un murete tapa el escalon
+    for s in (Q.C0, Q.C1, *Q.PUENTE):                                 # donde cambia el borde: un murete tapa el escalon
         e.nodo(8)
         for sg in (-1, 1): a, b = (t.p(s, lat(t, s, sg, d), -5) for d in (0, 46)); e.cuadro('muroR', a, b, 5.12, (0, 6, 0, .7), (.86, .84, .8))
     cu = luz(np.array([0, 1.0, 0])); a = t.ancho(0) + 2.1; e.nodo(8)                                       # delante de la boca del tunel
@@ -139,20 +145,20 @@ EST = {'vieja': ('muA', 'muB', 'muC', 'muD', 'muA', 'muC'), 'media': ('muA', 'mu
 PLANTAS = {'vieja': (3, 5), 'media': (4, 8), 'gran': (6, 10), 'nueva': (6, 11)}
 
 
-def ciudad(e, t, g, ocupado):
-    r = np.random.RandomState(33); puestos = list(ocupado); n = 0
+def ciudad(e, t, g, ocupado, Q=None):
+    Q = Q or YO; r = np.random.RandomState(33); puestos = list(ocupado); n = 0
     def libre(M, an, fo):
         q = rect(M, 0, an, 0, fo); m = [np.asarray(p) for p in q] + [M.q(an / 2, 0), M.q(an / 2, fo), M.q(0, fo / 2), M.q(an, fo / 2), M.q(an / 2, fo / 2)]
         if min(g.libre(p) for p in m) < 5.5: return False
         c = np.mean(q, 0); pp = [c + (np.asarray(p) - c) * .985 for p in q]; return not any(cruzan(pp, o) for o in puestos)
-    for a, b, z in ZONAS:
-        for sg in (-1, 1):
+    for a, b, z, *lados in Q.ZONAS:
+        for sg in lados or (-1, 1):
             for fila in (0, 1):
                 s = a
                 while s < b - 6:
                     an = r.uniform(15, 25); fo = r.uniform(13, 17); d = (6.2 if z == 'vieja' else 8.6 if z != 'gran' else 11) + (fila * 25 + r.uniform(0, 5) * fila); m = s + an / 2; o = t.p(min(m, t.largo), sg * (t.ancho(min(m, t.largo)) + 2.1 + d), .1)
-                    M = Marco(o, t.rumbo(m) - sg * np.pi / 2); M.o = M.o - M.ex * an / 2; p0, p1 = PLANTAS[z]
-                    if libre(M, an, fo): E = EST[z]; bloque(e, M, an, fo, r.randint(p0, p1) + fila * 2, E[r.randint(len(E))], r.randint(6), fila > 0); puestos.append(rect(M, 0, an, 0, fo)); n += 1; s += an + (0 if r.rand() > .12 or fila else 7)
+                    M = Marco(o, t.rumbo(m) - sg * np.pi / 2); M.o = M.o - M.ex * an / 2; p0, p1 = Q.PLANTAS[z]
+                    if libre(M, an, fo): E = Q.EST[z]; bloque(e, M, an, fo, r.randint(p0, p1) + fila * 2, E[r.randint(len(E))], r.randint(6), fila > 0); puestos.append(rect(M, 0, an, 0, fo)); n += 1; s += an + (0 if r.rand() > .12 or fila else 7)
                     else: s += 5
     print('ciudad: %d edificios' % n); return puestos
 

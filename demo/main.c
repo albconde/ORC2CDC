@@ -19,7 +19,6 @@
    RAM fija (_end 0x8c2bfa84 -> 0x8c2b3360). dcload se queda (consola de depuracion por cable, 0,4 KB). */
 KOS_INIT_FLAGS(INIT_IRQ | INIT_FS_NULL | INIT_FS_PTY | INIT_CDROM | INIT_CONTROLLER | INIT_VMU | INIT_PURUPURU);
 #include <kos/genwait.h>
-#include <arch/exec.h>                                          /* OutRunners: arch_exec (KOS cambia de programa) */
 #include "pvr_internal.h"                                       /* pvr_state (KallistiOS): la presentacion a FPS_OBJETIVO */
 #include <dc/matrix.h>
 #include <dc/biosfont.h>
@@ -8904,7 +8903,7 @@ static int curso_id = -1;
 /* la RUTA ESPANOLA (docs/RUTA_ESPANOLA.md): nodo k = etapa k, sin bifurcaciones; la primera es la de Madrid. Lo que da entrar en
    cada una, en segundos (RUTA_T) */
 #define ES_RUTA(id) ((id) == RUTA_ARBOL)
-static const uint8_t RUTA_T[] = { 110, 20, 80 };
+static const uint8_t RUTA_T[] = { 110, 20, 80, 80, 82 };
 static int tiempo_de(int nodo, int nivel) { return ES_RUTA(curso_id) && nodo >= 0 && nodo < (int)sizeof RUTA_T ? RUTA_T[nodo] * 60 : tim_zona(nodo, nivel); }
 static int une_recta(const etapa_t *e) { return e->izq >= 0 && e->izq == e->der; }
 static int madrid_en(int nodo) { return ES_MADRID(curso_id) || (ES_RUTA(curso_id) && nodo == 0) || (ES_PROLOGO(curso_id) && nodo == NODO_PROLOGO); }
@@ -8999,7 +8998,7 @@ static const char *const ZONA_NOMBRE[][2] = {
     { "PALM", "PALM BEACH" }, { "LAKE", "DEEP LAKE" }, { "INDU", "INDUSTRIAL COMPLEX" }, { "ALPI", "ALPINE" },
     { "SNOW", "SNOW MOUNTAIN" }, { "CLOU", "CLOUDY HIGHLAND" }, { "CAST", "CASTLE WALL" }, { "GHOS", "GHOST FOREST" },
     { "FORE", "CONIFEROUS FOREST" }, { "DESE", "DESERT" }, { "TULI", "TULIP GARDEN" }, { "METR", "METROPOLIS" },
-    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "MURC", "MURCIA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
+    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "MURC", "MURCIA" }, { "LEVA", "COSTA DE LEVANTE" }, { "VALE", "VALENCIA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
 static const char *zona_nombre(int k)
 {
     static char zz[2][5]; static int t; char *z = zz[t ^= 1]; unsigned i;   /* (dos: izquierda y derecha en un rotulo) */
@@ -21394,29 +21393,6 @@ static void meta_camara(void)
 #endif
 }
 
-/* OutRunners (port nativo de MisterPezz82/OutRunners-Dreamcast, BSD-3): la imagen del juego, sin scrambler, va en el
-   disco como OUTRUNNERS.BIN en la raiz, junto a sus datos (core.assets, tiles4.z, sprites.z, pcm.bin y aica_*.bin),
-   con las rutas del port cambiadas de /cd/assets/ a /cd/ (tools/parche_outrunners.py). Se lanza con arch_exec de
-   KallistiOS: apaga PVR, AICA y GD, copia la imagen a 0x8C010000 y salta; no vuelve. La imagen de la release 0.2 mide
-   1 MB, asi que con 2 MB sobra. Devuelve < 0 si no se pudo lanzar (y entonces se sigue con el juego). */
-#define OUTRUNNERS_MAX (800u << 10)                            /* la imagen mide 792.664 B */
-static uint8_t *or_buf;                                     /* la imagen, reservada al arrancar (en el menu no hay 1 MB seguido) */                            /* la imagen mide 1.006.028 B; 1 MB y 64 KB de margen */
-int or_programa_lanza(void)
-{
-    static uint8_t *img;
-    uint32_t tam = 0; int r; char s[64];
-    /* los huecos fijos de la etapa y de la union parten el monton y no dejan ni 800 KB seguidos: se sueltan aqui (si
-       el lanzamiento fallara, se vuelven a reservar al cargar la etapa siguiente, curso_huecos) */
-    if (hueco_etapa) { free(hueco_etapa); hueco_etapa = NULL; }
-    if (hueco_union) { free(hueco_union); hueco_union = NULL; }
-    if (!(img = memalign(32, OUTRUNNERS_MAX))) { aviso("OUTRUNNERS: sin memoria"); thd_sleep(3000); return -1; }
-    if ((r = gd_carga_en("OUTRUNNERS.BIN", img, OUTRUNNERS_MAX, &tam))) {
-        sprintf(s, "OUTRUNNERS.BIN: error %d", r); aviso(s); thd_sleep(3000); return r;
-    }
-    DIAGLOG(DBG_INFO, "OUTRUNNERS: %u bytes en %p, salto\n", (unsigned)tam, img);
-    arch_exec(img, tam);
-}
-
 #ifdef LBLOSTE_PRUEBA
 /* autoprueba de Little Bloste (comun/lbloste.h): cada funcion frente a su cuenta en C con entradas al azar; escribe el
    error maximo (relativo al tamano del resultado) y si la XMTRX vuelve igual tras guardar / cargar */
@@ -21489,24 +21465,6 @@ int main(int argc, char **argv)
     vid_set_mode(modo_video, PM_RGB565);
     vid_clear(0, 0, 0);                                         /* negro mientras carga, sin texto */
     credito_comprueba();                                        /* el credito del port (comun/menu.c) */
-#ifdef PRUEBA_OUTRUNNERS
-    {   /* prueba: el /cd de KallistiOS en este disco antes de la cadena */
-        FILE *f; char s[64]; cd_toc_t toc; int r = cdrom_read_toc(&toc, false), k, i;
-        memset(s, 0, sizeof s); sprintf(s, "TOC r=%d first=%d last=%d", r, TOC_TRACK(toc.first), TOC_TRACK(toc.last));
-        aviso(s); thd_sleep(2000);
-        for (k = 0; k < 3; k++) {
-            i = TOC_TRACK(toc.first) + k;
-            memset(s, 0, sizeof s);
-            sprintf(s, "pista %d: lba %u ctrl %u", i, (unsigned)TOC_LBA(toc.entry[i - 1]), (unsigned)TOC_CTRL(toc.entry[i - 1]));
-            aviso(s); thd_sleep(1500);
-        }
-        f = fopen("/cd/CORE.ASSETS", "rb");
-        memset(s, 0, sizeof s); sprintf(s, "/cd/CORE.ASSETS: %s", f ? "OK" : "NO");
-        aviso(s); thd_sleep(2500);
-        if (f) fclose(f);
-    }
-    or_programa_lanza();                                        /* prueba: cadena a OutRunners al arrancar */
-#endif
     refl_busca();                                               /* REFLEJO.DAT: el reflejo del cielo por etapa */
     somb_busca();                                               /* SOMBRA.DAT: la sombra horneada por etapa (Rev 3.9.12; solo su indice) */
     lamp_busca();                                               /* LAMPARAS.DAT: las lamparas de los tuneles (Rev 3.9.13) */

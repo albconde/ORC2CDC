@@ -17,7 +17,7 @@ from madrid_tex2 import BRILLAN
 
 SEG, ARBOL, POS, BK = 66, 400, 8.0, 900                         # (la de noche: SEG + 1, ARBOL + 1, BK + 1 y la misma colision)
 #                        # etapa, arbol de CURSO.DAT, m por posicion y union de la meta
-VERSION = 6                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
+VERSION = 7                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
 Q_BK = 676                                                      # f_bk en el registro de etapa (demo/main.c etapa_t)
 VERT = np.dtype([('x', '<f4'), ('y', '<f4'), ('z', '<f4'), ('u', '<f4'), ('v', '<f4'), ('c', '<u4')])
 SOL = np.array([-0.52, 0.72, 0.46]); SOL = SOL / np.linalg.norm(SOL)      # hacia el sol
@@ -670,7 +670,7 @@ def main():
     for p in ps: p.start()
     P = t.p(np.arange(-20, madrid_traza.LARGO, 8.0)); colision(t, os.path.join(sal, 'COL%d.DAT' % SEG), *(max(0, int(np.ceil((-3072 + 120 - P[i].min()) / 24))) for i in (2, 0))); ruta.colision(sal); curso(D, sal, t); tarjetas(sal); taxi(D, sal)
     for p in ps: p.join(); assert p.exitcode == 0
-    if os.environ.get('ZDEF', '1') != '0': zdef.carpeta(sal, ['SEG%d.DAT' % (SEG + i) for i in range(2 + len(ruta.ETAPAS))] + ['BK%d.DAT' % (BK + i) for i in range(7)])
+    if os.environ.get('ZDEF', '1') != '0': zdef.carpeta(sal, ['SEG%d.DAT' % (SEG + i) for i in range(2 + len(ruta.ETAPAS))] + ['BK%d.DAT' % (BK + i) for i in range(5 + len(ruta.ETAPAS))])
 
 
 if __name__ == '__main__': main()

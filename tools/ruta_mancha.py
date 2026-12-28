@@ -82,6 +82,7 @@ def terreno(e, t, g=None, propia=None):
     """las tiras del terreno; propia(i, j): la textura de esa casilla (de serie, los cultivos de La Mancha)"""
     g = g or Terreno(t); X, Z, H, dc, ic = g.X, g.Z, g.H, g.dc, g.ic; r = np.random.RandomState(12); par = r.randint(len(PARCELAS), size=(len(X) // 4 + 2, len(Z) // 5 + 2)); n = 0
     a = t.rumbo(t.largo); fin = g.C[-1][[0, 2]]; ade = np.array([-np.sin(a), -np.cos(a)]); lad = np.array([-ade[1], ade[0]]); rel = g.G - fin; u, v = rel @ ade, rel @ lad; g.fuera = (u > -10) & (abs(v) < 130) & (u < 900) | (g.G[..., 1] > 8) & (abs(g.G[..., 0]) < 64) & (g.G[..., 1] < 170)
+    if hasattr(g, 'hondo'): g.fuera |= g.hondo                  # (lo que queda bajo el mar: ruta_levante.py)
     dx, dz = np.gradient(H, LADO); N = np.stack([-dx, np.ones_like(H), -dz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); L = np.clip(.44 + .72 * np.maximum(0, N @ SOL), .4, 1.0)
     def lado(i, j): s = g.S[ic[i, j]]; q = g.G[i, j] - g.C[ic[i, j]][[0, 2]]; w = t.rumbo(s); return s, 1 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else -1
     def tex(i, j):
@@ -112,12 +113,16 @@ def horizonte(e, g, telon=lambda s: 'telon_lomas'):
         for b in range(k):
             r = p[b * 8:b * 8 + 9]; c = r - g.C[-1][[0, 2]]; a = g.t.rumbo(g.t.largo); u, v = c @ np.array([-np.sin(a), -np.cos(a)]), c @ np.array([np.cos(a), -np.sin(a)])
             if ((u > 0) & (u < 480) & (abs(v) < 130)).all(): continue
-            e.nodo(12); e.tira(telon(g.S[np.argmin(np.hypot(*(g.C[:, [0, 2]] - r[4]).T))]), [(x, g.y((x, z)) + o, z) for x, z in r for o in (-6, 28)], [(o / 8, v) for o in range(9) for v in (0, 1)], (1, 1, 1)); n += 1
+            if hasattr(g, 'mar') and all(g.mar(q) for q in r): continue
+            e.nodo(12); e.tira(telon(g.S[np.argmin(np.hypot(*(g.C[:, [0, 2]] - r[4]).T))]), [(x, max(g.y((x, z)), getattr(g, 'agua', -99)) + o, z) for x, z in r for o in (-6, 28)], [(o / 8, v) for o in range(9) for v in (0, 1)], (1, 1, 1)); n += 1
     # la sierra, detras: un anillo convexo (visto desde dentro no se pliega nunca), mas alto cuanto mas lejos queda de la carretera
     from scipy.spatial import ConvexHull, cKDTree
     c = np.concatenate([g.C[:, [0, 2]] + (LEJOS + 110) * np.array([np.cos(a), np.sin(a)]) for a in np.arange(24) * np.pi / 12]); q = c[ConvexHull(c).vertices]; q = np.concatenate([q, q[:1]]); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
-    k = int(round(d[-1] / 620)); s = np.linspace(0, d[-1], k * 4 + 1); p = np.stack([np.interp(s, d, q[:, i]) for i in (0, 1)], 1); D, I = cKDTree(g.C[:, [0, 2]]).query(p); al = 150 * np.maximum(1, D / 640) ** .7; y = g.C[I, 1] - 22; al, y = (np.convolve(np.concatenate([v[-7:-1], v, v[1:7]]), np.ones(13) / 13, 'valid') for v in (al, y))
-    for b in range(k): e.nodo(12); w = range(b * 4, b * 4 + 5); e.tira('telon_sierra', [(p[i, 0], y[i] + o * al[i], p[i, 1]) for i in w for o in (0, 1)], [((i - b * 4) / 4, o) for i in w for o in (0, 1)], (1, 1, 1))
+    k = int(round(d[-1] / 620)); s = np.linspace(0, d[-1], k * 4 + 1); p = np.stack([np.interp(s, d, q[:, i]) for i in (0, 1)], 1); D, I = cKDTree(g.C[:, [0, 2]]).query(p); al = 150 * np.maximum(1, D / 640) ** .7; y = g.C[I, 1] - 22; al = al if not hasattr(g, 'mar') else al * np.array([not g.mar(q, True) for q in p]); al, y = (np.convolve(np.concatenate([v[-7:-1], v, v[1:7]]), np.ones(13) / 13, 'valid') for v in (al, y))
+    for b in range(k):
+        w = range(b * 4, b * 4 + 5)
+        if al[list(w)].max() < 9: continue                      # (mar abierto)
+        e.nodo(12); e.tira('telon_sierra', [(p[i, 0], y[i] + o * al[i], p[i, 1]) for i in w for o in (0, 1)], [((i - b * 4) / 4, o) for i in w for o in (0, 1)], (1, 1, 1))
     print('horizonte: %d panos y %d de sierra' % (n, k))
 
 

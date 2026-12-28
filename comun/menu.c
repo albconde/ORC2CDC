@@ -128,8 +128,9 @@ static const uint8_t DESBLOQ_TEMA[N_TEMAS] = { 174, 174, 174, 174, 174, 174, 174
 /* ALL I WANT (tema 28): MUS67.ADP; la conversion de tema a pista la hace musica_pista_tema (musica.h) */
 
 static hud_dat_t *md;
-/* la ficha de la portada de OutRunners y el credito (usos OR_PORTADA / OR_CREDITO de MENU.DAT; -1 sin ellos) */
-static int or_port = -1, or_cred = -1;
+/* (Rev 2.15.89) la portada de la RUTA ESPANOLA en el menu principal (uso OR_PORTADA de MENU.DAT, que era la de OutRunners;
+   tools/ruta_menu.py; -1 sin ella) */
+static int or_port = -1;
 static const m_pant_t *pan; static const m_tramo_t *tra; static int n_pan, n_tra;
 static int pidx[NV], cargada[NV], us[NU]; static uint32_t edad[NV], reloj;
 
@@ -552,25 +553,15 @@ static int n_menu = N_OPC;
 static hudd_regla_t r_menu[20]; static int n_r_menu;
 static int opc_menu(int c) { return n_menu < N_OPC && c >= OPC_QUITADA ? c + 1 : c; }
 static int c_menu, c_modo, c_rank, c_multi, manual, n_ok, pista_sonando, sale_ok;
-extern int or_programa_lanza(void);                        /* demo/main.c: cadena a OutRunners (arch_exec) */
-/* Bits de la licencia para los dos articulos del Salon (SALON.DAT, tabla de precios 0xcf / 0xd0). El bit va en
+static int tb_directo;                                      /* (Rev 2.15.89) el tablero abierto desde RUTA ESPANOLA del menu principal: solo la ruta */
+/* Bit de la licencia del articulo del Salon (SALON.DAT, tabla de precios 0xd0; el 0xcf fue OUTRUNNERS, hasta la 2.15.88). El bit va en
    +0x28 de la licencia y lo guarda la VMU con el resto: la compra es persistente. */
-#define SA_BIT_OUTRUNNERS 0xcf
 #define SA_BIT_TAXI 0xd0
 static int lic_bit(int b);
-/* el nombre ENTIRETY de la licencia (el truco del editor, 447360): desbloquea OUTRUNNERS y el taxi, como el
+/* el nombre ENTIRETY de la licencia (el truco del editor, 447360): desbloquea el taxi, como el
    original */
 static int lic_entirety(const uint8_t *p) { return p && !memcmp(p, "ENTIRETY", 8); }
-/* OUTRUNNERS (DESVIACION pedida): comprado en el Salon o el nombre ENTIRETY de la licencia. Ya no hay define
-   provisional: la entrada esta cerrada hasta la compra. */
-static int menu_or_ok(void)
-{
-    const uint8_t *p = activa();
-    if (!p) return 0;
-    if (lic_entirety(p)) return 1;
-    return lic_bit(SA_BIT_OUTRUNNERS);
-}
-/* la ficha del taxi: comprada en el Salon (bit SA_BIT_TAXI) o el nombre ENTIRETY, igual que OUTRUNNERS; la usa
+/* la ficha del taxi: comprada en el Salon (bit SA_BIT_TAXI) o el nombre ENTIRETY; la usa
    tambien el frontal de OUTRUN2SP */
 int menu_taxi_comprado(void)
 {
@@ -673,19 +664,19 @@ static void menu_sin_multi(void)
     if (sep < 0 || pto < 0) goto mal;
 #define R_(s_, n_, m_, si_, an_, a_, b_) do { hudd_regla_t *r_ = r_menu + n_r_menu++; r_->spr = s_; r_->nuevo = n_; \
         r_->modo = m_; r_->sitio = si_; r_->ancla = an_; r_->x0 = a_; r_->x1 = b_; } while (0)
-    /* Los cinco sitios del arte: 0 SINGLE PLAYER, 1 OUTRUN2SP, 2 OUTRUNNERS, 3 RANKINGS y 4 OPTIONS. La etiqueta, el
-       titulo y la descripcion de OUTRUNNERS son las de MULTIPLAYER redibujadas (tools/menu_rotulo: el sprite de la
-       etiqueta 100, el del titulo 110 y el de la descripcion 107 llevan "OUTRUNNERS" y su texto), asi que el sitio 2
+    /* Los cinco sitios del arte: 0 SINGLE PLAYER, 1 OUTRUN2SP, 2 RUTA ESPANOLA, 3 RANKINGS y 4 OPTIONS. La etiqueta, el
+       titulo y la descripcion de la ruta son las de MULTIPLAYER redibujadas (tools/ruta_menu.py: los sprites 100, 110 y
+       107; hasta la 2.15.88 fueron las de OUTRUNNERS), asi que el sitio 2
        toma ese arte: se anima con el carrusel como las demas opciones. */
     R_(lab[1], lab[2], 0, 0, -1, 0, 0);                     /* sitio 1: OUTRUN2SP */
-    R_(lab[2], lab[1], 0, 0, -1, 0, 0);                     /* sitio 2: OUTRUNNERS */
+    R_(lab[2], lab[1], 0, 0, -1, 0, 0);                     /* sitio 2: RUTA ESPANOLA */
     R_(des[1], des[2], 0, 1, -1, 0, 0); R_(tit[1], tit[2], 0, 1, -1, 0, 0);
     R_(des[2], des[1], 0, 1, -1, 0, 0); R_(tit[2], tit[1], 0, 1, -1, 0, 0);
     R_(pto, -1, 1, 0, -1, xp - 2, xp + 2);                  /* el punto del sitio 4 */
     R_(sep, -1, 2, 0, lab[N_OPC - 1], 0, 20);               /* el separador delante del rotulo del sitio 4 (7..11 px) */
 #undef R_
     n_menu = N_OPC;
-    dbglog(DBG_INFO, "menu: menu principal con OUTRUNNERS en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
+    dbglog(DBG_INFO, "menu: menu principal con RUTA ESPANOLA en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
     return;
 mal:
     n_r_menu = 0; n_menu = N_OPC;
@@ -903,7 +894,7 @@ int menu_inicia(void)
     for (p = 0; p < NV; p++)
         for (pidx[p] = -1, i = 0; i < n_pan; i++) if (!strncmp(pan[i].nombre, VNOM[p], 16)) pidx[p] = i;
     for (i = 0; i < NU; i++) us[i] = hudd_uso(md, UNOM[i]);
-    or_port = hudd_uso(md, "OR_PORTADA"); or_cred = hudd_uso(md, "OR_CREDITO");
+    or_port = hudd_uso(md, "OR_PORTADA");
     for (i = 0; i < NV; i++) orden_v[i] = i;
     for (i = 1; i < NV; i++)                                /* (pantallas que no estan: al final) */
         for (p = i; p > 0; p--) {
@@ -1554,15 +1545,15 @@ static void control(unsigned n)
         if (ok) {
             int c = pant == P_MENU ? opc_menu(c_menu) : c_modo;   /* (la opcion del original) */
             GANCHO(pant, 1, c);
-            if (pant == P_MENU) {                           /* SINGLE PLAYER, OUTRUN2SP, OUTRUNNERS, RANKINGS, OPTIONS */
+            if (pant == P_MENU) {                           /* SINGLE PLAYER, OUTRUN2SP, RUTA ESPANOLA, RANKINGS, OPTIONS */
                 if (c_menu == 0) { sp_sel = 0; sale(P_MODO, 1); }
                 else if (c_menu == 1) {                     /* OUTRUN2SP (0x23aba0): el frontal de recreativa (fsp.c) */
                     sp_sel = 1; sfx_menu(SFX_ACEPTA); menu_libera_todo();
                     if (fsp_entra()) { sp_sel = 0; entra(P_MENU, 1); }
                 }
-                else if (c_menu == 2) {                     /* OUTRUNNERS: en gris hasta desbloquearlo */
-                    if (menu_or_ok()) { sfx_menu(SFX_ACEPTA); menu_libera_todo(); or_programa_lanza(); bloqueado(); }
-                    else bloqueado();
+                else if (c_menu == 2) {                     /* (Rev 2.15.89) RUTA ESPANOLA: OUTRUN con la ruta ya elegida en el tablero */
+                    sp_sel = 0; modo_sel = 1; mis_sel = camp_sel = -1; tb_bits = (tb_bits & ~0xe0u) | 0x20u; tb_sig = 0x24; tb_directo = 1;
+                    if (ruta_hay() && !tb_abre()) sale(P_TABLERO, 1); else { tb_directo = 0; bloqueado(); }
                 }
                 else if (c_menu == 3) sale(P_RANKING, 1);
                 else sale(P_OPCIONES, 1);
@@ -1573,6 +1564,7 @@ static void control(unsigned n)
                 /* = 0x3a, 0x24, 0x24, 0x24, 0x2b: OUTRUN tambien va a la 0x24, la de 4 posiciones; revision 44, antes
                    la DC lo llevaba directo al coche) */
                 tb_bits = (tb_bits & ~0xe0u) | (c == 1 ? 0x20u : c == 2 ? 0x40u : 0x80u); tb_sig = 0x24;
+                tb_directo = 0;
                 if (!tb_abre()) sale(P_TABLERO, 1); else bloqueado();
             }
             else if (!sa_abre()) sale(P_SALON, 1);         /* SALON (showroom, 4D4230 = PS2 0x25b418) */
@@ -1746,7 +1738,7 @@ int menu_paso(unsigned n)
     if (pant == P_TABLERO && tb_activo() && fase != F_SALE) {
         int r = tb_control(n, fase == F_QUIETO && !cargando);
         if (r == 1) sale(P_COCHE, 1);
-        else if (r == 2) sale(P_MODO, 0);
+        else if (r == 2) { sale(tb_directo ? P_MENU : P_MODO, 0); tb_directo = 0; }
         else if (r == 3) sale(P_TABLERO, 1);
         else if (r == 4) sale(P_TABLERO, 0);
     }
@@ -2314,14 +2306,14 @@ static void c2_dibuja(void)
    la seleccion de coche), el aspecto del coche bloqueado (bit 0x40 de 19cfd8), los tableros de cursos que leen los
    bits de ETAPAS y METAS. */
 #define SALON_RAM (384u << 10)                              /* tablas de SALON.DAT (animacion 257 KB, sprites, SAL1) */
-/* Los dos articulos nuevos (OUTRUNNERS y TAXI CRAZY TAXI) son las dos primeras filas visibles de EXTRAS: sus
-   registros van al final de la tabla (0xfc y 0xfd), delante de los textos de la ventana de compra, y un mapa de
-   filas los presenta primero. Asi no se mueve ningun bit de los objetos que ya vendia el Salon. */
+/* El articulo nuevo (TAXI CRAZY TAXI) es la primera fila visible de EXTRAS: su registro va al final de la tabla (0xfd;
+   el 0xfc fue OUTRUNNERS, hasta la 2.15.88, y ya no sale), delante de los textos de la ventana de compra, y un mapa de
+   filas lo presenta primero. Asi no se mueve ningun bit de los objetos que ya vendia el Salon. */
 #define SA_NFILA 259                                        /* 257 + los 2 articulos */
 #define SA_NPRECIO 0xd1                                     /* 0xcf + los 2 articulos (0xcf y 0xd0) */
 #define SA_FVENT 254                                        /* primera fila de los textos de la ventana */
-#define SA_FITEM 0xfc                                       /* primera fila de los dos articulos */
-#define SA_NITEM 2
+#define SA_FITEM 0xfd                                       /* fila del articulo */
+#define SA_NITEM 1
 typedef struct { uint32_t tok, pri, ult; } sa_d_t;
 typedef struct {                                            /* bloque SAL1 (tools/conv_salon.py) */
     char m[4]; uint32_t o_txt;
@@ -2364,8 +2356,8 @@ static int sa_lf0, sa_ln, sa_lsel, sa_lini, sa_llim, sa_lscroll;
 static int sa_cvis[110], sa_cn;
 /* orden visible de la pagina EXTRAS: los dos articulos (filas 0xfc y 0xfd) primero y despues los 14 extras de
    siempre (filas 0xee..0xfb). El objeto de la fila i sigue siendo 0xc1 + fila real, asi que los bits no cambian. */
-#define SA_NEXTRA 16                                        /* filas de EXTRAS que se ven (sin el arte: SA_NEXTRA - SA_NITEM) */
-static const int sa_xorden[SA_NEXTRA] = { 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
+#define SA_NEXTRA 15                                        /* filas de EXTRAS que se ven (sin el arte: SA_NEXTRA - SA_NITEM) */
+static const int sa_xorden[SA_NEXTRA] = { 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
 /* tira (0x238798 = 446710): activa, escena, ultimo indice, paso, base, el objeto */
 static int sa_ton, sa_tult, sa_tpaso, sa_tb0, sa_ti; static uint32_t sa_ttok;
 /* registros de las paginas de coches y colores (+0x4c: 30 x 0x20) */
@@ -2440,7 +2432,6 @@ static int sa_tiene(int b)
     /* los dos articulos cuentan como comprados tambien con el nombre ENTIRETY (es el mismo desbloqueo que lee el
        menu): asi la ficha no ofrece una compra que ya esta hecha y el icono de comprado sale desde el principio */
     if (b == 0x4000) return 1;                              /* (Rev 2.15.79) BlostKira Bike: ya comprada (tools/retrocars_graf.py SAL_LIBRE) */
-    if (b == SA_BIT_OUTRUNNERS && menu_or_ok()) return 1;
     if (b == SA_BIT_TAXI && menu_taxi_comprado()) return 1;   /* el nombre ENTIRETY ya lo desbloquea: sin precio ni compra */
     return b >= 0 && b < 0x96 * 8 && ((p[0x28 + b / 8] >> (b % 8)) & 1);
 }   /* 0x1a1cc8 */
@@ -2461,8 +2452,8 @@ static int sa_compra(int b, uint32_t precio)
 /* 0x25d170 (4D4200): la fila de la tabla que se ve en la posicion i de la lista */
 /* (Rev 2.15.41) tambien en la de COCHES (sa_base -1): solo los registros de los coches de RetroCars (sa_vis) */
 static int sa_crow(int i) { return (sa_base == 0x1c || sa_base < 0) && i >= 0 && i < sa_cn ? sa_cvis[i] : i; }
-/* el articulo OUTRUNNERS solo si SALON.DAT trae su arte (tools/conv_salon.py deja la fila vacia: el arte y
-   OUTRUNNERS.BIN no salen del disco de PS2); sin el, las 14 filas del original en su orden */
+/* el articulo solo si SALON.DAT trae su arte (tools/conv_salon.py deja la fila vacia: el arte y
+   el coche no salen del disco de PS2); sin el, las 14 filas del original en su orden */
 static int sa_articulo(void) { return SA && SA->fila[SA_FITEM].tok != 0; }
 static int sa_fila_de(int i)
 {
@@ -2481,7 +2472,7 @@ static int sa_objeto(void)
    2/3 los rotulos grandes de la vista previa) */
 static void sa_arte_pon(int i)
 {
-    int f = 4 + (i >= 0 && i < SA_NITEM ? i : 0);
+    int f = 5; (void)i;                                     /* (el 4 fue el de OUTRUNNERS) */
     sr_pon(&sa_arte, 0x004400c6u, f, f, 5, 0, 1);
 }
 static void sa_arte_suelta(void) { sr_suelta(&sa_arte); }
@@ -2644,10 +2635,9 @@ static void sa_pagina(int p)                                /* init (0x25bce8, 0
     sa_lista(g->f0, g->f1, p ? 7 : 0x60, p != 0);
     if (p == 1 || p == 4) sa_ln = sa_cn;
     if (p == 5) sa_ln = sa_articulo() ? SA_NEXTRA : SA_NEXTRA - SA_NITEM;
-    if (p == 5)                                             /* EXTRAS: los dos articulos tienen que estar en la lista */
-        DIAGLOG(DBG_INFO, "SALON EXTRAS: fila %02x tok %08x precio %u; fila %02x tok %08x precio %u\n",
-               SA_FITEM, (unsigned)SA->fila[SA_FITEM].tok, (unsigned)sa_precio(0xcf),
-               SA_FITEM + 1, (unsigned)SA->fila[SA_FITEM + 1].tok, (unsigned)sa_precio(0xd0));
+    if (p == 5)                                             /* EXTRAS: el articulo tiene que estar en la lista */
+        DIAGLOG(DBG_INFO, "SALON EXTRAS: fila %02x tok %08x precio %u\n",
+               SA_FITEM, (unsigned)SA->fila[SA_FITEM].tok, (unsigned)sa_precio(0xd0));
     sa_tira_inicia(g->tira, g->ult, g->paso, g->b0);
     if ((p == 1 || p == 4) && sa_cn > 0) sa_tult = sa_cn - 1;
     if (p == 5) sa_tult = (sa_articulo() ? SA_NEXTRA : SA_NEXTRA - SA_NITEM) - 1;
@@ -3040,6 +3030,7 @@ static void tb_entra(void)
             tb_car_init(TB->b4, 8); tb_car_elige(tb_juego()); tb_bits &= ~2u;
         }
         else { tb_car_init(TB->b2, 4); if (tb_juego() < 2) tb_car_elige(tb_juego()); }
+        if (tb_directo && tb_modo() == 1 && ruta_hay()) { tb_mad = TB_RUTA; tb_mad_t = 0; sr_suelta(&tb_car.r); }
         break;
     case 0x25:                                              /* 0x2575d0 */
         tb_car_init(tb_juego() ? TB->c1 : TB->c0, 4); tb_car_elige(tb_bits & 0x800 ? 0 : 1);
@@ -3273,7 +3264,7 @@ static int tb_mad_control(int a)
         tb_mad = tb_k == 0x24 ? tb_mad_no : 1; sr_suelta(&tb_car.r);
     } else if (a == 0) { tb_madrid = v; return 2; }
     else if (a == 1 || a == 12) return 0;
-    else if (v == TB_RUTA && a != 3) return 1;
+    else if (v == TB_RUTA && (a != 3 || tb_directo)) return 1;
     else if (v == TB_RUTA) tb_mad = tb_mad_no;
     else if (a == 5 && tb_k == 0x24 && ruta_hay()) tb_mad = TB_RUTA;
     else if (tb_k == 0x24 && (a == 2 || a == 4 || a == 11)) tb_mad = tb_mad_no = 3 - v;
@@ -3304,12 +3295,12 @@ static void tb_mad_dibuja(void)
     madrid_tarjeta(m - 1, 54 + 60 * f, 118, 1, 1 - f, z);
     texto_c(N[m], 67 + 60 * f, 361, 1, 1 - f, z + .005f, 0x46565c);
     if (m == TB_RUTA) tilde(67 + 60 * f, 361, 1 - f, z + .005f, 0x46565c);
-    for (i = 0; i <= n + et + ru; i++) madrid_caja(67 + 16 * i, 389, 13, 4, i == n + sel ? 0xffc80a14 : 0xff5a6a70, z);
+    if (!tb_directo) for (i = 0; i <= n + et + ru; i++) madrid_caja(67 + 16 * i, 389, 13, 4, i == n + sel ? 0xffc80a14 : 0xff5a6a70, z);
     if (et && m == 1) { madrid_caja(340, 368, 4, 4, 0xffc80a14, z); texto_c(N[2], 354, 361, 1, 0.45f, z, 0x5a6a70); }
     if (m == TB_RUTA) {
-        static const char *const E[3] = { "MADRID", "A-3 LA MANCHA", "MURCIA" };
-        texto_c("CARRERA PROPIA  22.3 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("SIN BIFURCACIONES", 262, 170, 1, 1, z, 0x46565c);
-        for (i = 0; i < 3; i++) { madrid_caja(262, 208 + 28 * i, 10, 10, 0xffc80a14, z); texto_c(E[i], 282, 204 + 28 * i, 1, 1, z, 0x46565c); }
+        static const char *const E[5] = { "MADRID", "A-3 LA MANCHA", "MURCIA", "COSTA DE LEVANTE", "VALENCIA" };
+        texto_c("CARRERA PROPIA  34.5 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("SIN BIFURCACIONES", 262, 170, 1, 1, z, 0x46565c);
+        for (i = 0; i < 5; i++) { madrid_caja(262, 208 + 26 * i, 10, 10, 0xffc80a14, z); texto_c(E[i], 282, 204 + 26 * i, 1, 1, z, 0x46565c); }
         return;
     }
     if (ru) { madrid_caja(330, 368, 4, 4, 0xffc80a14, z); texto_c(N[3], 344, 361, 1, .45f, z, 0x5a6a70); tilde(344, 361, .45f, z, 0x5a6a70); }
@@ -3531,13 +3522,9 @@ void menu_dibuja(void)
     switch (pant) {
     case P_MENU: case P_MODO: case P_RANKING: case P_MULTI:
         if (pant == P_MENU) {
-            hudd_reglas(r_menu, n_r_menu);                  /* (MULTIPLAYER fuera; OUTRUNNERS en el sitio 2) */
-            /* la portada de OutRunners (ficha reducida) detras de las letras rojas del titulo, que van en la capa 3,
-               y el credito debajo de la descripcion */
-            if (c_menu == 2 && or_port >= 0) {
-                hudd_dibuja(md, or_port, 0, 0, 0, (entra_atras ? a_ent : 1) * a_sal, 1.0f, 0);
-                if (or_cred >= 0) hudd_dibuja(md, or_cred, 0, 0, 0, (entra_atras ? a_ent : 1) * a_sal, 1.1f, 0);
-            }
+            hudd_reglas(r_menu, n_r_menu);                  /* (MULTIPLAYER fuera; RUTA ESPANOLA en el sitio 2) */
+            /* la portada de la ruta (ficha reducida) detras de las letras rojas del titulo, que van en la capa 3 */
+            if (c_menu == 2 && or_port >= 0) hudd_dibuja(md, or_port, 0, 0, 0, (entra_atras ? a_ent : 1) * a_sal, 1.0f, 0);
         }
         an_dibuja(&a_sel, sacude, (entra_atras ? a_ent : 1) * a_sal * (cargando ? 0 : 1), 3, 0);
         hudd_reglas(NULL, 0);
