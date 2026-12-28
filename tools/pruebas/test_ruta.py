@@ -112,10 +112,10 @@ def test_colisiones_comprimidas(tmp_path):
 
 
 def test_nombre_de_la_ruta():
-    """(Rev 2.15.91) GUIA BLOTEMPSA en el menu, el tablero y la tarjeta: el nombre de antes no se ve en ningun sitio"""
+    """(Rev 2.15.91) GUIA BLOSTEMPSA en el menu, el tablero y la tarjeta: el nombre de antes no se ve en ningun sitio"""
     import ruta_menu
     R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); m = open(os.path.join(R, 'comun', 'menu.c'), encoding='utf-8').read()
-    assert '"GUIA BLOTEMPSA"' in m and '"RUTA ESPANOLA"' not in m and ruta_menu.ROTULO == 'GUÍA BLOTEMPSA'
+    assert '"GUIA BLOSTEMPSA"' in m and '"RUTA ESPANOLA"' not in m and ruta_menu.ROTULO == 'GUÍA BLOSTEMPSA'
     q = ruta_menu.portada(200, 116, np.ones((116, 200), bool)); assert q.shape == (116, 200, 4) and (q[..., 3] == 255).all()
 
 
@@ -157,3 +157,13 @@ def test_trafico_de_madrid(monkeypatch, tmp_path):
     q = tmp_path / 'p'; q.write_bytes(b'x'); monkeypatch.setattr(o, 'PAQUETE', str(q)); ped = []; monkeypatch.setattr(paquete_rc, 'saca', lambda r, D, n: ped.extend(n)); assert o.trafico_al_disco(str(tmp_path), lambda l: None) and ped == o.TRAFICO
     def falla(*a): raise KeyError('MADTR0.DAT')
     monkeypatch.setattr(paquete_rc, 'saca', falla); L = []; assert not o.trafico_al_disco(str(tmp_path), L.append) and 'AVISO' in L[0]
+
+
+def test_trafico_de_noche():
+    """(Rev 2.15.94) el trafico, oscuro y con luces solo en la ruta y sin sol; el tinte se quita tras cada coche. El rotulo, el pedido"""
+    import ruta_menu
+    r = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); m = open(os.path.join(r, 'demo', 'main.c'), encoding='utf-8').read()
+    f = m[m.index('static void noche_traf(int titulo, int cuenta)'):]; f = f[:f.index('\n}')]
+    assert 'float q = 256.0f;' in f and 'traf_ruta_es && !titulo && (coche_ban & 0x100)' in f
+    assert 'if (noche_t < 255.0f) traf_luces_dibuja();' in m and 'tin_s = tin_o = 0; tin_luz = 0;' in m
+    assert ruta_menu.ROTULO == 'GUÍA BLOSTEMPSA' and 'BLOTEMPSA' not in open(os.path.join(r, 'comun', 'menu.c'), encoding='utf-8').read()

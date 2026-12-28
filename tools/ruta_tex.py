@@ -217,7 +217,7 @@ def sierra(w=512, h=64, lomas=False):
 
 
 def tarjeta(w=256, h=256, banda=True):
-    """la tarjeta de la GUIA BLOTEMPSA en el menu: el toro en su loma, al atardecer, la carretera y una fallera de carton, con sus llamas (todo
+    """la tarjeta de la GUIA BLOSTEMPSA en el menu: el toro en su loma, al atardecer, la carretera y una fallera de carton, con sus llamas (todo
     dibujado aqui). banda: el rotulo de arriba. Con las imagenes del autor (mascleta.py), su toro tal cual"""
     import mascleta
     a = mascleta.imagen('toro.png')
@@ -232,7 +232,7 @@ def tarjeta(w=256, h=256, banda=True):
     for x, a, l, c in ((184, 11, 34, (214, 44, 40)), (240, 11, 38, (214, 44, 40)), (196, 10, 26, (246, 170, 44)), (228, 10, 28, (246, 170, 44))): d.polygon(P((x - a, 238), (x - a * .7, 238 - l * .5), (x - a * .1, 238 - l), (x + a * .2, 238 - l * .62), (x + a * .7, 238 - l * .8), (x + a, 238)), fill=c + (255,))
     d.rectangle([170 * K, 236 * K, 254 * K, 256 * K], fill=(246, 240, 222, 255)); d.rectangle([170 * K, 236 * K, 254 * K, 239 * K], fill=(232, 184, 60, 255)); [d.ellipse([(x - 4) * K, 243 * K, (x + 4) * K, 251 * K], fill=c) for x, c in zip(range(178, 254, 11), ((44, 84, 176, 255), (236, 122, 40, 255)) * 4)]
     q = Image.fromarray(va.ninot(1)); q = q.resize((86 * K, 172 * K), Image.LANCZOS); im.alpha_composite(q, (169 * K, 66 * K)); d = ImageDraw.Draw(im)
-    if banda: d.rectangle([0, 0, w * K, 34 * K], fill=(178, 22, 30, 255)); d.rectangle([0, 34 * K, w * K, 38 * K], fill=(250, 200, 40, 255)); texto(d, 'GUIA BLOTEMPSA', 128, 19, 3.0, BLANCO, 1.15); x = 128 - (14 * 5.4 - 1.4) * 1.5 + 2 * 5.4 * 3 + 2 * 3; d.line(P((x - 1, 7), (x + 4, 3.4)), fill=BLANCO, width=int(2.4 * K))
+    if banda: d.rectangle([0, 0, w * K, 34 * K], fill=(178, 22, 30, 255)); d.rectangle([0, 34 * K, w * K, 38 * K], fill=(250, 200, 40, 255)); texto(d, 'GUIA BLOSTEMPSA', 128, 19, 3.0, BLANCO, 1.15); x = 128 - (15 * 5.4 - 1.4) * 1.5 + 2 * 5.4 * 3 + 2 * 3; d.line(P((x - 1, 7), (x + 4, 3.4)), fill=BLANCO, width=int(2.4 * K))
     return baja(im)
 
 

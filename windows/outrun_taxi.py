@@ -812,7 +812,7 @@ def imagenes_ruta(D, W, informe):
         for c in paquete_rc.CERRADURAS:
             if os.path.isfile(os.path.join(D, c[0])): shutil.copyfile(os.path.join(D, c[0]), os.path.join(r, c[0]))
         paquete_rc.saca(PAQUETE, r, mascleta.FICHEROS)
-    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOTEMPSA, sin las imagenes del autor (%s)' % e); shutil.rmtree(r, ignore_errors=True); return None
+    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOSTEMPSA, sin las imagenes del autor (%s)' % e); shutil.rmtree(r, ignore_errors=True); return None
     os.environ['MASCLETA'] = r; return r
 
 
@@ -824,8 +824,8 @@ def trafico_al_disco(D, informe):
     import paquete_rc
     if not os.path.isfile(PAQUETE): return False
     try: paquete_rc.saca(PAQUETE, D, TRAFICO)
-    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOTEMPSA, con el trafico de siempre (%s)' % e); return False
-    informe('  GUIA BLOTEMPSA: su trafico (SEAT 600, patrulla, reparto y autobus)'); return True
+    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOSTEMPSA, con el trafico de siempre (%s)' % e); return False
+    informe('  GUIA BLOSTEMPSA: su trafico (SEAT 600, patrulla, reparto y autobus)'); return True
 
 
 def madrid_quita(D):

@@ -1,6 +1,6 @@
 # RUTA ESPANOLA (carrera propia de RetroCars)
 
-En el juego se llama **GUIA BLOTEMPSA** desde la Rev 2.15.91 (nombre del autor del port); en el codigo y aqui sigue siendo la ruta espanola.
+En el juego se llama **GUIA BLOSTEMPSA** desde la Rev 2.15.91 (nombre del autor del port); en el codigo y aqui sigue siendo la ruta espanola.
 
 Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 a Murcia y, por la costa de Levante, llega a Valencia y a Barcelona. No sustituye nada del juego: las campanas,
 las etapas sueltas y sus records son los de siempre. Plan del usuario: Madrid, A-3 por La Mancha, Murcia, carretera a Valencia, Valencia,
@@ -8,7 +8,7 @@ carretera a Barcelona y Barcelona. **Completa desde la Rev 2.15.93: siete etapas
 principal el sitio del port de OutRunners, que se quito a peticion del autor del port.
 
 ## Donde esta
-En el menu principal, tercera opcion: GUIA BLOTEMPSA (abre el tablero con ella ya elegida; `tb_directo`). Tambien en OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
+En el menu principal, tercera opcion: GUIA BLOSTEMPSA (abre el tablero con ella ya elegida; `tb_directo`). Tambien en OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
 
 ## Las etapas
 | Nodo | Etapa | Ficheros | Tiempo |
@@ -100,7 +100,12 @@ cambia en la pantalla de carga: suelta los cuatro y lee los otros, asi que nunca
 vuelven los `TRAFn.DAT`, y si falta uno se queda el del juego y lo dice el registro. Cajas de choque, largos y comportamiento, los de siempre.
 El autobus, solo en la ciudad de Madrid (etapa 0): ocupa 3 de los 6 taxis fijos de esa etapa, se va al llegar al final y fuera de ella su plaza es
 del camion de reparto. Pruebas: `-DPRUEBA_DESFILE=4` (los cuatro junto al jugador), `-DPRUEBA_ALTERNA` (la ruta y el juego por turno) y
-`-DDIAG_APARECE`. El trafico no se oscurece de noche: su luz va en los vertices, como la del trafico del juego en todas sus etapas.
+`-DDIAG_APARECE`. 
+De noche (Rev 2.15.94, pedido): la luz del trafico va en sus vertices, asi que `noche_traf` la multiplica en la ruta: de `TRAF_OCASO` (190/256) al
+entrar en la Costa Dorada a `TRAF_NOCHE` (82/256) en Barcelona, sin saltos; las mallas de las luces no se tocan y el coche que alumbra el jugador
+se ve mas claro. `traf_luces_dibuja` pone el haz en la calzada (las tiras de FAROS.DAT, mas cortas) de los tres coches mas cercanos y el
+resplandor de los pilotos o de los faros de todos hasta 300 m. En las demas carreras y de dia, nada cambia. Prueba: `-DPRUEBA_DESFILE=5
+-DPRUEBA_DESFILE_L=2,3,5,6,7` (otros modelos) y `-DDIAG_SIN_NOCHE_T` (lo que cuesta).
 
 ## Ficheros
 - `tools/ruta_traza.py`: planta, rasante y ancho. `tools/ruta_tex.py`: las texturas, dibujadas por codigo. `tools/ruta_mancha.py`: el terreno

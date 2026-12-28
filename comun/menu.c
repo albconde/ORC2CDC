@@ -676,7 +676,7 @@ static void menu_sin_multi(void)
     R_(sep, -1, 2, 0, lab[N_OPC - 1], 0, 20);               /* el separador delante del rotulo del sitio 4 (7..11 px) */
 #undef R_
     n_menu = N_OPC;
-    dbglog(DBG_INFO, "menu: menu principal con GUIA BLOTEMPSA en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
+    dbglog(DBG_INFO, "menu: menu principal con GUIA BLOSTEMPSA en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
     return;
 mal:
     n_r_menu = 0; n_menu = N_OPC;
@@ -3273,7 +3273,7 @@ static int tb_mad_control(int a)
     else return 1;
     tb_mad_t = 0; sfx_menu(SFX_CURSOR); return 1;
 }
-/* la tilde de la I de GUIA BLOTEMPSA (la letra de los menus no la trae), sobre el rotulo que empieza en (x, y) */
+/* la tilde de la I de GUIA BLOSTEMPSA (la letra de los menus no la trae), sobre el rotulo que empieza en (x, y) */
 static void tilde(float x, float y, float alfa, float z, uint32_t col)
 {
     static const uint8_t A[] = "GUIA"; float a = x + (f_ancho(A, 2) + f_ancho(A, 3)) / 2; uint32_t c;
@@ -3282,7 +3282,7 @@ static void tilde(float x, float y, float alfa, float z, uint32_t col)
 }
 static void tb_mad_dibuja(void)
 {
-    static const char *const N[4] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA", "GUIA BLOTEMPSA" };
+    static const char *const N[4] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA", "GUIA BLOSTEMPSA" };
     float z = hudd_z() + 0.01f, f; int i, n = tb_car.max + 1, et = tb_k == 0x27, m = tb_mad, ru = !et && ruta_hay(), sel = et ? m - 1 : m == TB_RUTA;
     if (!tb_mad_sitio() || (!m && tb_car.idx != tb_car.max)) return;
     if (!m) {                                               /* la vecina, detras del rotulo de la ultima del original */

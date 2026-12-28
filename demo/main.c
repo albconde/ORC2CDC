@@ -3386,6 +3386,7 @@ static int modelo_delante(const modelo_t *mo, const float (*M)[4])
 /* (c2c9, minijuego 16/6) el tinte de un coche del trafico en el camino rapido de dibuja_indices: color x tin_s / 256 y el
    desplazamiento tin_o (cabecera con especular, como el fundido de entrada); 0 sin tinte */
 static uint32_t tin_s, tin_o;
+static int tin_luz;                                             /* (Rev 2.15.94) 1: las mallas de las luces, sin el tinte (el trafico de noche, noche_traf) */
 static pvr_poly_hdr_t tin_h __attribute__((aligned(32)));
 static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint32_t n)
 {
@@ -3411,7 +3412,7 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
         const malla_t *const M = mo->mallas; const vert_t *const VV = mo->verts; const uint32_t *const OF = mo->ofs;
         const uint32_t *const teo = ta_teo_tab[OF != NULL || tin_s], tf = ta_f;
         const pvr_poly_hdr_t *const cabs = mo->cabs[0]; const int32_t *const remap = mo->remap;
-        const int sc = sin_cerca, st = sin_trasero, sl = solo_lod; const uint32_t tl = traf_luces, ts = tin_s, to = tin_o;
+        const int sc = sin_cerca, st = sin_trasero, sl = solo_lod; const uint32_t tl = traf_luces; uint32_t ts = tin_s, to = tin_o; const int tl_ = tin_luz && tin_s && sl >= 0;
         uint32_t dvb = 0, dt = 0, dn = 0, dtri = 0, ve = 0; int32_t r = (int32_t)ta_lim - (int32_t)ta_vb;
 #ifdef DIAG_MS
         dg_ind[0]++;
@@ -3423,6 +3424,7 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
             if (sc && nd >= 0 && (nd & NODO_CERCA)) continue;
             if (st && nd >= 0 && (nd & NODO_TRASERO)) continue;
             if (sl >= 0 && (!((nd >> sl) & 1) || !((tl >> TRAF_GRUPO(nd)) & 1))) continue;
+            if (tl_) { const uint32_t q = TRAF_GRUPO(nd) ? 0 : tin_s; if (q != ts) { ts = q; to = q ? tin_o : 0; ult = -2; } }
             if (m->tex != ult) {
                 ult = m->tex;
                 if (m->tex >= 0 && ts) { tin_h = cabs[remap ? remap[m->tex] : m->tex]; tin_h.cmd |= PVR_TA_CMD_SPECULAR; pvr_prim(&tin_h, sizeof tin_h); }
@@ -3438,7 +3440,7 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
                 r -= (int32_t)c; dvb += c; dt += tt; dn++;
                 malla_sq(VV + m->v0, OF ? OF + m->v0 : NULL, mn, ts, to);   /* (ts: el tinte por sq_vtx_fe) */
                 dtri += mn - 2; ve += mn;
-            } else { IN_VUELCA(); dibuja_malla(mo, m); r = (int32_t)ta_lim - (int32_t)ta_vb; }
+            } else { IN_VUELCA(); if (tl_) { fe_s = ts; fe_o = to; } dibuja_malla(mo, m); fe_s = 0; r = (int32_t)ta_lim - (int32_t)ta_vb; }
         }
         IN_VUELCA();
 #undef IN_VUELCA
@@ -5000,7 +5002,11 @@ FRIO static void __attribute__((noinline)) traf_abre(trafico_t *t, float s, int 
     t->carril = t->destino = carril;
     t->v_des = t->c.v = (rv ? (int16_t)rd16(rv + 0xC) : 100) * TR_KMH;
 #ifdef PRUEBA_DESFILE
-    {   static const uint8_t D[4] = { 0, 1, 4, 8 }; static int n_; t->modelo = m = D[n_++ % PRUEBA_DESFILE]; t->color = 0; t->v_des = t->c.v = 45 * TR_KMH; }   /* prueba: solo los de Madrid, y despacio */
+    {   
+#ifndef PRUEBA_DESFILE_L
+#define PRUEBA_DESFILE_L 0, 1, 4, 8
+#endif
+        static const uint8_t D[] = { PRUEBA_DESFILE_L }; static int n_; t->modelo = m = D[n_++ % PRUEBA_DESFILE]; t->color = 0; t->v_des = t->c.v = 45 * TR_KMH; }   /* prueba: solo los de Madrid, y despacio */
 #endif
     traf_nace(t, s);
     if (!u) traf_hist[carril]++;                                /* 803718: aperturas por carril fuera de la union */
@@ -20218,6 +20224,91 @@ static void traf_dibuja(int i, int l, matrix_t *mt)
    en la demo, cuando no corre traf_paso: la pausa, la cuenta atras y el final) es aqui donde se descuentan +B62 y +B64. Sin alfa: el +B68 de 4AE0F0 es de los fantasmas (+4 0x40) y
    el 0,5 de +4 bit 2 es la camara dentro de la caja de un pesado (470570); la sombra (4ADAC0) no mira +B53 */
 static uint8_t traf_oculto[NTRAF];
+/* (Rev 2.15.94, DESVIACION pedida: "oscurece los coches del trafico de noche y que muestren la luz de sus faros"; solo en la
+   RUTA ESPANOLA). La luz del trafico va pintada en sus vertices: noche_t = por cuanto / 256 se multiplica (256: de dia), de
+   TRAF_OCASO al entrar en la Costa Dorada a TRAF_NOCHE en Barcelona, sin saltos. Las mallas de las luces, sin tinte */
+#define TRAF_OCASO 190.0f
+#define TRAF_NOCHE 82.0f
+static float noche_t = 256.0f;
+static void noche_traf(int titulo, int cuenta)
+{
+    float q = 256.0f;
+    if (traf_ruta_es && !titulo && (coche_ban & 0x100)) q = cur_nodo >= ncurso - 1 ? TRAF_NOCHE : TRAF_OCASO + (TRAF_NOCHE - TRAF_OCASO) * fmaxf(0.0f, fminf(yo.s * (1.0f / 6000.0f), 1.0f));
+#ifdef DIAG_SIN_NOCHE_T
+    q = 256.0f;                                                 /* (medida: lo que cuesta) */
+#endif
+    if (!traf_ruta_es || titulo || cuenta) noche_t = q;
+    else if (noche_t < q) noche_t = fminf(noche_t + 1.0f, q);
+    else noche_t = fmaxf(noche_t - 1.0f, q);
+}
+/* el haz de cada coche en la calzada (las tiras de FAROS.DAT, que llegan a 80 m, a TRAF_HAZ de su largo, desde su morro) y el
+   resplandor de sus dos faros o de sus dos pilotos, los que miren a la camara */
+#define TRAF_HAZ 0.42f
+#define TRAF_HACES 3
+#define TRAF_HAZ_BRILLO 1.6f
+static struct { const vert_t *de; float x, y, z, fx, fy, fz; } tluz[NMODT];
+static void traf_luz_lee(int m)                                 /* donde estan las luces: las mallas de sus grupos */
+{
+    const modelo_t *mo = &mtraf[m]; uint32_t j, k;
+    if (tluz[m].de == mo->verts) return;
+    memset(&tluz[m], 0, sizeof tluz[m]); tluz[m].de = mo->verts;
+    for (j = 0; j < mo->nmallas; j++) {
+        const int g = TRAF_GRUPO(mo->mallas[j].nodo); const vert_t *v = mo->verts + mo->mallas[j].v0;
+        if (g == 2) for (k = 0; k < mo->mallas[j].n; k++, v++) { tluz[m].x = fmaxf(tluz[m].x, v->x); tluz[m].z = fmaxf(tluz[m].z, v->z); tluz[m].y += (v->y - tluz[m].y) * (tluz[m].y == 0.0f ? 1.0f : 0.5f); }
+        if (g == 4) for (k = 0; k < mo->mallas[j].n; k++, v++) if (v->y > 0.38f && v->x < 1.2f) { tluz[m].fx = fmaxf(tluz[m].fx, v->x); tluz[m].fy = fmaxf(tluz[m].fy, v->y); }
+    }
+    tluz[m].x = fmaxf(tluz[m].x - 0.12f, 0.0f); tluz[m].fz = -largo_traf[m];
+    if (tluz[m].fx < 0.3f) { tluz[m].fx = tluz[m].x; tluz[m].fy = tluz[m].y; } else { tluz[m].fx -= 0.12f; tluz[m].fy -= 0.05f; }
+}
+static void traf_luces_dibuja(void)
+{
+    static pvr_poly_hdr_t cab __attribute__((aligned(32))); static int cab_ok; static vert_t V[112]; static malla_t M[14]; static modelo_t W;
+    static matrix_t mt __attribute__((aligned(32))), T __attribute__((aligned(32)));
+    const float br = fminf((256.0f - noche_t) * (1.0f / 100.0f), 1.0f); int i, j, k, n = 0, haz = 0; struct { float z; int i; } o[NTRAF];
+    if (!cab_ok) {
+        pvr_poly_cxt_t cx; pvr_poly_cxt_col(&cx, PVR_LIST_TR_POLY);
+        cx.gen.culling = PVR_CULLING_NONE; cx.gen.alpha = PVR_ALPHA_ENABLE; cx.blend.src = PVR_BLEND_SRCALPHA; cx.blend.dst = PVR_BLEND_ONE; cx.depth.write = PVR_DEPTHWRITE_DISABLE;
+        pvr_poly_compile(&cab, &cx); cab_ok = 1;
+    }
+    if (faros_ok && !W.verts) {                                 /* las tiras 0..6 y 8..14, en su marco */
+        for (k = j = 0; j < 14; j++) {
+            const malla_t *m = faros_m.mallas + j + (j > 6);
+            M[j].v0 = k; M[j].n = 8; for (i = 0; i < 8; i++, k++) V[k] = faros_m.verts[m->v0 + i];
+        }
+        W.verts = V;
+    }
+    for (i = 0; i < NTRAF; i++) {                               /* de cerca a lejos */
+        const trafico_t *t = traf + i; float dx = t->c.pos[0] - ojo[0], dy = t->c.pos[1] - ojo[1], dz = t->c.pos[2] - ojo[2], zv = dx * ade[0] + dy * ade[1] + dz * ade[2], xv = dx * der[0] + dy * der[1] + dz * der[2];
+        if (t->carril < 0 || traf_oculto[i] || (t->ha_m & HA_CAMP) || zv < -3.0f || zv > 300.0f || fabsf(xv) > zv * (320.0f / FXH) + 12.0f) continue;
+        for (j = n++; j > 0 && o[j - 1].z > zv; j--) o[j] = o[j - 1];
+        o[j].z = zv; o[j].i = i;
+    }
+    for (j = 0; j < n; j++) {
+        const trafico_t *t = traf + o[j].i; const int m = t->modelo; const float lj = fmaxf(0.0f, 1.0f - o[j].z * (1.0f / 300.0f)); float p[3], e; int s, at;
+        traf_luz_lee(m); if (tluz[m].x <= 0.0f) continue;
+        pon_coche(&t->c, mt);
+        if (faros_ok && haz < TRAF_HACES && o[j].z < 110.0f) {
+            const uint32_t c = (faros_m.verts[0].c & 0xFFFFFFu) | (uint32_t)fminf((float)(faros_m.verts[0].c >> 24) * TRAF_HAZ_BRILLO * br * fminf(1.0f, (110.0f - o[j].z) * (1.0f / 40.0f)), 255.0f) << 24;
+            haz++; for (i = 0; i < 112; i++) V[i].c = c;
+            memset(T, 0, sizeof T); T[0][0] = 0.8f; T[1][1] = T[3][3] = 1.0f; T[2][2] = TRAF_HAZ; T[3][1] = 0.03f; T[3][2] = tluz[m].fz + 0.5f;
+            mat_load(&vista); mat_apply(&mt); mat_apply(&T); for (i = 0; i < 4; i++) for (k = 0; k < 4; k++) T[i][k] = i == k ? 0.99f : 0.0f;
+            mat_apply(&T);
+            pvr_prim(&faros_cab, sizeof faros_cab);
+            if (o[j].z > 9.0f && mt[2][0] * ade[0] + mt[2][1] * ade[1] + mt[2][2] * ade[2] < -0.7f) for (i = 0; i < 14; i++) dibuja_malla_directa(&W, M + i);   /* (entero por delante de la camara: sin recorte) */
+            else for (i = 0; i < 14; i++) dibuja_malla(&W, M + i);
+        }
+        e = 0; for (i = 0; i < 3; i++) e += (ojo[i] - mt[3][i]) * mt[2][i];   /* la camara, detras (> 0) o delante */
+        at = e > 0.0f; if (fabsf(e) < largo_traf[m] || !ta_cabe(64)) continue;
+        mat_load(&vista); pvr_prim(&cab, sizeof cab);
+        for (s = -1; s <= 1; s += 2) {
+            const float lx = (at ? tluz[m].x : tluz[m].fx) * (float)s, ly = at ? tluz[m].y : tluz[m].fy, lz = at ? tluz[m].z + 0.08f : tluz[m].fz - 0.08f, r = 1.0f + o[j].z * 0.018f;
+            for (i = 0; i < 3; i++) p[i] = lx * mt[0][i] + ly * mt[1][i] + lz * mt[2][i] + mt[3][i];
+            if (at) { resplandor_dibuja(p, (t->freno > 0 ? 0.42f : 0.30f) * r, col_esc(t->freno > 0 ? 0xe0ff2010u : 0xb0ff1808u, br * lj)); resplandor_dibuja(p, 0.10f * r, col_esc(0xffff7050u, br * lj)); }
+            else { resplandor_dibuja(p, 0.55f * r, col_esc(0xb0fff0c8u, br * lj)); resplandor_dibuja(p, 0.18f * r, col_esc(0xffffffffu, br * lj)); }
+        }
+    }
+    mat_load(&vista);
+}
 static void traf_parpadea(int suspendido)
 {
     int i;
@@ -23257,6 +23348,7 @@ int main(int argc, char **argv)
 #ifdef DIAG_TRAF
             if (l == 0) traf_vistos = 0;
 #endif
+            if (l == 0) noche_traf(estado == TITULO, estado == CUENTA);
             for (i = 0; i < NTRAF; i++) {                       /* trafico: solo el que esta delante a la vista */
                 static matrix_t mt __attribute__((aligned(32)));
                 trafico_t *t = traf + i; float dx = t->c.pos[0] - ojo[0], dy = t->c.pos[1] - ojo[1], dz = t->c.pos[2] - ojo[2];
@@ -23283,8 +23375,13 @@ int main(int argc, char **argv)
                     static const uint32_t TO[4] = { 0, 0xA00000u, 0x00A000u, 0x0000C0u };   /* (DESVIACION: el color x 0,5 + el */
                     tin_s = 128; tin_o = TO[(t->ha_m >> 16) & 3];                          /* rojo / verde / azul por el especular; */
                 }                                                                          /* 0x111bb0 SIN averiguar) */
+                else if (noche_t < 255.0f && !(t->ha_m & HA_CAMP)) {   /* (Rev 2.15.94) la ruta, sin sol: mas oscuro; claro si lo alumbran los faros del jugador */
+                    float k = estado == CUENTA || estado == CARRERA ? fmaxf(0.0f, 1.0f - fmaxf(zv - 9.0f, 0.0f) * (1.0f / 26.0f)) * fmaxf(0.0f, 1.0f - fabsf(xv) * 0.2f) : 0.0f;
+                    tin_luz = 1; tin_s = (uint32_t)(noche_t + (215.0f - noche_t) * fmaxf(0.0f, k)); if (noche_t > 215.0f) tin_s = (uint32_t)noche_t;
+                    tin_o = (uint32_t)((256.0f - noche_t) * 0.06f);          /* (un poco de azul del cielo) */
+                }
                 traf_dibuja(i, l, &mt);                         /* carroceria y ruedas girando (4AD530) */
-                mtraf[t->modelo].remap = NULL; solo_lod = -1; tin_s = tin_o = 0;
+                mtraf[t->modelo].remap = NULL; solo_lod = -1; tin_s = tin_o = 0; tin_luz = 0;
             }
             POP_CAT(4);
             PRF(7);
@@ -23306,6 +23403,7 @@ int main(int argc, char **argv)
                 if (bst.v.fase) { memcpy(mfa_, mod_coche, sizeof mfa_); mfa_[3][1] -= bst.v.h; mf_ = &mfa_; }
                 if (es_moto() && mv.g != 0.0f) { if (mf_ != &mfa_) { memcpy(mfa_, mod_coche, sizeof mfa_); mf_ = &mfa_; } m_ry(mfa_, -mv.g); }   /* (el haz, hacia donde mira la moto) */
                 faros_dibuja(mf_, ani.ban, fis_ok && fis.t_choque > 0);
+                if (noche_t < 255.0f) traf_luces_dibuja();      /* (Rev 2.15.94) y las luces del trafico */
             }
             POP_CAT(5);
             if (l == 2) {

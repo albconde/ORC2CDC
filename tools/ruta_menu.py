@@ -1,4 +1,4 @@
-"""ruta_menu.py MENU.DAT [muestra.png]: (Rev 2.15.89; con este nombre desde la 2.15.91) GUIA BLOTEMPSA en el sitio 2 del menu principal, el que tuvo OUTRUNNERS. Rehace la
+"""ruta_menu.py MENU.DAT [muestra.png]: (Rev 2.15.89; con este nombre desde la 2.15.91) GUIA BLOSTEMPSA en el sitio 2 del menu principal, el que tuvo OUTRUNNERS. Rehace la
 etiqueta, el titulo y la descripcion (los sprites 100, 110 y 107, que eran los de MULTIJUGADOR) con las letras de los demas rotulos del mismo
 MENU.DAT, y la portada (uso OR_PORTADA) con el dibujo de la ruta (ruta_tex.py tarjeta). Se puede repetir: siempre sale lo mismo."""
 import os, sys
@@ -10,7 +10,7 @@ import retrocars_graf as rg
 ETIQUETA, TITULO, DESCRIPCION = 100, 110, 107
 MAY_P = {99: 'UN JUGADOR', 103: 'OPCIONES', 102: 'RANKINGS'}; MAY_G = {106: 'UN JUGADOR', 114: 'OPCIONES', 112: 'RANKINGS'}
 MIN = {105: 'OutRun para un jugador', 108: 'Disfruta con el juego original OutRun2SP', 111: 'Ver los rankings de un jugador o multijugador', 113: 'Cambiar la configuracion de la partida'}
-ROTULO = 'GUÍA BLOTEMPSA'                                       # (Rev 2.15.91) el nombre que le da el autor del port
+ROTULO = 'GUÍA BLOSTEMPSA'                                       # (Rev 2.15.91) el nombre que le da el autor del port
 FRASE = 'De la capital a la costa en siete etapas'
 
 
@@ -93,9 +93,9 @@ def pon(D, log=print):
     faltan(P); faltan(G)
     for si, L, s, sep, hu, ti in ((ETIQUETA, P, ROTULO, 1, 5, True), (TITULO, G, ROTULO, 2, 11, True), (DESCRIPCION, M, FRASE, 1, 4, False)): h, w = corta(D, si).shape[:2]; rg.pon_sprite(D, si, escribe(L, s, w, h, sep, hu, ti))
     try: u = D.u('OR_PORTADA')
-    except StopIteration: log('MENU.DAT: GUIA BLOTEMPSA en el menu principal (sin portada)'); return True
+    except StopIteration: log('MENU.DAT: GUIA BLOSTEMPSA en el menu principal (sin portada)'); return True
     si = next(p[2] for p in D.pie if p[0] == D.lay[u][1]); a = corta(D, si); h, w = a.shape[:2]; b = a.copy(); y0, y1, x0, x1 = 3, h - 5, 3, w - 5      # dentro del filete blanco
-    q = portada(x1 - x0, y1 - y0, np.ones((y1 - y0, x1 - x0), bool)); m = a[y0:y1, x0:x1, 3] > 200; b[y0:y1, x0:x1][m] = q[m]; pon_portada(D, si, b.astype(np.uint8)); log('MENU.DAT: GUIA BLOTEMPSA en el menu principal, con su portada'); return True
+    q = portada(x1 - x0, y1 - y0, np.ones((y1 - y0, x1 - x0), bool)); m = a[y0:y1, x0:x1, 3] > 200; b[y0:y1, x0:x1][m] = q[m]; pon_portada(D, si, b.astype(np.uint8)); log('MENU.DAT: GUIA BLOSTEMPSA en el menu principal, con su portada'); return True
 
 
 def main(a):
