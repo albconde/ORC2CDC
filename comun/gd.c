@@ -132,14 +132,15 @@ static int busca(const char *nombre, uint32_t *lba, uint32_t *tam)
 static int es_union(const char *n)
 {
     return (n[0] == 'B' && n[1] == 'K' && n[2] >= '0' && n[2] <= '9') || (n[0] == 'S' && n[1] == 'E' && n[2] == 'G' && n[3] >= '0' && n[3] <= '9')
-        || (n[0] == 'F' && n[1] == 'I' && n[2] == 'N' && (n[3] == 'C' || n[3] == 'G' || n[3] == 'H' || (n[3] == 'E' && n[4] >= '0' && n[4] <= '9')));   /* (FINEn: 'ZDEF') */
+        || (n[0] == 'F' && n[1] == 'I' && n[2] == 'N' && (n[3] == 'C' || n[3] == 'G' || n[3] == 'H' || (n[3] == 'E' && n[4] >= '0' && n[4] <= '9')))
+        || (n[0] == 'C' && n[1] == 'O' && n[2] == 'L' && ((n[3] >= '0' && n[3] <= '9') || (n[3] == 'B' && n[4] == 'K')));   /* (FINEn y, Rev 2.15.92, las colisiones: 'ZDEF') */
 }
 static uint8_t desc[2048] __attribute__((aligned(32)));
 static char pak_nom[17]; static uint32_t pak_lba, pak_tam;
 /* tamano del fichero recompuesto (el del descriptor) o el del fichero; 0 bien */
 /* (los tamanos recompuestos se guardan: curso_huecos pregunta por miles de etapas y uniones de los arboles y cada
    pregunta leeria un sector) */
-#define TAM_CACHE 512
+#define TAM_CACHE 720
 static uint32_t tc_lba[TAM_CACHE], tc_tam[TAM_CACHE], tc_n;
 int gd_tam(const char *nombre, uint32_t *tam)
 {

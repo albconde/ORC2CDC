@@ -5,12 +5,12 @@ import struct
 import numpy as np
 
 # la hora al empezar y al acabar cada etapa de ETAPAS (entre una y otra, la union)
-HORAS = [(0.0, .20), (.30, .48), (.58, .80), (.92, 1.0)]
+HORAS = [(0.0, .20), (.30, .48), (.58, .80), (.92, 1.0), (1.08, 1.55)]
 # h: tinte de lo que da al sol, tinte de lo que queda en sombra
-TINTE = [(0.0, (1, 1, 1), (1, 1, 1)), (.35, (1.0, .95, .83), (.92, .90, .90)), (.70, (1.0, .87, .68), (.80, .76, .82)), (1.0, (1.0, .74, .53), (.66, .58, .72))]
+TINTE = [(0.0, (1, 1, 1), (1, 1, 1)), (.35, (1.0, .95, .83), (.92, .90, .90)), (.70, (1.0, .87, .68), (.80, .76, .82)), (1.0, (1.0, .74, .53), (.66, .58, .72)), (1.3, (.80, .62, .62), (.52, .49, .70)), (1.6, (.56, .53, .72), (.38, .40, .60)), (2.0, (.42, .45, .68), (.28, .31, .48))]
 FOCO = .55                                                      # la hora de los focos de la falla
-CALZADA = [(0.0, (1, 1, 1)), (.35, (.97, .94, .88)), (.70, (.92, .85, .78)), (1.0, (.80, .70, .70))]      # el asfalto: que no se ponga marron
-NIEBLA = [(0.0, (190, 213, 226)), (.25, (214, 214, 200)), (.45, (236, 212, 168)), (.70, (246, 208, 150)), (1.0, (244, 156, 92))]
+CALZADA = [(0.0, (1, 1, 1)), (.35, (.97, .94, .88)), (.70, (.92, .85, .78)), (1.0, (.80, .70, .70)), (1.3, (.64, .58, .66)), (1.6, (.48, .48, .62)), (2.0, (.38, .40, .54))]      # el asfalto: que no se ponga marron
+NIEBLA = [(0.0, (190, 213, 226)), (.25, (214, 214, 200)), (.45, (236, 212, 168)), (.70, (246, 208, 150)), (1.0, (244, 156, 92)), (1.3, (164, 104, 122)), (1.6, (80, 66, 112)), (2.0, (34, 36, 74))]
 
 
 def entre(T, h, j=1): return np.array([np.interp(h, [q[0] for q in T], [q[j][i] for q in T]) for i in range(len(T[0][j]))])
@@ -31,9 +31,17 @@ def pinta(e, t, h0, h1):
     S = np.arange(0, t.largo + 1, 8.0); T = cKDTree(np.array([t.p(s)[[0, 2]] for s in S])); q = [(x, v) for x, v in zip(e.mallas, e.verts) if x[7] not in (-256, -257)]
     if not q: return
     P = np.concatenate([np.stack([v['x'], v['z']], 1) for _x, v in q]); h = h0 + (h1 - h0) * S[T.query(P)[1]] / t.largo; c = tine(np.concatenate([v['c'] for _x, v in q]), h); o = 0
-    suelo = {e.tx[t_] for t_ in ('asfalto', (30, 4), (30, 5)) if t_ in e.tx}; foco = {e.tx[t_] for t_ in ('vl_ninot', 'vl_base') if t_ in e.tx}      # (la falla, con sus focos: no se apaga)
+    suelo = {e.tx[t_] for t_ in ('asfalto', (30, 4), (30, 5)) if t_ in e.tx}; foco, luz_ = con_luz(e)      # (la falla, con sus focos: no se apaga)
     for x, v in q:
-        m = len(v); v['c'] = tine(v['c'], np.full(m, FOCO)) if x[1] in foco else c[o:o + m] if x[1] not in suelo else junta(v['c'], separa(v['c']) * np.array([entre(CALZADA, z) for z in h[o:o + m]])); o += m
+        m = len(v); v['c'] = tine(v['c'], np.full(m, FOCO)) if x[1] in foco else v['c'] if x[1] in luz_ else c[o:o + m] if x[1] not in suelo else junta(v['c'], separa(v['c']) * np.array([entre(CALZADA, z) for z in h[o:o + m]])); o += m
+
+
+def con_luz(e):
+    """las texturas con focos y las que alumbran ellas (las ventanas encendidas, los halos): no las apaga la hora"""
+    n = lambda L: {e.tx[q] for q in L if q in e.tx}
+    if 'dorA' not in e.prop: return n(('vl_ninot', 'vl_base')), set()
+    import ruta_tex_do as do
+    return n(do.FOCOS), n((*do.NOCHE, 'halo', 'farola', 'flechaI', 'flechaD', 'dorA', 'dorB', 'dorC'))
 
 
 def etapa(e, t, k): pinta(e, t, *HORAS[k])
@@ -42,8 +50,10 @@ def union(e, t, k): pinta(e, t, HORAS[k - 2][1], HORAS[k - 1][0])
 
 # el cielo de la costa y el de Valencia, hechos aqui: (grados sobre el horizonte, color del lado del sol, color del lado contrario)
 CIELOS = {2: [(-6, (250, 206, 138), (226, 196, 172)), (0, (255, 220, 150), (232, 204, 182)), (4, (255, 214, 146), (228, 206, 194)), (9, (250, 208, 158), (212, 206, 208)), (17, (226, 206, 184), (186, 198, 218)), (30, (180, 192, 208), (150, 178, 214)), (52, (128, 164, 210), (116, 152, 206)), (90, (100, 140, 200), (100, 140, 200))],
-          3: [(-6, (250, 140, 62), (190, 120, 128)), (0, (255, 190, 84), (222, 142, 136)), (4, (255, 164, 74), (222, 134, 142)), (9, (255, 136, 78), (204, 118, 146)), (17, (240, 112, 98), (170, 102, 150)), (30, (196, 96, 126), (128, 88, 150)), (52, (122, 80, 142), (92, 76, 142)), (90, (70, 64, 128), (70, 64, 128))]}
-SOL = {2: (-38, -140.0), 3: (-6.5, -140.0)}                     # de donde viene: inclinacion y rumbo (grados), como en CURSO.DAT: al oeste, delante a la izquierda. (En Levante, por encima
+          3: [(-6, (250, 140, 62), (190, 120, 128)), (0, (255, 190, 84), (222, 142, 136)), (4, (255, 164, 74), (222, 134, 142)), (9, (255, 136, 78), (204, 118, 146)), (17, (240, 112, 98), (170, 102, 150)), (30, (196, 96, 126), (128, 88, 150)), (52, (122, 80, 142), (92, 76, 142)), (90, (70, 64, 128), (70, 64, 128))],
+          4: [(-6, (208, 104, 84), (96, 76, 116)), (0, (240, 132, 86), (112, 84, 124)), (4, (214, 108, 96), (100, 78, 124)), (9, (170, 86, 110), (82, 68, 120)), (17, (112, 66, 116), (60, 56, 108)), (30, (64, 52, 104), (40, 44, 92)), (52, (34, 38, 82), (26, 32, 74)), (90, (18, 24, 60), (18, 24, 60))]}
+ESTRELLAS = (4,)                                                # los cielos con estrellas
+SOL = {2: (-38, -140.0), 3: (-6.5, -140.0), 4: (-38, -140.0)}                     # de donde viene: inclinacion y rumbo (grados), como en CURSO.DAT: al oeste, delante a la izquierda. (En Levante, por encima
 # de la pantalla: con el sol a la vista el motor busca en cada cuadro que lo tapa, y son 3 ms y medio)
 
 
@@ -68,6 +78,15 @@ def cupula(e, k):
         e.mallas.append([3, i, np.float32(c), float(np.linalg.norm(P[:, :3] - c, axis=1).max()), e.nv, len(t), None, -256]); e.verts.append(t); e.nv += len(t)
 
 
+def estrellas(e, n=110):
+    """puntos claros en lo alto, todos en una tira"""
+    r = np.random.RandomState(79); P, C = [], []
+    for _ in range(n):
+        a, f = r.uniform(0, 2 * np.pi), np.arcsin(r.uniform(.30, .97)); d = np.array([np.cos(f) * np.cos(a), np.sin(f), np.cos(f) * np.sin(a)]); u = np.cross(d, [0, 1, 0]); u /= np.linalg.norm(u); v = np.cross(u, d); h = r.uniform(1.3, 2.9); c = np.array([(1, .96, .88), (.86, .92, 1), (1, 1, 1)][r.randint(3)]) * r.uniform(.6, 1)
+        q = [d * 1740 + (u * x + v * y) * h for x, y in ((-1, 0), (0, 1), (0, -1), (1, 0))]; q = ([P[-1], q[0]] if P else []) + q; C += [c] * len(q); P += q
+    n0 = len(e.mallas); e.nodo(12); e.tira('cal', P, [(.5, .5)] * len(P), C); e.nodos.pop(); e.act = len(e.nodos) - 1; e.mallas[n0][7] = -256
+
+
 def sin_cielo(e, fuera=(-256, -257), n0=0):
     """quita de la escena los cielos de esos grupos (de la malla n0 en adelante)"""
     q = [(x, v) for x, v in zip(e.mallas[n0:], e.verts[n0:]) if x[7] not in fuera]; e.nv -= sum(len(v) for v in e.verts[n0:]); del e.mallas[n0:], e.verts[n0:]
@@ -80,11 +99,16 @@ def cielo(e, k):
     nuevo. Con los dos iguales, el cielo de una etapa se funde con el de la otra sin quedarse liso entre medias"""
     import madrid as md
     n0 = len(e.mallas)
-    if k > 1: cupula(e, k)
+    if k > 1:
+        cupula(e, k)
+        if k in ESTRELLAS: estrellas(e)
     else:
         md.cielo(e); sin_cielo(e, (-257,), n0)
         for v in e.verts[n0:]: c = v['c']; g = separa(c); f = ((.62, .80)[k] * np.exp(-np.maximum(v['y'], 0) / (260.0, 420.0)[k]))[:, None]; v['c'] = junta(c, g * (np.array([(1, 1, 1), (1.0, .95, .86)][k])) * (1 - f) + np.array([(255, 224, 168), (255, 214, 140)][k]) * f)
     for x, v in list(zip(e.mallas[n0:], e.verts[n0:])): e.mallas.append([*x[:4], e.nv, *x[5:7], -257]); e.verts.append(v.copy()); e.nv += len(v)
+
+
+FAROS = 0x18                                                    # las banderas de noche de METR (demo/main.c noche_ban)
 
 
 def registro(a, k, dia, tarde, meta):
@@ -97,10 +121,12 @@ def registro(a, k, dia, tarde, meta):
     if k in SOL:                                                # el sol, bajo y donde lo tiene pintado ese cielo
         struct.pack_into('<2f', a, 256, *SOL[k])
         for e in (1, 2): struct.pack_into('<2f', a, 280 + 64 * e + 48, *(SOL[k] if e == 1 else (-30.0, SOL[k][1])))
+    if h0 > 1: struct.pack_into('<I', a, 268, struct.unpack_from('<I', a, 268)[0] | FAROS)            # sin sol: los faros y los pilotos, los del jugador y los del trafico
     if not meta: struct.pack_into('<Hb', a, 272, 40, 12); struct.pack_into('<f', a, 276, 330.0)       # la luz cambia en la union desde los 330 m, en 12 s
 
 
-def meta(e, h=1.0):
-    """la meta, toda a la misma hora"""
+def meta(e, h=None):
+    """la meta, toda a la misma hora: la del final de la ultima etapa"""
+    h = HORAS[-1][1] if h is None else h; foco, luz_ = con_luz(e)
     for x, v in zip(e.mallas, e.verts):
-        if x[7] not in (-256, -257): v['c'] = tine(v['c'], np.full(len(v), h if x[1] not in (e.tx.get('vl_ninot'), e.tx.get('vl_base')) else FOCO))
+        if x[7] not in (-256, -257) and x[1] not in luz_: v['c'] = tine(v['c'], np.full(len(v), FOCO if x[1] in foco else h))

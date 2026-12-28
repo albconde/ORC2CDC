@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.91, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.92, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,13 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.92) GUIA BLOTEMPSA: sexta etapa, la COSTA DORADA. De Valencia a las puertas de Barcelona mientras anochece: Peniscola, el
+delta del Ebro, Tarragona, el acueducto, el arco de Bera, las vinas con Montserrat al fondo, Sitges y el Garraf. Sin sol, los
+coches llevan los faros encendidos, tambien los del trafico. En la ruta
+circulan un SEAT 600, una patrulla, el camion de BlosteCola y, solo en Madrid,
+el autobus de la EMT. La meta esta ahora
+al final de esa etapa. Para hacerle sitio no se quita nada: las colisiones van comprimidas sin perdida.
+
 (Rev 2.15.91) La RUTA ESPANOLA pasa a llamarse GUIA BLOTEMPSA en el menu principal y en el tablero, con el toro y el ninot del autor del
 port en la portada. La falla de la plaza de Valencia es ahora ese ninot, LA MASCLETA DELS 16 BITS, que tambien esta en la meta.
 

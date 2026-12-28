@@ -29,7 +29,7 @@ con la ISO, la Segoe UI Emoji de Windows (ALL I WANT, tools/menu_allwant.py), la
 la ISO (SYSTEM.CNF) y la carpeta (espacio, escritura, nombres Unicode). --solo-preflight: solo eso.
 En vez del disc.gdi, una carpeta con los ficheros del GD-ROM (pruebas en Linux). Sin el disc.gdi o la carpeta, los pide con los dialogos de Windows (PowerShell) o, si no hay, por teclado.
 --solo-datos: deja los datos en <carpeta>/OR_RetroCars/trabajo/datos sin hacer el GD-ROM (para comprobarlos)."""
-import os, shutil, struct, subprocess, sys, time
+import os, re, shutil, struct, subprocess, sys, time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
@@ -652,7 +652,7 @@ def main_iso(op, pos, informe):
     if op.get('solo_preflight'): informe('preflight correcto (--solo-preflight: no se convierte nada)'); return
     op['canciones'] = carpeta_canciones(car, op, informe)
     t0 = time.time()
-    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
+    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); trafico_al_disco(D, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
     if op.get('solo_datos'): informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)
 
@@ -743,8 +743,9 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
 
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
-          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT', 'COLBK91.DAT', 'COLBK92.DAT', 'COLBK93.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
-RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 72)] + ['BK%d.DAT' % i for i in range(904, 909)]
+          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT', 'SEG70.DAT', 'COL70.DAT', 'BK907.DAT', 'SEG71.DAT', 'COL71.DAT', 'BK908.DAT', 'COLBK91.DAT', 'COLBK92.DAT', 'COLBK93.DAT',
+          'SEG72.DAT', 'COL72.DAT', 'BK909.DAT', 'COLBK94.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+RUTA_ZDEF = ['SEG%d.DAT' % i for i in range(68, 73)] + ['BK%d.DAT' % i for i in range(904, 910)]
 # (Rev 2.15.89) el port de OutRunners, que deja su sitio a la ruta: su programa y sus datos (nada del juego los lee)
 OUTRUNNERS = ['OUTRUNNERS.BIN', 'SPRITES.Z', 'TILES4.Z', 'CORE.ASSETS', 'PCM.BIN', 'AICA_FIXED.BIN', 'AICA_INDEX.BIN', 'SPLASH.BIN']
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
@@ -754,6 +755,17 @@ MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, s
 # tardaba la SEG13 sin comprimir. La SEG46 tampoco: llena el hueco de etapa y no le queda ventana de lectura (comun/gd.c zdef_lee)
 # (Rev 2.15.86) la SEG29 tampoco: pasa de 7,2 a 9,8 s; la SEG22, de 6,2 a 8,1
 ETAPAS_ZDEF = (['SEG08.DAT', 'SEG41.DAT'], ['SEG22.DAT'])
+
+
+def colisiones(D):
+    """(Rev 2.15.92) las colisiones de etapas y uniones (el motor las lee comprimidas desde esta revision: comun/gd.c es_union). COLLR no"""
+    return sorted(f for f in os.listdir(D) if re.match(r'COL(BK)?\d*\.DAT$', f) and f != 'COL.DAT')
+
+
+def colisiones_z(D, informe):
+    """unos 6 MB menos, sin perdida: el sitio de la RUTA ESPANOLA sin quitar nada"""
+    import zdef
+    zdef.carpeta(D, colisiones(D), informe=lambda l: informe('  colisiones comprimidas sin perdida: ' + l))
 
 
 def etapas_z(k):
@@ -777,7 +789,7 @@ def cabecera_al_disco(D, informe):
 def ruta_al_menu(D, informe, W=None):
     """(Rev 2.15.89) RUTA ESPANOLA en el menu principal, en el sitio de OUTRUNNERS (tools/ruta_menu.py), y los ficheros de aquel port, fuera"""
     import menu_musica, ruta_menu
-    if not os.path.isfile(os.path.join(D, 'SEG71.DAT')): return    # (sin la ruta, el menu se queda como estaba)
+    if not os.path.isfile(os.path.join(D, 'SEG72.DAT')): return    # (sin la ruta, el menu se queda como estaba)
     m = os.path.join(D, 'MENU.DAT'); r = imagenes_ruta(D, W, informe)
     try:
         M = menu_musica.Dat(m)
@@ -804,11 +816,23 @@ def imagenes_ruta(D, W, informe):
     os.environ['MASCLETA'] = r; return r
 
 
+TRAFICO = ['MADTR0.DAT', 'MADTR1.DAT', 'MADTR4.DAT', 'MADTR8.DAT']
+
+
+def trafico_al_disco(D, informe):
+    """(Rev 2.15.92) el trafico de Madrid del autor (SEAT 600, patrulla, reparto y autobus), del paquete cifrado: solo en la RUTA ESPANOLA"""
+    import paquete_rc
+    if not os.path.isfile(PAQUETE): return False
+    try: paquete_rc.saca(PAQUETE, D, TRAFICO)
+    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOTEMPSA, con el trafico de siempre (%s)' % e); return False
+    informe('  GUIA BLOTEMPSA: su trafico (SEAT 600, patrulla, reparto y autobus)'); return True
+
+
 def madrid_quita(D):
     """(Rev 2.15.82) lo que dejo madrid_al_disco en unos datos cortados a medias: tools/regenera.py no lo entiende"""
-    for f in MADRID:
+    for f in MADRID + TRAFICO:
         if os.path.isfile(os.path.join(D, f)): os.remove(os.path.join(D, f))
-    suelta(D, MADRID_ZDEF + sum(ETAPAS_ZDEF, []))
+    suelta(D, MADRID_ZDEF + sum(ETAPAS_ZDEF, []) + colisiones(D))
 
 
 def suelta(D, nombres):
@@ -843,7 +867,7 @@ def madrid_al_disco(D, W, informe):
 
 def graba(car, primero, ip, D, t0, informe):
     import gdi
-    informe('== GD-ROM en %s' % car)
+    informe('== GD-ROM en %s' % car); colisiones_z(D, informe)
     ultimo = [-1]
     def progreso(n, total):
         p = 100 * n // max(total, 1)
@@ -953,7 +977,7 @@ def main():
     if hecho:
         informe('== datos: los %d ficheros de tu disco' % len(os.listdir(D))); fichas_sp(D, W, informe); turbo_furgoneta(D, W, informe); coches_al_dia(D, informe); moto_al_disco(D, W, informe); cancion_al_disco(D, W, informe)
     else: convierte(D, W, car, iso, racer, logo, op, informe)
-    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
+    madrid_al_disco(D, W, informe); trafico_al_disco(D, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
     if op.get('solo_datos'):
         informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)

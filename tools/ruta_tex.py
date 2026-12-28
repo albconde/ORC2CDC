@@ -121,7 +121,7 @@ def pintado(txt, fondo, c, w=128, h=32, e=None, borde=None):
     texto(d, txt, w / 2, h / 2, e or min((w - 10) / (len(txt) * 5.4), h / 9.5), c + (255,)); return baja(im)
 
 
-TUNELES = ('tunelA', 'tunelM', 'tunelL', 'tunelV')                                 # el cartel de la union que sale de la etapa k: adonde lleva (el primero, sobre la boca del tunel; los demas, en su portico)
+TUNELES = ('tunelA', 'tunelM', 'tunelL', 'tunelV', 'tunelC')                                 # el cartel de la union que sale de la etapa k: adonde lleva (el primero, sobre la boca del tunel; los demas, en su portico)
 
 
 def celosia():
@@ -246,7 +246,7 @@ def todas():
             'toro': (toro, 1), 'quijote': (quijote, 1), 'helice': (helice, 1), 'ovejas': (ovejas, 1), 'torreta': (torreta, 1), 'telon_sierra': (sierra, 1), 'asfalto': (asfalto, 0), 'telon_lomas': (lambda: sierra(lomas=True), 1),
             'rutaA': (lambda: rotulos(('A-3 VALENCIA', 'TARANCON', 'HONRUBIA', 'A-31 MURCIA')), 0), 'rutaB': (lambda: rotulos(('ALBACETE', 'MURCIA', 'VALENCIA', 'A-3')), 0), 'rutaC': (lambda: rotulos(('RIO TAJO', 'CASTILLO', 'MOLINOS', 'SERVICIO'), (112, 62, 34, 255), flecha=False), 0),
             'gasolina': (lambda: pintado('ARKRETRO OIL', (206, 26, 34), (250, 246, 236)), 0), 'venta': (lambda: pintado('VENTA RETROCARS', CAL, (150, 40, 34), borde=(58, 96, 168)), 0), 'bodega': (lambda: pintado('BODEGA', CAL, (112, 26, 44)), 0), 'tunelA': (lambda: pintado('A-3 LA MANCHA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0), 'tunelM': (lambda: pintado('A-30 MURCIA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0),
-            'tunelL': (lambda: pintado('A-7 ALICANTE', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0), 'tunelV': (lambda: pintado('V-31 VALENCIA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0)}
+            'tunelL': (lambda: pintado('A-7 ALICANTE', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0), 'tunelV': (lambda: pintado('V-31 VALENCIA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0), 'tunelC': (lambda: pintado('V-21 BARCELONA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0)}
 
 
 if __name__ == '__main__':

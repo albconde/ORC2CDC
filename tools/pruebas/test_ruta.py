@@ -3,11 +3,11 @@ import os, struct, sys
 import numpy as np
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'), os.path.dirname(os.path.abspath(__file__))]
 import pytest
-import madrid, ruta, ruta_levante, ruta_mancha, ruta_murcia, ruta_tex, ruta_tex_lv, ruta_tex_mu, ruta_tex_va, ruta_traza as rt, ruta_valencia, ruta_luz, ruta_union as ru
+import madrid, ruta, ruta_dorada, ruta_levante, ruta_mancha, ruta_murcia, ruta_tex, ruta_tex_do, ruta_tex_lv, ruta_tex_mu, ruta_tex_va, ruta_traza as rt, ruta_valencia, ruta_luz, ruta_union as ru
 from test_madrid import dentro, lee
 
 
-@pytest.mark.parametrize('traza, largo', [(rt.a3, 6000), (rt.mu, 5800), (rt.lv, 6000), (rt.va, 6200)])
+@pytest.mark.parametrize('traza, largo', [(rt.a3, 6000), (rt.mu, 5800), (rt.lv, 6000), (rt.va, 6200), (rt.do, 6200)])
 def test_trazado(traza, largo):
     """unos 6 km, rampas del 10 % como mucho, empieza donde acaba la union y ningun tramo se acerca a otro"""
     t = traza(); P = np.array([t.p(s) for s in range(0, t.largo + 1)]); assert t.largo == largo and t.atras == 0 and np.abs(P[0]).max() < .05 and abs(t.rumbo(0)) < .01
@@ -24,7 +24,7 @@ def test_colision(tmp_path, k):
             assert any(P[i]['t'] == 1 and dentro(V[P[i]['v']], x, z) for i in L[o + 1:o + 1 + L[o]]), (s, f)
 
 
-@pytest.mark.parametrize('k', [2, 3, 4])
+@pytest.mark.parametrize('k', [2, 3, 4, 5])
 def test_union_al_aire_libre(tmp_path, k):
     """(Rev 2.15.90) de la etapa k - 1 a la k: calzada seguida y con colision, y el terreno nunca por encima"""
     t = ru.traza(k); assert t.largo == ru.LARGO and np.abs(t.p(0)).max() < .05 and abs(t.rumbo(0)) < .01
@@ -40,19 +40,28 @@ def test_union_al_aire_libre(tmp_path, k):
 
 
 def test_la_tarde_avanza():
-    """(Rev 2.15.90) la hora de las etapas crece sin saltos: cada una empieza despues de donde acaba la anterior; Valencia, en pleno atardecer"""
-    H = ruta_luz.HORAS; assert len(H) == len(ruta.ETAPAS) and all(a <= b for a, b in H) and all(H[i][1] <= H[i + 1][0] for i in range(len(H) - 1)) and H[0][0] == 0 and H[-1][1] == 1
+    """(Rev 2.15.90) la hora de las etapas crece sin saltos: cada una empieza despues de donde acaba la anterior; Valencia, en pleno atardecer, y la Costa Dorada, hasta entrada la noche"""
+    H = ruta_luz.HORAS; assert len(H) == len(ruta.ETAPAS) and all(a <= b for a, b in H) and all(H[i][1] <= H[i + 1][0] for i in range(len(H) - 1)) and H[0][0] == 0 and H[3][1] == 1 and H[4][1] > 1.5
+
+
+def test_faros():
+    """(Rev 2.15.92) faros encendidos en las etapas sin sol (la Costa Dorada y lo que venga detras), y solo en ellas"""
+    a = bytes(64) + struct.pack('<I', 1) + bytes(632)
+    for k, (h0, _h1) in enumerate(ruta_luz.HORAS):
+        for meta in (False, True): q = bytearray(a); ruta_luz.registro(q, k, a, a, meta); assert struct.unpack_from('<I', q, 268)[0] == (0x18 if h0 > 1 else 0)
+    assert [h[0] > 1 for h in ruta_luz.HORAS] == [False] * 4 + [True] * (len(ruta_luz.HORAS) - 4) and 'c & 8 ? 0x500u' in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'demo', 'main.c'), encoding='utf-8').read()
 
 
 def test_arbol():
-    """cinco etapas seguidas, sin bifurcacion: Madrid (union BK904), la A-3 (BK905), Murcia (BK906), Levante (BK907) y Valencia (meta BK908)"""
-    r = 700; con = bytes(r); base = bytes(range(64)) + struct.pack('<I', 1) + bytes(range(68, 140)) + bytes(range(140)) * 4; con = con[:24] + bytes(range(32)) + con[56:64] + struct.pack('<I', 1) + con[68:]; regs = {madrid.ARBOL: base, madrid.ARBOL + 2: base * 15 + con, 0: base + b'CAST' + bytes(r - 4)}; b = ruta.arbol(regs, r, None, None); assert len(b) == 5 * r
+    """seis etapas seguidas, sin bifurcacion: Madrid (union BK904), la A-3 (BK905), Murcia (BK906), Levante (BK907), Valencia (BK908) y la Costa Dorada (meta BK909)"""
+    r = 700; con = bytes(r); base = bytes(range(64)) + struct.pack('<I', 1) + bytes(range(68, 140)) + bytes(range(140)) * 4; con = con[:24] + bytes(range(32)) + con[56:64] + struct.pack('<I', 1) + con[68:]; regs = {madrid.ARBOL: base, madrid.ARBOL + 2: base * 15 + con, 0: base + b'CAST' + bytes(r - 4)}; b = ruta.arbol(regs, r, None, None); assert len(b) == 6 * r
     assert struct.unpack_from('<Bbb', b, 5) == (0, 1, 1) and struct.unpack_from('<h', b, madrid.Q_BK)[0] == 904
-    assert struct.unpack_from('<4sBBbb', b, r) == (b'MNCH', 68, 1, 2, 2) and struct.unpack_from('<h', b, r + madrid.Q_BK)[0] == 905 and [b[k * r + madrid.Q_BK + 2] for k in (1, 2, 3)] == [91, 92, 93]      # (cada union, su colision)
-    for k in (1, 2, 3): w = ru.traza(k + 1); assert np.allclose(struct.unpack_from('<4f', b, k * r + 24), [*w.p(w.largo), w.rumbo(w.largo)], atol=1e-3)
+    assert struct.unpack_from('<4sBBbb', b, r) == (b'MNCH', 68, 1, 2, 2) and struct.unpack_from('<h', b, r + madrid.Q_BK)[0] == 905 and [b[k * r + madrid.Q_BK + 2] for k in (1, 2, 3, 4)] == [91, 92, 93, 94]      # (cada union, su colision)
+    for k in (1, 2, 3, 4): w = ru.traza(k + 1); assert np.allclose(struct.unpack_from('<4f', b, k * r + 24), [*w.p(w.largo), w.rumbo(w.largo)], atol=1e-3)
     assert struct.unpack_from('<4sBBbb', b, 2 * r) == (b'MURC', 69, 2, 3, 3) and struct.unpack_from('<h', b, 2 * r + madrid.Q_BK)[0] == 906
     assert struct.unpack_from('<4sBBbb', b, 3 * r) == (b'LEVA', 70, 3, 4, 4) and struct.unpack_from('<h', b, 3 * r + madrid.Q_BK)[0] == 907
-    assert struct.unpack_from('<4sBBbb', b, 4 * r) == (b'VALE', 71, 4, -1, -1) and struct.unpack_from('<h', b, 4 * r + madrid.Q_BK)[0] == 908 == ruta.BK_META
+    assert struct.unpack_from('<4sBBbb', b, 4 * r) == (b'VALE', 71, 4, 5, 5) and struct.unpack_from('<h', b, 4 * r + madrid.Q_BK)[0] == 908
+    assert struct.unpack_from('<4sBBbb', b, 5 * r) == (b'DORA', 72, 5, -1, -1) and struct.unpack_from('<h', b, 5 * r + madrid.Q_BK)[0] == 909 == ruta.BK_META
 
 
 def test_trafico():
@@ -76,7 +85,7 @@ def test_terreno_de_murcia():
         for f in (-1, 0, 1): p = t.p(s, f * (t.ancho(s) + 8)); assert g.y(p[[0, 2]]) < p[1] - .2, (s, f)
 
 
-@pytest.mark.parametrize('M, traza', [(ruta_levante, rt.lv), (ruta_valencia, rt.va)])
+@pytest.mark.parametrize('M, traza', [(ruta_levante, rt.lv), (ruta_valencia, rt.va), (ruta_dorada, rt.do)])
 def test_terreno_de_la_costa(M, traza):
     """ni el terreno ni el mar asoman por la calzada, y el mar queda por debajo de la costa"""
     t = traza(); g = ruta_levante.Costa(t, M.CERROS, M.RIO, M.RIO_Y, 34, 34, 0.0, (M.C0 - 60, M.C1 + 40), M.COSTA)
@@ -88,7 +97,17 @@ def test_sin_outrunners(tmp_path):
     """(Rev 2.15.89) el port de OutRunners ya no esta: ni en el motor ni en el disco, y su sitio es de la ruta"""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'windows')); import outrun_taxi as o
     R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); m = open(os.path.join(R, 'demo', 'main.c'), encoding='utf-8').read(); assert 'arch_exec' not in m and 'OUTRUNNERS.BIN' not in m
-    [(tmp_path / f).write_bytes(b'x') for f in o.OUTRUNNERS + ['MENU.DAT', 'SEG71.DAT', 'CTAXI.DAT']]; o.ruta_al_menu(str(tmp_path), lambda l: None); assert sorted(os.listdir(tmp_path)) == ['CTAXI.DAT', 'MENU.DAT', 'SEG71.DAT']
+    [(tmp_path / f).write_bytes(b'x') for f in o.OUTRUNNERS + ['MENU.DAT', 'SEG72.DAT', 'CTAXI.DAT']]; o.ruta_al_menu(str(tmp_path), lambda l: None); assert sorted(os.listdir(tmp_path)) == ['CTAXI.DAT', 'MENU.DAT', 'SEG72.DAT']
+
+
+def test_colisiones_comprimidas(tmp_path):
+    """(Rev 2.15.92) se comprimen sin perdida las colisiones que el motor sabe leer, se sueltan igual que estaban, y el motor pide siempre su tamano de verdad"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'windows')); import outrun_taxi as o
+    R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); r = np.random.RandomState(1); A = {f: b'COL1' + bytes(r.randint(0, 9, 9000 + 7 * i).astype('u1')) for i, f in enumerate(('COL08.DAT', 'COL66.DAT', 'COLBK.DAT', 'COLBK10.DAT', 'COLLR.DAT', 'COLORES.DAT'))}
+    for f, b in A.items(): (tmp_path / f).write_bytes(b)
+    o.colisiones_z(str(tmp_path), lambda l: None); assert {f for f in A if (tmp_path / f).read_bytes()[:4] == b'ZDEF'} == {'COL08.DAT', 'COL66.DAT', 'COLBK.DAT', 'COLBK10.DAT'}
+    o.suelta(str(tmp_path), o.colisiones(str(tmp_path))); assert all((tmp_path / f).read_bytes() == b for f, b in A.items())
+    m = open(os.path.join(R, 'demo', 'main.c'), encoding='utf-8').read().split('\n'); assert not [l for i, l in enumerate(m) if 'gd_busca(' in l and ('col_nombre' in l or any('"COL%' in x or 'col_nombre_union(' in x for x in m[i - 1:i + 1]))]
 
 
 def test_nombre_de_la_ruta():
@@ -118,8 +137,22 @@ def test_terreno_bajo_la_carretera():
         for l in (-t.ancho(s) - 22, -t.ancho(s), 0, t.ancho(s) + 2): p = t.p(s, l); assert g.y(p[[0, 2]]) < p[1] - .3, (s, l)
 
 
-@pytest.mark.parametrize('M', [ruta_tex, ruta_tex_mu, ruta_tex_lv, ruta_tex_va])
+@pytest.mark.parametrize('M', [ruta_tex, ruta_tex_mu, ruta_tex_lv, ruta_tex_va, ruta_tex_do])
 def test_texturas(M):
     for q, (f, li) in M.todas().items():
         a = f(); h, w = a.shape[:2]; assert a.shape[2] == 4 and h & (h - 1) == 0 and w & (w - 1) == 0 and (li or (a[..., 3] == 255).all()), q
     assert ruta_tex.tarjeta().shape[:2] == (256, 256)
+
+
+def test_trafico_de_madrid(monkeypatch, tmp_path):
+    """(Rev 2.15.92) los cuatro modelos del autor: en el paquete, solo en la ruta, con vuelta al trafico del juego, y la EMT solo en Madrid"""
+    import re, sys, paquete_rc
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'windows')); import outrun_taxi as o
+    assert set(o.TRAFICO) <= set(paquete_rc.RECURSOS) and not set(o.TRAFICO) & set(o.MADRID)
+    m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'demo', 'main.c'), encoding='utf-8').read()
+    f = m[m.index('FRIO static void traf_ruta(int on)\n{'):]; f = f[:f.index('\n}')]
+    assert '{ 0, 1, 4, 8 }' in f and 'pvr_wait_ready()' in f and '"TRAF%d.DAT"' in f and 'el del juego' in f
+    assert m.count('traf_ruta(ES_RUTA(curso_id))') == 1 and re.search(r'traf_ruta_es && m == 8 && \(nodo != 0 \|\| en_union\)', m) and 'traf_ruta_es && nodo == 0 && f->modelo == 37' in m
+    q = tmp_path / 'p'; q.write_bytes(b'x'); monkeypatch.setattr(o, 'PAQUETE', str(q)); ped = []; monkeypatch.setattr(paquete_rc, 'saca', lambda r, D, n: ped.extend(n)); assert o.trafico_al_disco(str(tmp_path), lambda l: None) and ped == o.TRAFICO
+    def falla(*a): raise KeyError('MADTR0.DAT')
+    monkeypatch.setattr(paquete_rc, 'saca', falla); L = []; assert not o.trafico_al_disco(str(tmp_path), L.append) and 'AVISO' in L[0]

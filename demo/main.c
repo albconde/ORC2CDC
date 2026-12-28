@@ -1858,8 +1858,8 @@ FRIO static void *carga_hilo(void *p)
     memset(&c->col, 0, sizeof c->col);
     if (!c->r && c->col_nombre[0]) {                            /* su colision: detras del modelo en su hueco o en col_buf */
         uint8_t *b = c->col_buf; uint32_t cap = c->col_cap, t;
-        uint32_t lba;                                          /* detras del modelo si cabe; si no, en col_buf */
-        if (c->buf && !gd_busca(c->col_nombre, &lba, &t) && TAM_SECT(c->m->tam) + TAM_SECT(t) <= c->cap) {
+        /* detras del modelo si cabe; si no, en col_buf */
+        if (c->buf && !gd_tam(c->col_nombre, &t) && TAM_SECT(c->m->tam) + TAM_SECT(t) <= c->cap) {
             b = c->buf + TAM_SECT(c->m->tam); cap = c->cap - TAM_SECT(c->m->tam);
         }
         if (b && !gd_carga_en(c->col_nombre, b, cap, &t)) coli_abre(&c->col, b, t, c->con_marco ? c->marco : NULL);
@@ -4638,6 +4638,7 @@ static void traf_medidas(void)
    un modelo el color siguiente de ese modelo (0, 1, 2, 0...; 2 colores en el 38 y 1 en el 39 y el 41: PC 478B90) y
    cambia las texturas de su lista de colores (408C80). traf_remap[m][c]: textura -> la del color c (NULL en el 0) */
 static int32_t *traf_remap[NMODT][3]; static int traf_ncol[NMODT]; static uint8_t traf_cuenta[NMODT];
+static uint8_t traf_ruta_es;                                /* 1: puestos los MADTRn.DAT (traf_ruta) */
 static int taxi_es;                                         /* 1: el taxi del trafico (modelo 7) es el de Madrid (taxi_madrid) */
 /* taxis de Madrid (tools/madrid.py cambia_texturas): las texturas de un modelo cambiadas en su sitio de la VRAM (mismo formato y
    tamano); on = 0, las suyas. 1: hecho */
@@ -4998,6 +4999,9 @@ FRIO static void __attribute__((noinline)) traf_abre(trafico_t *t, float s, int 
     t->modelo = m; t->color = color < 0 || color >= traf_ncol[m] ? 0 : color;
     t->carril = t->destino = carril;
     t->v_des = t->c.v = (rv ? (int16_t)rd16(rv + 0xC) : 100) * TR_KMH;
+#ifdef PRUEBA_DESFILE
+    {   static const uint8_t D[4] = { 0, 1, 4, 8 }; static int n_; t->modelo = m = D[n_++ % PRUEBA_DESFILE]; t->color = 0; t->v_des = t->c.v = 45 * TR_KMH; }   /* prueba: solo los de Madrid, y despacio */
+#endif
     traf_nace(t, s);
     if (!u) traf_hist[carril]++;                                /* 803718: aperturas por carril fuera de la union */
     traf_ult_pos = pos_jug;
@@ -5020,6 +5024,7 @@ static int traf_fijo(int en_union, int nodo, int pos)
     s = yo.s + TR_APARECE * m_pos;
     if (s >= longitud - 20.0f) return 0;
     m = f->modelo >= 0x1e ? traf_modelo_de(f->modelo) : -1;
+    if (traf_ruta_es && nodo == 0 && f->modelo == 37 && k % 4 == 1 && traf_modelo_de(31) >= 0) m = traf_modelo_de(31);   /* (la ruta: taxis fijos que pasan a ser el autobus de la EMT, solo en Madrid) */
     if (m >= 0) {
         int i, l = f->carril < 0 ? 0 : f->carril >= NCARRIL ? NCARRIL - 1 : f->carril;
         for (i = 0; i < NTRAF && traf[i].carril >= 0; i++) ;
@@ -5120,6 +5125,7 @@ static void traf_azar(int en_union, int nodo, int pos, const uint8_t *rec)
         if (mc >= 0) { m = mc; n_c++; }
     }
 #endif
+    if (traf_ruta_es && m == 8 && (nodo != 0 || en_union)) m = 4;   /* (la ruta: la EMT, solo en la ciudad de Madrid; fuera, el reparto) */
     if (m < 0) { traf_clase_sig(); traf_ult_pos = pos; { TZ(8); return; } }   /* camiones sin cargar (fuera de OUTRUN2SP): gastado */
 #ifndef TRAF_MENOS
 #define TRAF_MENOS 20                                           /* Rev 2.9.2.a (pedido): 1 de cada 20 aperturas gastada (-5 %) */
@@ -5227,10 +5233,20 @@ static int trafpet_modelo(int def)                              /* el siguiente 
     for (k = 0; k < 7; k++) { int id = tp.modelo[tp_k]; tp_k = (tp_k + 1) % 7; if (id >= 0 && (m = traf_modelo_de(id)) >= 0) return m; }
     return def;
 }
+#ifdef PRUEBA_DESFILE
+static float fclampf_(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
+#endif
 static void traf_aparece(void)
 {
     int nodo, pos, u;
     traf_libera();
+#ifdef PRUEBA_DESFILE
+    {   int i; for (i = 0; i < 4 && i < NTRAF; i++) if (traf[i].carril >= 0) {   /* prueba: los cuatro primeros, siempre cerca del jugador */
+            float q = 9.0f + 8.0f * (float)i + 6.0f * sinf(yo.s * 0.004f + (float)i) - (traf[i].c.s - yo.s); traf[i].v_des = traf[i].c.v = yo.v * (yo.v > 2.0f ? TR_KMH * 3.6f : 0.0f) * fmaxf(0.0f, 1.0f + fclampf_(q * 0.02f, -0.6f, 0.4f)); } }
+#endif
+    if (traf_ruta_es) {                                         /* (la ruta) un autobus que llega al final de Madrid se va: no sale a la A-3 */
+        int i, n, p; for (i = 0; i < NTRAF; i++) if (traf[i].carril >= 0 && traf[i].modelo == 8 && !traf[i].c5c1 && (traf_lugar(traf[i].c.s, &n, &p) || n != 0)) { traf[i].b64 = 0x3c; traf[i].c5c1 = 1; }
+    }
     if (variante == 0 || variante == 7 || variante == 8) return;   /* 479080: sin trafico en el Time Attack */
     if (variante == 5) {                                        /* (C2C) los coches de la peticion del tipo 11 */
         haobj_auto_t v[NTRAF]; int i, j, l; uint8_t nuevo[NTRAF];
@@ -5296,6 +5312,9 @@ static void traf_aparece(void)
         }
         return;
     }
+#ifdef DIAG_APARECE
+    {   static int c_; if (++c_ % 120 == 0) { int i_, n_ = 0; char l_[96]; l_[0] = 0; for (i_ = 0; i_ < NTRAF; i_++) if (traf[i_].carril >= 0 && ++n_ < 7) sprintf(l_ + strlen(l_), " %d:%d", traf[i_].modelo, (int)(traf[i_].c.s - yo.s)); traf_lugar(yo.s, &nodo, &pos); dbglog(DBG_INFO, "APARECE: var %d nodo %d pos %d n %d (modelo:m)%s\n", variante, nodo, pos, n_, l_); } }
+#endif
     u = traf_lugar(yo.s, &nodo, &pos);
     if (traf_lugar_ult != u) { traf_cuentas_cero(); traf_lugar_ult = u; }   /* 46C950 (+0x184 != +0x5C) */
     if (!traf_fijo(u, nodo, pos)) traf_azar(u, nodo, pos, traf_reg_aparicion(u, nodo, pos));
@@ -8903,7 +8922,7 @@ static int curso_id = -1;
 /* la RUTA ESPANOLA (docs/RUTA_ESPANOLA.md): nodo k = etapa k, sin bifurcaciones; la primera es la de Madrid. Lo que da entrar en
    cada una, en segundos (RUTA_T) */
 #define ES_RUTA(id) ((id) == RUTA_ARBOL)
-static const uint8_t RUTA_T[] = { 110, 20, 80, 80, 82 };
+static const uint8_t RUTA_T[] = { 110, 20, 80, 80, 82, 82 };
 static int tiempo_de(int nodo, int nivel) { return ES_RUTA(curso_id) && nodo >= 0 && nodo < (int)sizeof RUTA_T ? RUTA_T[nodo] * 60 : tim_zona(nodo, nivel); }
 static int une_recta(const etapa_t *e) { return e->izq >= 0 && e->izq == e->der; }
 static int madrid_en(int nodo) { return ES_MADRID(curso_id) || (ES_RUTA(curso_id) && nodo == 0) || (ES_PROLOGO(curso_id) && nodo == NODO_PROLOGO); }
@@ -8998,7 +9017,7 @@ static const char *const ZONA_NOMBRE[][2] = {
     { "PALM", "PALM BEACH" }, { "LAKE", "DEEP LAKE" }, { "INDU", "INDUSTRIAL COMPLEX" }, { "ALPI", "ALPINE" },
     { "SNOW", "SNOW MOUNTAIN" }, { "CLOU", "CLOUDY HIGHLAND" }, { "CAST", "CASTLE WALL" }, { "GHOS", "GHOST FOREST" },
     { "FORE", "CONIFEROUS FOREST" }, { "DESE", "DESERT" }, { "TULI", "TULIP GARDEN" }, { "METR", "METROPOLIS" },
-    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "MURC", "MURCIA" }, { "LEVA", "COSTA DE LEVANTE" }, { "VALE", "VALENCIA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
+    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "MURC", "MURCIA" }, { "LEVA", "COSTA DE LEVANTE" }, { "VALE", "VALENCIA" }, { "DORA", "COSTA DORADA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
 static const char *zona_nombre(int k)
 {
     static char zz[2][5]; static int t; char *z = zz[t ^= 1]; unsigned i;   /* (dos: izquierda y derecha en un rotulo) */
@@ -9275,10 +9294,10 @@ static void col_nombre_union(char *n, int k)
 /* colision de la etapa recien leida en el hueco (detras de su SEGnn.DAT), en el marco M; sin el fichero, ninguna */
 FRIO static void __attribute__((noinline)) col_en_hueco(int k, const float *M)   /* (Rev 2.15.60: FRIO, al cargar la etapa) */
 {
-    char n[16]; uint32_t t, lba, o = TAM_SECT(etapa.tam); uint8_t *b = NULL; uint32_t cap = 0;
+    char n[16]; uint32_t t, o = TAM_SECT(etapa.tam); uint8_t *b = NULL; uint32_t cap = 0;
     memset(&col_et, 0, sizeof col_et);
     sprintf(n, "COL%02d.DAT", COL_SEG(curso[k].seg));
-    if (etapa.datos != hueco_etapa || gd_busca(n, &lba, &t)) t = 0;
+    if (etapa.datos != hueco_etapa || gd_tam(n, &t)) t = 0;
     else if (o + TAM_SECT(t) <= cap_etapa) { b = hueco_etapa + o; cap = cap_etapa - o; }
     else { b = hueco_col_e; cap = cap_col_e; }                  /* (METR: su SEG13 llena el hueco) */
     if (b && !gd_carga_en(n, b, cap, &t)) coli_abre(&col_et, b, t, M);
@@ -9297,7 +9316,7 @@ static uint8_t arbol_grande[RIVAL_NMIS];                        /* el arbol 100 
 FRIO static int curso_huecos(void)
 {
     int n_grandes = 0, fta;
-    uint32_t lba, t, tc, sz, o, m, a; int i; char n[16]; uint8_t *b;
+    uint32_t t, tc, sz, o, m, a; int i; char n[16]; uint8_t *b;
   for (fta = 0; fta < 2; fta++) {                               /* CURSO.DAT y CURSOTA.DAT (Contrarreloj) */
     b = gd_carga(fta ? "CURSOTA.DAT" : "CURSO.DAT", &sz);
     if (!b && fta) break;
@@ -9317,7 +9336,7 @@ FRIO static int curso_huecos(void)
             if (TAM_SECT(t) <= HUECO_UNION_MAX) cap_union = TAM_SECT(t); else { n_grandes++; if (a >= 100 && a < 100 + RIVAL_NMIS) arbol_grande[a - 100] = 1; }
         }
         col_nombre_union(n, i);
-        if (!gd_busca(n, &lba, &t) && TAM_SECT(t) > cap_col) cap_col = TAM_SECT(t);
+        if (!gd_tam(n, &t) && TAM_SECT(t) > cap_col) cap_col = TAM_SECT(t);
       }
     }
     for (a = fta ? 200 : 0; b && a < 1000; a++) {               /* colisiones de etapa que no caben detras de su SEG */
@@ -9328,7 +9347,7 @@ FRIO static int curso_huecos(void)
         sprintf(n, "SEG%02d.DAT", curso[i].seg);
         if (gd_tam(n, &t) || TAM_SECT(t) > HUECO_ETAPA_MAX) continue;   /* (la que no cabe no se lee) */
         sprintf(n, "COL%02d.DAT", COL_SEG(curso[i].seg));
-        if (!gd_busca(n, &lba, &tc) && TAM_SECT(t) + TAM_SECT(tc) > cap_etapa && TAM_SECT(tc) > cap_col_e) cap_col_e = TAM_SECT(tc);
+        if (!gd_tam(n, &tc) && TAM_SECT(t) + TAM_SECT(tc) > cap_etapa && TAM_SECT(tc) > cap_col_e) cap_col_e = TAM_SECT(tc);
       }
     }
     free(b);
@@ -9352,6 +9371,7 @@ FRIO static int curso_huecos(void)
 static void col_reserva(void)
 {
     unsigned u, l;
+    static uint8_t ventana; if (!ventana) { ventana = 1; if (cap_col) cap_col += 8192; if (cap_col_e) cap_col_e += 8192; }   /* (Rev 2.15.92: 'ZDEF', se leen de 4 en 4 sectores) */
     if (!hueco_col && cap_col) hueco_col = memalign(32, cap_col);
     if (!hueco_col_e && cap_col_e) hueco_col_e = memalign(32, cap_col_e);
     ram_kb(&u, &l);
@@ -9417,7 +9437,7 @@ FRIO static uint8_t *meta_sitio(uint32_t *cap)
     if (!hueco_etapa || etapa.datos != hueco_etapa || etapa_nodo < 0 || etapa_nodo >= ncurso || sig.datos || uni_der.datos) return NULL;
     o = TAM_SECT(etapa.tam);
     sprintf(n, "COL%02d.DAT", COL_SEG(curso[etapa_nodo].seg));
-    if (!gd_busca(n, &lba, &t) && o + TAM_SECT(t) <= cap_etapa) o += TAM_SECT(t);
+    if (!gd_tam(n, &t) && o + TAM_SECT(t) <= cap_etapa) o += TAM_SECT(t);
     o = (o + 31) & ~31u;
     if (gd_busca("META.DAT", &lba, &t) || o + TAM_SECT(t) > cap_etapa) return NULL;
     *cap = cap_etapa - o; return hueco_etapa + o;
@@ -9440,10 +9460,14 @@ FRIO static void *meta_lee(void *p)
     meta_hilo = 0;
     return NULL;
 }
+static void traf_ruta(int on);
 FRIO static void curso_reinicia(void)
 {
     int k;
     meta_s0 = -1;                                               /* (el tope de la meta sin escena: de esta carrera) */
+#ifdef PRUEBA_ALTERNA
+    {   static int n; curso_pedido = n++ & 1 ? 0 : 404; }         /* prueba: la ruta y el arbol del juego, por turno */
+#endif
     if (curso_pedido != curso_id) {                             /* otro arbol: sus indices son otros */
         if (curso_lee_id(curso_pedido)) { dbglog(DBG_ERROR, "CURSO: sin el arbol %d\n", curso_pedido); curso_pedido = 0; if (curso_lee_id(0)) curso_error("No se pudo leer el curso"); }
         etapa_nodo = -1;
@@ -9476,6 +9500,7 @@ FRIO static void curso_reinicia(void)
         if (somb_sg[0] != curso[k].seg) somb_lee(curso[k].seg, 0);   /* (curso_fuera solto su sombra) */
         somb_lee(-1, 1);
     }
+    if (ES_RUTA(curso_id) != traf_ruta_es) { musica_pausa_lectura(1); traf_ruta(ES_RUTA(curso_id)); musica_pausa_lectura(0); }
     pcarga_suelta();                                           /* la VRAM de la pantalla de carga, antes de la zona (su
                                                                    ultimo cuadro se queda hasta la carrera) */
     hueco_pcarga(0);                                            /* (sus tablas ya no: el hueco entero, de la carrera) */
@@ -9567,7 +9592,7 @@ static uint8_t *der_sitio(uint32_t *cap)
     char n[16]; uint32_t o = TAM_SECT(etapa.tam), t, lba;
     if (etapa.datos != hueco_etapa || etapa_nodo < 0) return NULL;
     sprintf(n, "COL%02d.DAT", COL_SEG(curso[etapa_nodo].seg));
-    if (!gd_busca(n, &lba, &t) && o + TAM_SECT(t) <= cap_etapa) o += TAM_SECT(t);
+    if (!gd_tam(n, &t) && o + TAM_SECT(t) <= cap_etapa) o += TAM_SECT(t);
     if (gd_busca("BKD.DAT", &lba, &t) || o + TAM_SECT(t) > cap_etapa) return NULL;
     *cap = cap_etapa - o; return hueco_etapa + o;
 }
@@ -19750,6 +19775,32 @@ FRIO static void traf_ani_lee(int m)
     if (!piezas_indices(&mtraf[m], a->np, &a->idx, a->ini)) return;
     a->ok = 1;
 }
+/* (Rev 2.15.92) el trafico de Madrid en la RUTA ESPANOLA, modelos del autor del port (MADTRn.DAT, del paquete cifrado): el SEAT 600 (0), la
+   patrulla (1), el reparto (4) y el autobus (8) en el sitio de los del juego, que vuelven al empezar cualquier otra carrera. Una sola familia
+   en la memoria; clases, cajas de choque y largos, los de siempre (TRAFC.DAT). Con la carga en pantalla y sin trafico en marcha */
+FRIO static int traf_cambia(int m, const char *nom)
+{
+    uint32_t j; int c, r;
+    for (c = 1; c < 3; c++) { free(traf_remap[m][c]); traf_remap[m][c] = NULL; }
+    libera_modelo(&mtraf[m]); traf_con_lod[m] = 0; traf_ncol[m] = 1; traf_cuenta[m] = 0;
+    if ((r = lee_modelo(&mtraf[m], nom)) || (r = sube_modelo(&mtraf[m]))) { dbglog(DBG_ERROR, "TRAFICO: %s da %d\n", nom, r); libera_modelo(&mtraf[m]); traf_ani_lee(m); return r; }
+    compacta_modelo(&mtraf[m]); traf_colores(m); traf_ani_lee(m);
+    for (j = 0; j < mtraf[m].nmallas; j++) if (mtraf[m].mallas[j].nodo > 0) traf_con_lod[m] = 1;
+    return 0;
+}
+FRIO static void traf_ruta(int on)
+{
+    static const uint8_t M[4] = { 0, 1, 4, 8 }; char nom[16]; uint32_t lba, t; int k; unsigned u, l;
+    if (on == traf_ruta_es) return;
+    pvr_wait_ready(); thd_sleep(40);                            /* (la PowerVR puede estar leyendo el cuadro anterior) */
+    for (k = 0; k < 4; k++) {
+        sprintf(nom, "MADTR%d.DAT", M[k]);
+        if (on && gd_busca(nom, &lba, &t)) { dbglog(DBG_WARNING, "TRAFICO: sin %s, el del juego\n", nom); continue; }
+        if (!on || traf_cambia(M[k], nom)) { sprintf(nom, "TRAF%d.DAT", M[k]); traf_cambia(M[k], nom); }
+    }
+    traf_ruta_es = on; ram_kb(&u, &l);
+    dbglog(DBG_INFO, "TRAFICO: el %s, RAM libre %uK, VRAM libre %uK\n", on ? "de Madrid" : "del juego", l, (unsigned)(pvr_mem_available() >> 10));
+}
 /* (coches de carreras: sus modelos, ver arriba "coches de carreras") */
 FRIO static void rc_modelos_suelta(void)
 {
@@ -21055,7 +21106,7 @@ FRIO static int band_carga(void)
 FRIO static uint8_t *hueco_fin(uint32_t *cap)
 {
 #define A32(q) ((uint8_t *)(((uintptr_t)(q) + 31) & ~(uintptr_t)31))
-    uint8_t *a = NULL, *b = NULL, *fa = NULL, *fb = NULL, *q; uint32_t t, lba; char n[16]; int k;
+    uint8_t *a = NULL, *b = NULL, *fa = NULL, *fb = NULL, *q; uint32_t t; char n[16]; int k;
     const modelo_t *const M[2] = { &etapa, &sig };
     meta_hueco_fuera();                                         /* (su escena ya acabo: meta_sale) */
     if (hueco_union && !(carga.estado == 1 && carga.buf >= hueco_union && carga.buf < hueco_union + cap_union)) {
@@ -21074,7 +21125,7 @@ FRIO static uint8_t *hueco_fin(uint32_t *cap)
             q = hueco_etapa + TAM_SECT(M[k]->tam);
             if (nodo < 0 || nodo >= ncurso) { b = fb; break; }   /* (sin saber su colision: nada) */
             sprintf(n, "COL%02d.DAT", COL_SEG(curso[nodo].seg));
-            if (!gd_busca(n, &lba, &t) && TAM_SECT(M[k]->tam) + TAM_SECT(t) <= cap_etapa) q += TAM_SECT(t);
+            if (!gd_tam(n, &t) && TAM_SECT(M[k]->tam) + TAM_SECT(t) <= cap_etapa) q += TAM_SECT(t);
             if (A32(q) > b) b = A32(q);
         }
         if (uni_der.datos >= hueco_etapa && uni_der.datos < fb && A32(uni_der.datos + TAM_SECT(uni_der.tam)) > b)

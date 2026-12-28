@@ -29,7 +29,8 @@ COCHES = ['COCHE%d%s.DAT' % (k, l) for k in (10, 11, 12, 13, 14) for l in ('', '
 SONIDOS = ['BARIE.DAT', 'BSFX.DAT', 'DLSFX.DAT', 'ECSFX.DAT', 'KITT.DAT', 'KSFX.DAT', 'KTURB.DAT', 'MSFX.DAT', 'MTURB.DAT', 'SALTO.DAT', 'VDESP.DAT', 'VSFX.DAT', 'VSILB.DAT', 'VUELO.DAT']
 CANCIONES = ['MUS%d.ADP' % k for k in range(78, 88)]   # las del autor: NEON COAST OVERDRIVE, COASTAL DRIVE-A, PULSE BLOSTE KNIGHT, KANEDABLOST y BLOSTEANDO LA CIUDAD
 RECURSOS = ['logo.png', 'titulo.png', 'titulo.json', 'caratula18.png', 'caratula19.png', 'caratula20.png', 'caratula21.png',
-            'ninot.png', 'ninot_base.png', 'toro.png', 'toro_ancho.png']   # (Rev 2.15.91) el ninot y el toro del autor (tools/mascleta.py)
+            'ninot.png', 'ninot_base.png', 'toro.png', 'toro_ancho.png',
+            'MADTR0.DAT', 'MADTR1.DAT', 'MADTR4.DAT', 'MADTR8.DAT']   # (Rev 2.15.91) el ninot y el toro del autor (tools/mascleta.py) y (2.15.92) su trafico de Madrid
 NUNCA = ['COCHE07.DAT', 'COCHE09.DAT', 'COCHE09L.DAT', 'MUS67.ADP'] + ['MUS%d.ADP' % k for k in range(70, 78)]   # de otros juegos o de terceros
 
 

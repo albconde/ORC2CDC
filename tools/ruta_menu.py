@@ -11,7 +11,7 @@ ETIQUETA, TITULO, DESCRIPCION = 100, 110, 107
 MAY_P = {99: 'UN JUGADOR', 103: 'OPCIONES', 102: 'RANKINGS'}; MAY_G = {106: 'UN JUGADOR', 114: 'OPCIONES', 112: 'RANKINGS'}
 MIN = {105: 'OutRun para un jugador', 108: 'Disfruta con el juego original OutRun2SP', 111: 'Ver los rankings de un jugador o multijugador', 113: 'Cambiar la configuracion de la partida'}
 ROTULO = 'GUÍA BLOTEMPSA'                                       # (Rev 2.15.91) el nombre que le da el autor del port
-FRASE = 'De la capital a la costa en cinco etapas'
+FRASE = 'De la capital a la costa en seis etapas'
 
 
 def corta(D, si): ti, (x0, y0, x1, y1) = rg.rect_sprite(D, si); return np.asarray(D.rgba(ti))[y0:y1, x0:x1].astype(float)
