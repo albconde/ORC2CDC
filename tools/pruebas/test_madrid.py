@@ -33,13 +33,13 @@ def test_ruta():
 
 
 def test_visibilidad_guardada():
-    """madrid_vis.bin: tres bloques enteros (Madrid de dia, de noche y la A-3), cada uno con sus secciones completas"""
+    """madrid_vis.bin: cuatro bloques enteros (Madrid de dia, de noche, la A-3 y Murcia), cada uno con sus secciones completas"""
     import zlib
     b = open(madrid.VIS, 'rb').read(); o = n = 0
     while o < len(b):
         ni, nl, nm, nz = struct.unpack_from('<4I', b, o + 32); q = zlib.decompress(b[o + 48:o + 48 + nz]); assert len(q) == 4 * ni + nl + 2 * nm
         ini = np.frombuffer(q, '<u4', ni); assert ini[-1] == nl and (np.diff(ini.astype(int)) >= 0).all() and np.frombuffer(q, '<u2', nm, 4 * ni + nl).max() < ni - 1; o += 48 + nz; n += 1
-    assert o == len(b) and n == 3
+    assert o == len(b) and n == 4
 
 
 def test_longitud_y_glorieta():

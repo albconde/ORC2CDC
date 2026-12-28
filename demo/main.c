@@ -8904,7 +8904,7 @@ static int curso_id = -1;
 /* la RUTA ESPANOLA (docs/RUTA_ESPANOLA.md): nodo k = etapa k, sin bifurcaciones; la primera es la de Madrid. Lo que da entrar en
    cada una, en segundos (RUTA_T) */
 #define ES_RUTA(id) ((id) == RUTA_ARBOL)
-static const uint8_t RUTA_T[] = { 110, 20 };
+static const uint8_t RUTA_T[] = { 110, 20, 80 };
 static int tiempo_de(int nodo, int nivel) { return ES_RUTA(curso_id) && nodo >= 0 && nodo < (int)sizeof RUTA_T ? RUTA_T[nodo] * 60 : tim_zona(nodo, nivel); }
 static int une_recta(const etapa_t *e) { return e->izq >= 0 && e->izq == e->der; }
 static int madrid_en(int nodo) { return ES_MADRID(curso_id) || (ES_RUTA(curso_id) && nodo == 0) || (ES_PROLOGO(curso_id) && nodo == NODO_PROLOGO); }
@@ -8999,7 +8999,7 @@ static const char *const ZONA_NOMBRE[][2] = {
     { "PALM", "PALM BEACH" }, { "LAKE", "DEEP LAKE" }, { "INDU", "INDUSTRIAL COMPLEX" }, { "ALPI", "ALPINE" },
     { "SNOW", "SNOW MOUNTAIN" }, { "CLOU", "CLOUDY HIGHLAND" }, { "CAST", "CASTLE WALL" }, { "GHOS", "GHOST FOREST" },
     { "FORE", "CONIFEROUS FOREST" }, { "DESE", "DESERT" }, { "TULI", "TULIP GARDEN" }, { "METR", "METROPOLIS" },
-    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
+    { "MADR", "MADRID DREAM" }, { "MADN", "MADRID DREAM" }, { "MNCH", "A-3 LA MANCHA" }, { "MURC", "MURCIA" }, { "RUIN", "ANCIENT RUINS" }, { "CAPE", "CAPE WAY" }, { "IMPE", "IMPERIAL AVENUE" } };
 static const char *zona_nombre(int k)
 {
     static char zz[2][5]; static int t; char *z = zz[t ^= 1]; unsigned i;   /* (dos: izquierda y derecha en un rotulo) */

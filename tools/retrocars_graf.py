@@ -109,6 +109,29 @@ def escudos(D, dibuja, de_ref, log=print):
     return hechos
 
 
+def cabecera_coche(D, log=print):
+    """(Rev 2.15.88) el fondo de la cabecera de ELEGIR COCHE. En los discos de RetroCars de antes viene estropeado: el atlas paso alguna
+    vez por una paleta VQ de 256 codigos, gastada en las letras, y del rojo de la carroceria quedo un plano con manchas (texeles
+    iguales de dos en dos y cinco rojos). La imagen de partida ya no esta en esos discos: se pone la de ELEGIR MODO de su mismo MENU.DAT, del
+    reves (las rendijas, a la izquierda, como en la suya) y tramada a los 16 bits del atlas. True si la ha cambiado; una sana no se toca"""
+    import modelo as mo
+    def tiras(nombre):                                          # los tres sprites de la foto: de 83 de alto, al lado uno de otro
+        g = D.lay[D.u(nombre)][1]; q = {}
+        for p in D.pie:
+            if p[0] == g and D.spr[p[2]][2] == 83: q[p[2]] = p[4] - p[6]
+        return sorted(q, key=q.get)
+    def pixeles(si): ti, (x0, y0, x1, y1) = rect_sprite(D, si); return np.asarray(D.rgba(ti))[y0:y1, x0:x1]
+    a, b = tiras('CABECERA_COCHE'), tiras('CABECERA_MODO')
+    if len(a) != 3 or [D.spr[i][1:3] for i in a] != [D.spr[i][1:3] for i in b]: return False
+    v = np.concatenate([pixeles(i) for i in a], 1); igual = (v[:, ::2] == v[:, 1::2]).all(-1).mean()
+    if len(np.unique(v[..., 0])) > 6 or igual < .97: return False
+    f = np.concatenate([pixeles(i) for i in b], 1)[:, ::-1].astype(float); x = 0
+    t = mo.BAYER4[np.arange(f.shape[0])[:, None] % 4, np.arange(f.shape[1])[None] % 4][..., None]
+    f[..., :3] = np.clip(np.floor(f[..., :3] / 17 + t), 0, 15) * 17; f[..., 3] = 255
+    for si in a: an = D.spr[si][1]; pon_sprite(D, si, f[:, x:x + an].astype(np.uint8)); x += an
+    log('MENU.DAT: la cabecera de ELEGIR COCHE, rehecha'); return True
+
+
 # ---------------------------------------------------------------- fotos y rotulos
 def foto(ruta, w, h, yaw=-140.0, elev=15.0, ss=4, margen=1, sin_piezas=()):
     """el coche de ruta (COCHEnn.DAT) dibujado con el visor por software, recortado a lo que ocupa y escalado a caber

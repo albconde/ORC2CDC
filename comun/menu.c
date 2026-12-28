@@ -3307,9 +3307,9 @@ static void tb_mad_dibuja(void)
     for (i = 0; i <= n + et + ru; i++) madrid_caja(67 + 16 * i, 389, 13, 4, i == n + sel ? 0xffc80a14 : 0xff5a6a70, z);
     if (et && m == 1) { madrid_caja(340, 368, 4, 4, 0xffc80a14, z); texto_c(N[2], 354, 361, 1, 0.45f, z, 0x5a6a70); }
     if (m == TB_RUTA) {
-        static const char *const E[2] = { "MADRID", "A-3 LA MANCHA" };
-        texto_c("CARRERA PROPIA  16.5 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("SIN BIFURCACIONES", 262, 170, 1, 1, z, 0x46565c);
-        for (i = 0; i < 2; i++) { madrid_caja(262, 208 + 28 * i, 10, 10, 0xffc80a14, z); texto_c(E[i], 282, 204 + 28 * i, 1, 1, z, 0x46565c); }
+        static const char *const E[3] = { "MADRID", "A-3 LA MANCHA", "MURCIA" };
+        texto_c("CARRERA PROPIA  22.3 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("SIN BIFURCACIONES", 262, 170, 1, 1, z, 0x46565c);
+        for (i = 0; i < 3; i++) { madrid_caja(262, 208 + 28 * i, 10, 10, 0xffc80a14, z); texto_c(E[i], 282, 204 + 28 * i, 1, 1, z, 0x46565c); }
         return;
     }
     if (ru) { madrid_caja(330, 368, 4, 4, 0xffc80a14, z); texto_c(N[3], 344, 361, 1, .45f, z, 0x5a6a70); tilde(344, 361, .45f, z, 0x5a6a70); }

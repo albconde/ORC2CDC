@@ -3,6 +3,7 @@ castillo, las casas encaladas, el toro, los arboles y la senalizacion de la auto
 import numpy as np
 from PIL import Image, ImageDraw
 import madrid_tex as mt
+import ruta_planta as pl
 from madrid_tex import R, K, baja, lienzo, mul
 from madrid_tex2 import texto, rotulos, BLANCO, AZUL
 
@@ -25,6 +26,9 @@ def suelo(c, n=128, semilla=1, fino=.10, gordo=.09, surcos=0, hondo=.16, c2=None
     q = np.full((n, n, 4), 255, np.uint8); q[..., :3] = np.clip(o, 0, 255); return q
 
 
+CITRICO, VID, OLIVAR, HIERBA, SECA = pl.CITRICO, ((40, 66, 20), (98, 142, 42), (184, 204, 92)), ((58, 70, 46), (122, 136, 92), (200, 208, 160)), ((74, 92, 32), (134, 150, 60), (204, 204, 112)), ((128, 104, 48), (190, 162, 84), (238, 216, 140))
+
+
 def filas(tierra, mata, n=128, k=4, ancho=.42, semilla=3, bolas=0):
     """cepas u olivos vistos desde arriba: k filas por textura; bolas: matas sueltas en cada fila"""
     q = suelo(tierra, n, semilla, surcos=k * 2, hondo=.07).astype(float); y, x = np.mgrid[0:n, 0:n] / n; g = ruido(n, ((1.6, 1.0),), semilla + 7)
@@ -36,60 +40,6 @@ def filas(tierra, mata, n=128, k=4, ancho=.42, semilla=3, bolas=0):
 
 # ---------------------------------------------------------------- plantas (recortadas)
 def recorta(a, u=120): a[..., 3] = np.where(a[..., 3] > u, 255, 0); return a
-
-
-def copa(w, h, motas, tronco=None, semilla=5):
-    """arbol o mata de manchas: motas = [(x, y, radio, color)] de atras adelante"""
-    im, d = lienzo(w, h); r = np.random.RandomState(semilla)
-    if tronco:
-        for p in tronco: d.line([(a * K, b * K) for a, b in p[0]], fill=p[2], width=int(p[1] * K), joint='curve')
-    for x, y, q, c in motas:
-        for _ in range(int(9 + q * 1.4)):
-            a, m = r.uniform(0, 2 * np.pi), q * np.sqrt(r.rand()); u = x + m * np.cos(a); v = y + m * np.sin(a) * .85; l = max(1.1, q * r.uniform(.16, .36)); f = r.uniform(.72, 1.22) * (1.12 - .42 * (v - y + q) / (2 * q))
-            d.ellipse([(u - l) * K, (v - l * .8) * K, (u + l) * K, (v + l * .8) * K], fill=tuple(int(np.clip(k * f, 0, 255)) for k in c) + (255,))
-    return recorta(baja(im))
-
-
-def olivo():
-    v, o = (112, 124, 84), (78, 92, 58); return copa(64, 64, [(20, 27, 13, o), (44, 26, 14, o), (32, 18, 15, v), (17, 24, 10, v), (47, 23, 10, v), (32, 28, 13, v)], [([(32, 64), (29, 50), (20, 36)], 6, (92, 78, 62)), ([(33, 64), (35, 50), (44, 34)], 6, (78, 66, 52))], 4)
-
-
-def encina():
-    v, o = (74, 92, 48), (48, 62, 34); return copa(64, 64, [(32, 26, 23, o), (20, 24, 14, v), (44, 24, 14, v), (32, 15, 15, v), (32, 30, 14, v)], [([(32, 64), (32, 40)], 5, (70, 58, 46))], 9)
-
-
-def chopo():
-    v, o = (108, 136, 58), (70, 96, 42); return copa(32, 128, [(16, y, q, o) for y, q in ((96, 9), (76, 12), (54, 12), (34, 10), (18, 7))] + [(14, y, q, v) for y, q in ((88, 8), (66, 10), (44, 9), (26, 7), (12, 5))], [([(16, 128), (16, 40)], 3.4, (142, 134, 116))], 6)
-
-
-def pino():
-    v, o = (70, 100, 50), (44, 68, 36); return copa(64, 64, [(32, 20, 20, o), (15, 22, 11, o), (49, 22, 11, o), (32, 13, 15, v), (18, 18, 11, v), (46, 18, 11, v)], [([(32, 64), (31, 30)], 4.4, (120, 78, 54))], 8)
-
-
-def cepas():
-    """una hilera de vides de perfil (se repite a lo largo)"""
-    r = np.random.RandomState(2); im, d = lienzo(128, 32)
-    for x in range(8, 128, 16):
-        d.line([(x * K, 32 * K), ((x + 1) * K, 14 * K)], fill=(74, 56, 40, 255), width=2 * K)
-        for _ in range(26):
-            u = x + r.normal(0, 4.6); v = 13 + r.normal(0, 4.4); l = r.uniform(1.6, 3.4); f = r.uniform(.7, 1.25)
-            for g in (-128, 0, 128): d.ellipse([(u + g - l) * K, (v - l) * K, (u + g + l) * K, (v + l) * K], fill=tuple(int(k * f) for k in (92, 128, 42)) + (255,))
-    return recorta(baja(im))
-
-
-def girasoles():
-    r = np.random.RandomState(3); im, d = lienzo(128, 64)
-    for x in np.arange(0, 128, 2.2): R(d, x, 24 + r.uniform(0, 8), x + 1.5, 64, tuple(int(v * r.uniform(.7, 1.1)) for v in (78, 112, 40)) + (255,))
-    for _ in range(80): x, y = r.uniform(0, 128), r.uniform(26, 62); d.ellipse([(x - 4) * K, (y - 2) * K, (x + 4) * K, (y + 2) * K], fill=tuple(int(v * r.uniform(.7, 1.15)) for v in (84, 122, 44)) + (255,))
-    for _ in range(46):
-        x, y, q = r.uniform(5, 123), r.uniform(6, 34), r.uniform(3.6, 5.4); d.ellipse([(x - q) * K, (y - q) * K, (x + q) * K, (y + q) * K], fill=(250, int(r.uniform(186, 212)), 24, 255)); q *= .46; d.ellipse([(x - q) * K, (y - q) * K, (x + q) * K, (y + q) * K], fill=(86, 52, 24, 255))
-    return recorta(baja(im))
-
-
-def adelfas():
-    v = (72, 104, 52); a = copa(64, 32, [(x, 20, 9, v) for x in (6, 18, 30, 42, 56)], None, 5); r = np.random.RandomState(6); im = Image.fromarray(a).resize((64 * K, 32 * K)); d = ImageDraw.Draw(im)
-    for _ in range(60): x, y = r.uniform(2, 62), r.uniform(9, 24); c = ((232, 96, 140), (246, 236, 238), (240, 140, 170))[r.randint(3)]; d.ellipse([(x - 1.3) * K, (y - 1.1) * K, (x + 1.3) * K, (y + 1.1) * K], fill=c + (255,))
-    return recorta(baja(im))
 
 
 # ---------------------------------------------------------------- construcciones
@@ -169,6 +119,9 @@ def pintado(txt, fondo, c, w=128, h=32, e=None, borde=None):
     im = Image.new('RGBA', (w * K, h * K), fondo + (255,)); d = ImageDraw.Draw(im)
     if borde: d.rectangle([K, K, (w - 1) * K, (h - 1) * K], outline=borde + (255,), width=2 * K)
     texto(d, txt, w / 2, h / 2, e or min((w - 10) / (len(txt) * 5.4), h / 9.5), c + (255,)); return baja(im)
+
+
+TUNELES = ('tunelA', 'tunelM')                                 # el cartel del tunel que sale de la etapa k: adonde lleva
 
 
 def celosia():
@@ -278,13 +231,13 @@ def tarjeta(w=256, h=256):
 def todas():
     """{nombre: (funcion, lista 0 opaca / 1 recortada)}"""
     return {'cereal': (lambda: suelo((238, 190, 78), semilla=1, fino=.15, gordo=.10, surcos=8, hondo=.12, c2=(204, 146, 48), corte=.5), 0), 'rastrojo': (lambda: suelo((224, 184, 98), semilla=4, fino=.16, surcos=12, hondo=.16, c2=(178, 142, 70)), 0), 'arado': (lambda: suelo((178, 92, 54), semilla=7, fino=.16, surcos=10, hondo=.30, c2=(140, 70, 44), corte=.6), 0),
-            'barbecho': (lambda: suelo((204, 142, 84), semilla=10, fino=.16, gordo=.12, c2=(140, 136, 58)), 0), 'verde': (lambda: suelo((116, 152, 48), semilla=13, fino=.16, surcos=10, hondo=.14, c2=(86, 122, 38), corte=.6), 0), 'cuneta': (lambda: suelo((206, 166, 96), semilla=16, fino=.17, gordo=.11, c2=(122, 132, 52), corte=.32), 0), 'monteB': (lambda: suelo((190, 146, 86), semilla=19, fino=.17, gordo=.12, c2=(104, 116, 52), corte=.28), 0),
-            'vina': (lambda: filas((198, 108, 62), (82, 130, 34)), 0), 'olivar': (lambda: filas((206, 132, 76), (88, 108, 56), k=2, bolas=2, ancho=.5, semilla=5), 0), 'girasol': (lambda: filas((142, 140, 48), (244, 196, 34), k=8, ancho=.7, semilla=8), 0), 'rio': (rio, 0),
-            'olivo': (olivo, 1), 'encina': (encina, 1), 'chopo': (chopo, 1), 'pino': (pino, 1), 'cepas': (cepas, 1), 'girasoles': (girasoles, 1), 'adelfas': (adelfas, 1),
+            'barbecho': (lambda: suelo((204, 142, 84), semilla=10, fino=.16, gordo=.12, c2=(140, 136, 58)), 0), 'verde': (lambda: pl.hierba(suelo((104, 136, 46), semilla=13, fino=.12, surcos=10, hondo=.12), ((56, 88, 26), (114, 156, 50), (182, 208, 94)), 1500, 13, 4.6, .2), 0), 'cuneta': (lambda: pl.hierba(pl.hierba(suelo((202, 160, 94), semilla=16, fino=.15, gordo=.10), SECA, 420, 16, 4.6), HIERBA, 460, 17, 5.2), 0), 'monteB': (lambda: pl.hierba(pl.hierba(suelo((186, 142, 86), semilla=19, fino=.17, gordo=.12), SECA, 260, 19, 4.2), ((50, 66, 34), (102, 116, 56), (164, 168, 92)), 400, 20, 5.6), 0),
+            'vina': (lambda: pl.plantel(suelo((198, 108, 62), surcos=8, hondo=.07), VID, pl.rejilla(4, 7, tres=False, mueve=1.2), 9.6, hojas=95, ho=(5.4, 4.2)), 0), 'olivar': (lambda: pl.plantel(suelo((206, 132, 76), semilla=5, surcos=4, hondo=.07), OLIVAR, pl.rejilla(2, 2), 17.5, hojas=330, ho=(6, 2)), 0), 'girasol': (lambda: pl.plantel(suelo((104, 120, 44), semilla=8, surcos=8, hondo=.16), ((196, 128, 14), (248, 190, 26), (255, 226, 92)), pl.rejilla(8, 9, mueve=.8), 6.2, hojas=26, ho=(5, 2.6), centro=(82, 50, 24)), 0), 'rio': (rio, 0),
+            **{q: (getattr(pl, q), 1) for q in ('olivo', 'encina', 'chopo', 'pino', 'cepas', 'girasoles', 'adelfas')},
             'molino': (molino, 0), 'aspas': (aspas, 1), 'cono': (cono, 0), 'sillarejo': (sillarejo, 0), 'almenas': (almenas, 1), 'casas': (casas, 0), 'teja': (teja, 0), 'cal': (lambda: mt.liso(CAL, 32, 32, 4), 0), 'tinaja': (tinaja, 0), 'hormigon': (hormigon, 0), 'celosia': (celosia, 1),
             'toro': (toro, 1), 'quijote': (quijote, 1), 'helice': (helice, 1), 'ovejas': (ovejas, 1), 'torreta': (torreta, 1), 'telon_sierra': (sierra, 1), 'asfalto': (asfalto, 0), 'telon_lomas': (lambda: sierra(lomas=True), 1),
             'rutaA': (lambda: rotulos(('A-3 VALENCIA', 'TARANCON', 'HONRUBIA', 'A-31 MURCIA')), 0), 'rutaB': (lambda: rotulos(('ALBACETE', 'MURCIA', 'VALENCIA', 'A-3')), 0), 'rutaC': (lambda: rotulos(('RIO TAJO', 'CASTILLO', 'MOLINOS', 'SERVICIO'), (112, 62, 34, 255), flecha=False), 0),
-            'gasolina': (lambda: pintado('ARKRETRO OIL', (206, 26, 34), (250, 246, 236)), 0), 'venta': (lambda: pintado('VENTA RETROCARS', CAL, (150, 40, 34), borde=(58, 96, 168)), 0), 'bodega': (lambda: pintado('BODEGA', CAL, (112, 26, 44)), 0), 'tunelA': (lambda: pintado('A-3 LA MANCHA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0)}
+            'gasolina': (lambda: pintado('ARKRETRO OIL', (206, 26, 34), (250, 246, 236)), 0), 'venta': (lambda: pintado('VENTA RETROCARS', CAL, (150, 40, 34), borde=(58, 96, 168)), 0), 'bodega': (lambda: pintado('BODEGA', CAL, (112, 26, 44)), 0), 'tunelA': (lambda: pintado('A-3 LA MANCHA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0), 'tunelM': (lambda: pintado('A-30 MURCIA', AZUL[:3], BLANCO[:3], borde=BLANCO[:3]), 0)}
 
 
 if __name__ == '__main__':

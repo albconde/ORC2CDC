@@ -273,3 +273,23 @@ def test_silencios(tmp_path):
     for n, x in (('MUS1.ADP', np.concatenate([s, z])), ('MUS2.ADP', s), ('MUS70.ADP', np.concatenate([s, z]))): (tmp_path / n).write_bytes(x.tobytes())
     assert mf.silencios(str(tmp_path), lambda t: None) == 2 * mf.BLOQUE >> 10 and mf.silencios(str(tmp_path), lambda t: None) == 0
     assert (tmp_path / 'MUS1.ADP').read_bytes()[:len(s)] == s.tobytes() and (tmp_path / 'MUS2.ADP').stat().st_size == len(s) and (tmp_path / 'MUS70.ADP').stat().st_size == len(s) + len(z)
+
+
+def test_cabecera_coche():
+    """la foto de ELEGIR COCHE gastada por la paleta se cambia por la de ELEGIR MODO, del reves; una sana no se toca, y a la segunda, tampoco"""
+    import retrocars_graf as g
+    class Falso:
+        def __init__(d, mala):
+            r = np.random.RandomState(1); y, x = np.mgrid[0:83, 0:96]; f = np.stack([120 + x + r.randint(0, 20, x.shape), x // 4, y // 4, np.full(x.shape, 255)], -1).astype(np.uint8); q = f.copy()
+            if mala: q[..., :3] = np.where((x // 2 + y // 9)[..., None] % 3 > 0, (187, 0, 17), (153, 0, 0))
+            a = np.zeros((256, 128, 4), np.uint8); a[:83, :96] = q; a[100:183, :96] = f; d.im = a; d.f = f
+            d.tex = [(128, 256, 2, 1, b'')]; d.spr = [(0, 32, 83, 0, u * 32 / 128, v / 256, (u + 1) * 32 / 128, (v + 83) / 256) for v in (0, 100) for u in range(3)]
+            d.lay = [(0, 0), (0, 1)]; d.pie = [(k // 3, 0, k, 0, (k % 3) * 32, 0, 0) for k in range(6)]
+        def u(d, n): return ('CABECERA_COCHE', 'CABECERA_MODO').index(n)
+        def rgba(d, ti): return d.im
+    def pon(D, si, img): _, (x0, y0, x1, y1) = g.rect_sprite(D, si); D.im[y0:y1, x0:x1] = img
+    viejo, g.pon_sprite = g.pon_sprite, pon
+    try:
+        D = Falso(True); assert g.cabecera_coche(D, log=lambda s: None); n = D.im[:83, :96].astype(int); assert abs(n[..., 0] - D.f[:, ::-1, 0].astype(int)).max() <= 17 and (D.im[100:183, :96] == D.f).all()
+        assert not g.cabecera_coche(D, log=lambda s: None); D = Falso(False); b = D.im.copy(); assert not g.cabecera_coche(D, log=lambda s: None) and (D.im == b).all()
+    finally: g.pon_sprite = viejo

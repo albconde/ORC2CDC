@@ -652,7 +652,7 @@ def main_iso(op, pos, informe):
     if op.get('solo_preflight'): informe('preflight correcto (--solo-preflight: no se convierte nada)'); return
     op['canciones'] = carpeta_canciones(car, op, informe)
     t0 = time.time()
-    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe)
+    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe)
     if op.get('solo_datos'): informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)
 
@@ -743,8 +743,8 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
 
 
 MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
-          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
-RUTA_ZDEF = ['SEG68.DAT', 'BK904.DAT', 'BK906.DAT']
+          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT', 'SEG69.DAT', 'COL69.DAT', 'BK905.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+RUTA_ZDEF = ['SEG68.DAT', 'SEG69.DAT', 'BK904.DAT', 'BK905.DAT', 'BK906.DAT']
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
 
 # (Rev 2.15.85) etapas del juego que tools/pak_union.py dejo sueltas: comprimidas sin perdida, solo si el disco no cabe. En
@@ -760,6 +760,16 @@ def etapas_z(k):
         L = [f for f in ETAPAS_ZDEF[k] if os.path.isfile(os.path.join(D, f))]
         if L: zdef.carpeta(D, L, informe=lambda l: informe('  etapas comprimidas sin perdida: ' + l))
     return f
+
+
+def cabecera_al_disco(D, informe):
+    """(Rev 2.15.88) el rojo de la cabecera de ELEGIR COCHE, que en los discos de antes salia plano y con manchas (tools/retrocars_graf.py)"""
+    import menu_musica, retrocars_graf
+    m = os.path.join(D, 'MENU.DAT')
+    try:
+        M = menu_musica.Dat(m)
+        if retrocars_graf.cabecera_coche(M, informe): M.escribe(m + '.nuevo'); os.replace(m + '.nuevo', m)
+    except Exception as e: informe('AVISO: la cabecera de ELEGIR COCHE se queda como estaba (%s)' % e)
 
 
 def madrid_quita(D):
@@ -910,7 +920,7 @@ def main():
     if hecho:
         informe('== datos: los %d ficheros de tu disco' % len(os.listdir(D))); fichas_sp(D, W, informe); turbo_furgoneta(D, W, informe); coches_al_dia(D, informe); moto_al_disco(D, W, informe); cancion_al_disco(D, W, informe)
     else: convierte(D, W, car, iso, racer, logo, op, informe)
-    madrid_al_disco(D, W, informe)
+    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe)
     if op.get('solo_datos'):
         informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)

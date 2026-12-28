@@ -39,20 +39,23 @@ def sitio(t, s, d, l):
 # ---------------------------------------------------------------- terreno
 class Terreno:
     """alturas en una rejilla de LADO m: junto a la carretera, algo por debajo de ella; lejos, lomas suaves y los CERROS"""
-    def __init__(g, t):
+    def __init__(g, t, cerros=CERROS, rio=rt.A3_RIO, rio_y=RIO_Y, izq=24, der=9, otra=OTRA[1] + 1.6, llano=None):
+        """cerros: (s, d, l, alto, radio); rio: donde lo cruza; izq, der: hasta donde se baja a los lados; otra: lo que ocupa, a la
+        izquierda, la otra calzada; llano: (desde, hasta) sin lomas (la ciudad)"""
+        g.otra = otra
         from scipy.spatial import cKDTree
         g.t = t; S = np.arange(0, t.largo + 1, 6.0); C = np.array([t.p(s) for s in S]); g.S, g.C = S, C; mar = LEJOS + 120
         lo = np.floor((C[:, [0, 2]].min(0) - mar) / LADO) * LADO; hi = C[:, [0, 2]].max(0) + mar; g.X, g.Z = np.arange(lo[0], hi[0], LADO), np.arange(lo[1], hi[1], LADO)
         G = np.stack(np.meshgrid(g.X, g.Z, indexing='ij'), -1); g.G = G; T = cKDTree(C[:, [0, 2]]); g.dc, g.ic = T.query(G); d, i = T.query(G.reshape(-1, 2), k=30); w = 1 / np.maximum(d, 25.0) ** 2
         base = ((C[:, 1][i] * w).sum(1) / w.sum(1)).reshape(g.dc.shape); x, z = G[..., 0], G[..., 1]
-        n = 7 * np.sin(x / 210 + 1.1) * np.cos(z / 260) + 5 * np.sin(x / 95 - z / 140 + .6) + 3 * np.cos(z / 71 + x / 190); f = np.clip((g.dc - 60) / 260, 0, 1); f = f * f * (3 - 2 * f); H = base - 2.6 + f * (n + 6)
-        for s, d, l, h, r in CERROS: p = sitio(t, s, d, l); k = np.hypot(x - p[0], z - p[2]) / r; H += h * np.exp(-k ** 2.6) * np.clip((g.dc - 24) / 40, 0, 1)
-        a = t.p(rt.A3_RIO); q = t.rumbo(rt.A3_RIO); g.rio = (a, np.array([np.cos(q), -np.sin(q)])); ade = np.array([-np.sin(q), -np.cos(q)]); v = (G - a[[0, 2]]) @ ade; u = (G - a[[0, 2]]) @ g.rio[1]
-        v = v - 30 * np.sin(u / 170) * np.clip(abs(u) / 120, 0, 1); g.v = v; k = np.clip((abs(v) - 48) / 46, 0, 1); k = k * k * (3 - 2 * k); H = np.where(abs(u) < 900, (RIO_Y - 2.6) * (1 - k) + H * k, H)
+        n = 7 * np.sin(x / 210 + 1.1) * np.cos(z / 260) + 5 * np.sin(x / 95 - z / 140 + .6) + 3 * np.cos(z / 71 + x / 190); f = np.clip((g.dc - 60) / 260, 0, 1); f = f * f * (3 - 2 * f); f = f if llano is None else f * np.where((S[g.ic] > llano[0]) & (S[g.ic] < llano[1]), np.clip((g.dc - 240) / 200, 0, 1), 1); H = base - 2.6 + f * (n + 6)
+        for s, d, l, h, r in cerros: p = sitio(t, s, d, l); k = np.hypot(x - p[0], z - p[2]) / r; H += h * np.exp(-k ** 2.6) * np.clip((g.dc - 24) / 40, 0, 1)
+        a = t.p(rio); q = t.rumbo(rio); g.rio = (a, np.array([np.cos(q), -np.sin(q)])); ade = np.array([-np.sin(q), -np.cos(q)]); v = (G - a[[0, 2]]) @ ade; u = (G - a[[0, 2]]) @ g.rio[1]
+        v = v - 30 * np.sin(u / 170) * np.clip(abs(u) / 120, 0, 1); g.v = v; k = np.clip((abs(v) - 48) / 46, 0, 1); k = k * k * (3 - 2 * k); H = np.where(abs(u) < 900, (rio_y - 2.6) * (1 - k) + H * k, H)
         g.H = H
         for _ in range(3):                                      # y nunca por encima de las calzadas: se baja la casilla que asome
             for s in range(0, t.largo + 1, 6):
-                for l in np.linspace(-t.ancho(s) - 24, t.ancho(s) + 9, 9):
+                for l in np.linspace(-t.ancho(s) - izq, t.ancho(s) + der, 9):
                     p = t.p(s, l); m = g.y(p[[0, 2]]) - p[1] + .9
                     if m > 0: a, b = int((p[0] - g.X[0]) / LADO), int((p[2] - g.Z[0]) / LADO); H[a:a + 2, b:b + 2] -= m
     def y(g, p):
@@ -63,7 +66,7 @@ class Terreno:
     def libre(g, p):
         """m de campo entre p (x, z) y la carretera mas cercana, contando la otra calzada"""
         if not hasattr(g, 'arb'): from scipy.spatial import cKDTree; g.arb = cKDTree(g.C[:, [0, 2]])
-        d, i = g.arb.query(p); s = g.S[i]; w = g.t.rumbo(s); q = np.asarray(p) - g.C[i][[0, 2]]; return d - g.t.ancho(s) - 2.6 - (0 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else OTRA[1] + 1.6)
+        d, i = g.arb.query(p); s = g.S[i]; w = g.t.rumbo(s); q = np.asarray(p) - g.C[i][[0, 2]]; return d - g.t.ancho(s) - 2.6 - (0 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else g.otra)
     def cara(g, s, d, l=0.0, desde=0.0, giro=0.0, h=0.0):
         """un marco en ese sitio, de cara a quien pasa por s + desde"""
         p = sitio(g.t, s, d, l); p[1] = g.y(p[[0, 2]]) + h; c = g.t.p(s + desde); return Marco(p, float(np.arctan2(c[0] - p[0], c[2] - p[2])) + giro)
@@ -75,8 +78,9 @@ def cultivo(s, sg):
     return 'cereal'
 
 
-def terreno(e, t):
-    g = Terreno(t); X, Z, H, dc, ic = g.X, g.Z, g.H, g.dc, g.ic; r = np.random.RandomState(12); par = r.randint(len(PARCELAS), size=(len(X) // 4 + 2, len(Z) // 5 + 2)); n = 0
+def terreno(e, t, g=None, propia=None):
+    """las tiras del terreno; propia(i, j): la textura de esa casilla (de serie, los cultivos de La Mancha)"""
+    g = g or Terreno(t); X, Z, H, dc, ic = g.X, g.Z, g.H, g.dc, g.ic; r = np.random.RandomState(12); par = r.randint(len(PARCELAS), size=(len(X) // 4 + 2, len(Z) // 5 + 2)); n = 0
     a = t.rumbo(t.largo); fin = g.C[-1][[0, 2]]; ade = np.array([-np.sin(a), -np.cos(a)]); lad = np.array([-ade[1], ade[0]]); rel = g.G - fin; u, v = rel @ ade, rel @ lad; g.fuera = (u > -10) & (abs(v) < 130) & (u < 900) | (g.G[..., 1] > 8) & (abs(g.G[..., 0]) < 64) & (g.G[..., 1] < 170)
     dx, dz = np.gradient(H, LADO); N = np.stack([-dx, np.ones_like(H), -dz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); L = np.clip(.44 + .72 * np.maximum(0, N @ SOL), .4, 1.0)
     def lado(i, j): s = g.S[ic[i, j]]; q = g.G[i, j] - g.C[ic[i, j]][[0, 2]]; w = t.rumbo(s); return s, 1 if q @ np.array([np.cos(w), -np.sin(w)]) > 0 else -1
@@ -86,6 +90,7 @@ def terreno(e, t):
         if np.ptp(H[k]) > 13: return 'monteB'
         if dc[k].min() < 130: return cultivo(*lado(i, j))
         return PARCELAS[par[(i + j // 9) // 4, j // 5]]
+    tex = propia or tex
     for i in range(len(X) - 1):
         j = 0
         while j < len(Z) - 1:
@@ -93,12 +98,12 @@ def terreno(e, t):
             if not vale(j): j += 1; continue
             c = tex(i, j); j0 = j
             while j < len(Z) - 1 and vale(j) and j - j0 < 8 and tex(i, j) == c: j += 1
-            K = [(i + a, b) for b in range(j0, j + 1) for a in (0, 1)]; e.grupo(('terreno', i // 6, j0 // 6), 12); m = 20.0 if c in ('vina', 'olivar') else 32.0
+            K = [(i + a, b) for b in range(j0, j + 1) for a in (0, 1)]; e.grupo(('terreno', i // 6, j0 // 6), 12); m = 20.0 if c in ('vina', 'olivar') else 14.0 if propia and (c[:3] == 'hue' or c in ('lechugas', 'pimientos', 'baldosa')) else 32.0
             e.tira(c, [(X[a], H[a, b], Z[b]) for a, b in K], [(X[a] / m, Z[b] / m) for a, b in K], [np.array([1, .97, .90]) * L[a, b] + np.array([0, .01, .05]) * (1 - L[a, b]) for a, b in K]); n += 1
     print('terreno: %d tiras' % n); return g
 
 
-def horizonte(e, g):
+def horizonte(e, g, telon=lambda s: 'telon_lomas'):
     from madrid_fondo import curvas
     n = 0
     for p, cerrada in curvas(g.X, g.Z, g.dc - LEJOS):
@@ -107,7 +112,7 @@ def horizonte(e, g):
         for b in range(k):
             r = p[b * 8:b * 8 + 9]; c = r - g.C[-1][[0, 2]]; a = g.t.rumbo(g.t.largo); u, v = c @ np.array([-np.sin(a), -np.cos(a)]), c @ np.array([np.cos(a), -np.sin(a)])
             if ((u > 0) & (u < 480) & (abs(v) < 130)).all(): continue
-            e.nodo(12); e.tira('telon_lomas', [(x, g.y((x, z)) + o, z) for x, z in r for o in (-6, 28)], [(o / 8, v) for o in range(9) for v in (0, 1)], (1, 1, 1)); n += 1
+            e.nodo(12); e.tira(telon(g.S[np.argmin(np.hypot(*(g.C[:, [0, 2]] - r[4]).T))]), [(x, g.y((x, z)) + o, z) for x, z in r for o in (-6, 28)], [(o / 8, v) for o in range(9) for v in (0, 1)], (1, 1, 1)); n += 1
     # la sierra, detras: un anillo convexo (visto desde dentro no se pliega nunca), mas alto cuanto mas lejos queda de la carretera
     from scipy.spatial import ConvexHull, cKDTree
     c = np.concatenate([g.C[:, [0, 2]] + (LEJOS + 110) * np.array([np.cos(a), np.sin(a)]) for a in np.arange(24) * np.pi / 12]); q = c[ConvexHull(c).vertices]; q = np.concatenate([q, q[:1]]); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]

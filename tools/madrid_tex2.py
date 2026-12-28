@@ -159,7 +159,8 @@ def semaforo():
     a = baja(im); a[..., 3] = np.where(a[..., 3] > 110, 255, 0); return a
 
 
-def seto(): return mt.liso((62, 96, 48), 32, 32, 20, semilla=31)
+def seto():
+    import ruta_planta; return ruta_planta.seto()
 
 
 def flores():
@@ -183,10 +184,8 @@ def kiosco(w=64, h=64):
     R(d, 0, 0, w, 10, (30, 60, 48)); R(d, 4, 12, 60, 18, (214, 208, 190)); texto(d, 'PRENSA', 32, 15, .8, (40, 40, 40, 255)); return baja(im, 2, 33)
 
 
-def cipres(w=32, h=128):
-    r = np.random.RandomState(12); y, x = np.mgrid[0:h, 0:w]; q = np.clip(y / h, 0, 1); an = 13 * np.sqrt(np.clip(q * 1.6, 0, 1)) * np.where(q > .9, .5, 1); m = abs(x - 15.5) < an * (.82 + .3 * r.rand(h, w)); a = np.zeros((h, w, 4), np.uint8); f = (.6 + .5 * r.rand(h, w)) * (1.1 - .5 * abs(x - 12) / 16)
-    for j, c in enumerate((46, 78, 42)): a[..., j] = np.clip(c * f, 0, 255)
-    a[..., 3] = m * 255; return a
+def cipres():
+    import ruta_planta; return ruta_planta.cipres()
 
 
 NOCHES = ('mayor', 'arcada', 'prado', 'correos', 'atocha', 'abanico', 'chapa', 'hierro', 'reloj', 'autobus', 'taxiP', 'policia', 'lunas', 'parada', 'kiosco', 'bandera')

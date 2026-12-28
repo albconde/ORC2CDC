@@ -10,15 +10,16 @@ import madrid_traza as mz
 def traza(): return mz.Traza(mz.U_CURVAS, mz.U_ALTURA, mz.U_ANCHO, mz.U_LARGO, 0)
 
 
-def union(D, sal, noche, ruta=False):
+def union(D, sal, noche, ruta=0):
     import madrid as md, modelo
-    t = traza(); e = md.Escena(md.Puerto(D), noche); md.propias(e); bk = md.BK + (4 if ruta else 2 + noche); T0, T1 = mz.U_TUNEL; G = (.93, .95, .97)
+    t = traza(); e = md.Escena(md.Puerto(D), noche); md.propias(e); bk = md.BK + (3 + ruta if ruta else 2 + noche); T0, T1 = mz.U_TUNEL; G = (.93, .95, .97)
     e.fijo = False
     if noche: e.lum = np.array([t.p(s, sg * (t.ancho(s) + 3))[[0, 2]] for s in range(4, T0, 32) for sg in (-1, 1)])
     for s0 in range(0, T0, 50): e.nodo(6); md.calzada(e, t, s0, min(T0, s0 + 50))
     e.fijo = True
     for i in range(20): a, b = (T0 + (T1 - T0) * q / 20 for q in (i, i + 1)); e.nodo(6); md.calzada(e, t, a, b, md.OSC * tinte((a + b) / 2, noche))
     md.tubo(e, t, T0, T1, lambda s: tinte(s, noche)); e.nodo(6); md.calzada(e, t, T1, t.largo, G); e.fijo = False
+    if ruta: import ruta_tex; [e.prop.__setitem__(q, (ruta_tex.todas()[q][0](), 0)) for q in ('cuneta', *ruta_tex.TUNELES)]      # (la de la RUTA ESPANOLA: sale a la A-3)
     for s0 in range(0, T0, 50):                                 # la rampa: muros de granito y barandilla
         e.nodo(7); s1 = min(T0, s0 + 50)
         for sg in (-1, 1):
@@ -28,16 +29,15 @@ def union(D, sal, noche, ruta=False):
             for s in md.rango(s0, s1, 8): P += [t.p(s, x := sg * (t.ancho(s) + 2.2)) * [1, 0, 1] + [0, y, 0] for y in (.1, 1.25)]; UV += [(s / 4, 0), (s / 4, 1)]
             e.tira((25, 96), P, UV, (.97, .97, .95))
         for sg in (-1, 1):
-            for f0, f1, h0, h1, tx, m in ((2.2, 70, .14, .1, (30, 65), 8), (70, 190, .1, -1.5, (0, 4), 30)):
+            for f0, f1, h0, h1, tx, m in ((2.2, 70, .14, .1, 'cuneta' if ruta > 1 else (30, 65), 8), (70, 190, .1, -1.5, 'cuneta' if ruta > 1 else (0, 4), 30)):
                 P, UV = [], []
                 for s in md.rango(s0, s1, 25):
                     for f, h in ((f0, h0), (f1, h1)): q = t.p(s, sg * (t.ancho(s) + f)); q[1] = h; P.append(q); UV.append((s / m, f / m))
                 e.tira(tx, P, UV, (.95, .97, .99))
-    if ruta: import ruta_tex; [e.prop.__setitem__(q, (ruta_tex.todas()[q][0](), 0)) for q in ('tunelA', 'cuneta')]      # (la de la RUTA ESPANOLA: sale a la A-3)
-    a = t.ancho(T0) + 2.1; rot = ('tunelA', (0, 1, 0, 1)) if ruta else ('rotB', (0, 1, 0, .25))
+    a = t.ancho(T0) + 2.1; rot = (ruta_tex.TUNELES[ruta - 1], (0, 1, 0, 1)) if ruta else ('rotB', (0, 1, 0, .25))
     for i in range(6):                                          # la plaza de encima, bajo las torres
         z = -T0 - i * 62
-        for x in range(-190, 190, 76): e.nodo(8); e.tapa((30, 65), [(x, z), (x + 76, z), (x + 76, z - 62), (x, z - 62)], .12, 8)
+        for x in range(-190, 190, 76): e.nodo(8); e.tapa('cuneta' if ruta > 1 else (30, 65), [(x, z), (x + 76, z), (x + 76, z - 62), (x, z - 62)], .12, 8)
     md.boca(e, t, T0, 1, a + .4); e.fijo = True; M = md.Marco(t.p(T0 - .3, 0, md.ALTO + .3), t.rumbo(T0)); e.nodo(8); e.cuadro(rot[0], M.p(-3.6, 0, 0), M.p(3.6, 0, 0), 1.9, rot[1], (1, 1, 1)); e.fijo = False
     sn = e.noche; e.noche = False                               # la otra boca es ya de PALM: de dia siempre
     md.boca(e, t, T1, -1); md.monte(e, t, T1 - 100, T1)
@@ -56,5 +56,6 @@ def todo(D, sal):
     import madrid as md
     import ruta
     for no in (0, 1): union(D, sal, no)
-    union(D, sal, 0, True); ruta.meta(D, sal)
+    for k in range(len(ruta.ETAPAS)): union(D, sal, 0, k + 1)     # las de la ruta: BK904 y siguientes
+    ruta.meta(D, sal)
     md.colision(traza(), os.path.join(sal, 'COLBK90.DAT'), 0, 0, 1)
