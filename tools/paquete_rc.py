@@ -28,7 +28,8 @@ CERRADURAS = [('PARAM.DAT', 'conv_param.py', 'fichero'), ('SALIDA.DAT', 'conv_sa
 COCHES = ['COCHE%d%s.DAT' % (k, l) for k in (10, 11, 12, 13, 14) for l in ('', 'L')] + ['COCHE08.DAT']   # (Rev 2.15.79: la 8, BlostKira Bike)
 SONIDOS = ['BARIE.DAT', 'BSFX.DAT', 'DLSFX.DAT', 'ECSFX.DAT', 'KITT.DAT', 'KSFX.DAT', 'KTURB.DAT', 'MSFX.DAT', 'MTURB.DAT', 'SALTO.DAT', 'VDESP.DAT', 'VSFX.DAT', 'VSILB.DAT', 'VUELO.DAT']
 CANCIONES = ['MUS%d.ADP' % k for k in range(78, 88)]   # las del autor: NEON COAST OVERDRIVE, COASTAL DRIVE-A, PULSE BLOSTE KNIGHT, KANEDABLOST y BLOSTEANDO LA CIUDAD
-RECURSOS = ['logo.png', 'titulo.png', 'titulo.json', 'caratula18.png', 'caratula19.png', 'caratula20.png', 'caratula21.png']
+RECURSOS = ['logo.png', 'titulo.png', 'titulo.json', 'caratula18.png', 'caratula19.png', 'caratula20.png', 'caratula21.png',
+            'ninot.png', 'ninot_base.png', 'toro.png', 'toro_ancho.png']   # (Rev 2.15.91) el ninot y el toro del autor (tools/mascleta.py)
 NUNCA = ['COCHE07.DAT', 'COCHE09.DAT', 'COCHE09L.DAT', 'MUS67.ADP'] + ['MUS%d.ADP' % k for k in range(70, 78)]   # de otros juegos o de terceros
 
 

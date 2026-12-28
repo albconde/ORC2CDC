@@ -4,7 +4,7 @@ Central, la Lonja, la catedral y el Micalet, las torres de Quart y de Serranos, 
 Malvarrosa. Trazado: ruta_traza.va; texturas: ruta_tex_va.py; piezas de base: madrid.py, ruta_mancha.py, ruta_murcia.py y ruta_levante.py."""
 import sys
 import numpy as np
-import ruta_traza as rt, ruta_mancha as rm, ruta_murcia as mu, ruta_levante as lv, ruta_falla
+import ruta_traza as rt, ruta_mancha as rm, ruta_murcia as mu, ruta_levante as lv, mascleta
 from madrid import Marco, luz, cruzan
 from madrid_mon import circulo, rect, cupula, bulto
 from ruta_mancha import sitio, cartel, portico
@@ -221,7 +221,7 @@ def todo(e, t):
     grande(e, .95, palau, cara(470, 205, 0, h=3)); grande(e, 1.1, hemisferic, cara(740, 176, 0, h=2.6)); grande(e, .92, museu, cara(990, 172, 0, h=2.6)); agora(e, cara(1250, 176, 20, h=2)); assut(e, cara(1250, 262, -52, giro=.35, h=2), .95); grande(e, 1.15, oceano, cara(1500, 156, -6, h=2.6))
     for x, d, h, tx in ((-24, 0, 58, 'vbG'), (2, 14, 72, 'vbG'), (27, 4, 48, 'hotC')): lv.torre_(e, Marco(cara(1720, 184 + d, x, h=0).p(0, 0, 0), cara(1720, 184, 0).ang), 22, 17, h, tx)
     for d, l, a in ((128, -13, .4), (134, 18, -.4), (150, 2, .1)): e.nodo(10); mu.barraca(e, cara(260, d, l, giro=a, h=1.2), 2.3)
-    grande(e, 1.15, colon, cara(2020, 152, 0, h=2.6)); grande(e, 1.12, norte, cara(2260, 160, 0, h=2.6)); grande(e, 1.15, toros, cara(2500, 172, 0, h=2.6)); grande(e, 1.1, ayuntamiento, cara(2730, 162, 0, h=2.8)); ruta_falla.falla(e, cara(3060, 138, 0, h=3.2)); grande(e, 1.15, mercado, cara(3290, 160, 0, h=2.8)); grande(e, 1.3, lonja, cara(3520, 152, 4, h=2.8)); grande(e, 1.2, catedral, cara(3760, 164, 10, h=2.8)); grande(e, 1.2, catalina, cara(4010, 150, 0, h=3))
+    grande(e, 1.15, colon, cara(2020, 152, 0, h=2.6)); grande(e, 1.12, norte, cara(2260, 160, 0, h=2.6)); grande(e, 1.15, toros, cara(2500, 172, 0, h=2.6)); grande(e, 1.1, ayuntamiento, cara(2730, 162, 0, h=2.8)); mascleta.en_marco(e, cara(3060, 138, 0, h=3.2), 3.6); grande(e, 1.15, mercado, cara(3290, 160, 0, h=2.8)); grande(e, 1.3, lonja, cara(3520, 152, 4, h=2.8)); grande(e, 1.2, catedral, cara(3760, 164, 10, h=2.8)); grande(e, 1.2, catalina, cara(4010, 150, 0, h=3))
     grande(e, 1.2, puerta, cara(4240, 156, 0, h=2.6), 'quart', 9.5, 32, 10, 16); grande(e, 1.25, puerta, cara(4700, 154, 0, h=2.6), 'serranos', 9.5, 31, 10, 8, np.pi / 8); estadio(e, cara(4930, 200, 0, h=3)); grande(e, 1.2, reloj, cara(5250, 160, 0, h=2.6)); grande(e, 1.0, veles, cara(5480, 158, 0, h=2))
     for x, z in ((-22, -34), (22, -34), (-32, -22), (32, -22)): M = cara(3060, 138, 0, h=.6); e.grupo(('pfa', 0), 10); e.cruz('palmera', np.array(M.p(x, 0, z + 30)), 7, 14, 1, x)
     for s, d, w in VISTAS + [(5480, 158, 60)]: oc.append([sitio(t, s, a, l)[[0, 2]] for a, l in ((-30, -13), (-30, 13), (d - 20, w), (d + 75, w + 6), (d + 75, -w - 6), (d - 20, -w))])

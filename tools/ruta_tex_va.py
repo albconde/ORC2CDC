@@ -8,7 +8,7 @@ from madrid_tex import R, K, baja, lienzo, mul
 from madrid_tex2 import rotulos, texto
 from madrid_tex3 import Relieve, tono, sillares, hiladas, reja, balcon, S
 from ruta_tex import suelo, recorta, pintado, ruido, HIERBA
-import ruta_falla, ruta_tex, ruta_tex_mu as tm, ruta_tex_lv as tl, ruta_planta as pl
+import ruta_tex, ruta_tex_mu as tm, ruta_tex_lv as tl, ruta_planta as pl
 from ruta_tex_lv import G, L
 
 PIEDRA, BLANCO = (222, 198, 156), (246, 246, 242)
@@ -214,7 +214,7 @@ def todas():
               'enA': (lambda: m3.estuco((236, 206, 150), v, semilla=116, remates=('curvo', 'triangulo')), 0), 'enB': (lambda: m3.estuco((214, 150, 112), v, semilla=117, arco=True), 0), 'enC': (lambda: m3.estuco((240, 234, 218), (224, 200, 156), semilla=118, postigo=(92, 122, 96)), 0), 'enD': (lambda: m3.estuco((190, 206, 190), v, semilla=119), 0), 'vbE': (lambda: tm.pisos((186, 112, 78), (56, 116, 78), semilla=120), 0), 'vbF': (lambda: tm.pisos((236, 228, 212), (224, 126, 44), semilla=121, visto=False), 0), 'vbG': (lambda: m3.vidrio((104, 152, 184), (222, 226, 228), 8, 8, semilla=122), 0),
               'valA': (lambda: rotulos(('VALENCIA', 'CIUDAD ARTES', 'CENTRO', 'LA MARINA')), 0), 'valB': (lambda: rotulos(('ESTACION', 'AYUNTAMIENTO', 'CATEDRAL', 'SERRANOS')), 0), 'valC': (lambda: rotulos(('PUERTO', 'MALVARROSA', 'MESTALLA', 'V-21 BARCELONA')), 0),
               'rotE': (lambda: pintado('ESTACION DEL NORTE', (244, 234, 208), (60, 100, 70)), 0), 'rotM': (lambda: pintado('MERCADO CENTRAL', (240, 228, 200), (150, 60, 40)), 0), 'rotT': (lambda: pintado('PLAZA DE TOROS', (238, 214, 170), (150, 40, 34)), 0), 'rotF': (lambda: pintado('FALLA RETROCARS', (250, 206, 60), (190, 40, 60), borde=(40, 92, 176)), 0)})
-    O.update({'carton': (ruta_falla.carton, 0), 'azulejo': (ruta_falla.azulejo, 0)}); return O
+    return O
 
 
 if __name__ == '__main__':

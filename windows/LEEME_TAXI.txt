@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.90, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.91, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,9 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.91) La RUTA ESPANOLA pasa a llamarse GUIA BLOTEMPSA en el menu principal y en el tablero, con el toro y el ninot del autor del
+port en la portada. La falla de la plaza de Valencia es ahora ese ninot, LA MASCLETA DELS 16 BITS, que tambien esta en la meta.
+
 (Rev 2.15.90) RUTA ESPANOLA: solo hay tuneles en Madrid; de la A-3 a Murcia, a Levante y a Valencia se pasa por carretera, al aire
 libre y sin pantalla de carga. La tarde avanza con la carrera: de dia en La Mancha, sol bajo en la costa y atardecer en Valencia. Y la
 falla de la plaza, esculpida entera en 3D, con el erizo azul saltando por el aro.

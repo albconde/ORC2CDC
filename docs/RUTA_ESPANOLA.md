@@ -1,12 +1,14 @@
 # RUTA ESPANOLA (carrera propia de RetroCars)
 
+En el juego se llama **GUIA BLOTEMPSA** desde la Rev 2.15.91 (nombre del autor del port); en el codigo y aqui sigue siendo la ruta espanola.
+
 Una carrera sin bifurcaciones que empieza en MADRID DREAM (docs/MADRID_DREAM.md), sigue por la A-3 a Murcia y, por la costa de Levante, llega a Valencia. No sustituye nada del juego: las campanas,
 las etapas sueltas y sus records son los de siempre. Plan del usuario: Madrid, A-3 por La Mancha, Murcia, carretera a Valencia, Valencia,
 carretera a Barcelona y Barcelona. **Hechas (Rev 2.15.90): las cinco primeras** (34,5 km), con una meta provisional a la salida de Valencia. Ocupa en el disco y en el menu
 principal el sitio del port de OutRunners, que se quito a peticion del autor del port.
 
 ## Donde esta
-En el menu principal, tercera opcion: RUTA ESPANOLA (abre el tablero con ella ya elegida; `tb_directo`). Tambien en OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
+En el menu principal, tercera opcion: GUIA BLOTEMPSA (abre el tablero con ella ya elegida; `tb_directo`). Tambien en OUTRUN, tablero de cursos, una posicion a la derecha de MADRID DREAM (la ultima). No guarda records ni toca el formato de la VMU.
 
 ## Las etapas
 | Nodo | Etapa | Ficheros | Tiempo |
@@ -61,8 +63,8 @@ velas latinas y las barracas · 6.000 union. El mar queda siempre a la derecha.
 (Rev 2.15.89) Como las otras, recreaciones inspiradas en los sitios de verdad, juntos y a otra escala, dibujadas sin fotografias de referencia. Rampas de
 hasta el 7 % en Levante y el 6 % en Valencia. Texturas en `tools/ruta_tex_lv.py` y `tools/ruta_tex_va.py`.
 
-La falla (`tools/ruta_falla.py`, Rev 2.15.90) sigue la composicion que mando el autor del port: el erizo azul saltando por el aro con la traca, el luchador, el ninja, el enano y
-el dragon, sobre una peana de azulejos. Unos 46 m, esculpida por codigo (elipsoides, tubos y conos pintados); la imagen fue solo referencia y no entra en el juego. En la meta, el erizo solo.
+La falla (`tools/mascleta.py`, Rev 2.15.91) es el ninot del autor del port, La mascleta dels 16 bits: un relieve frontal de 264 vertices con su peana de ceramica, a escala 3,6 (44 m) en la
+plaza, de frente a la recta por la que se llega, y a 1,75 en la meta. Sus imagenes llegan del paquete cifrado (`imagenes_ruta`, windows/outrun_taxi.py; variable `MASCLETA`).
 
 Las plantas de las etapas (naranjos, limoneros, palmeras, olivos, encinas, pinos, chopos, cepas, girasoles, adelfas, canas y los
 cultivos vistos desde arriba) las dibuja `tools/ruta_planta.py`: copas en volumen, hoja a hoja, con luz y sombra interior, a 128 x 128.

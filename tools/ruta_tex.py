@@ -216,16 +216,24 @@ def sierra(w=512, h=64, lomas=False):
     return recorta(np.asarray(im.resize((w, h), Image.LANCZOS)).copy()[h // 2 * lomas:])
 
 
-def tarjeta(w=256, h=256):
-    """la tarjeta de la ruta en el menu: la carretera, un molino, el toro y las siete etapas"""
-    im = Image.new('RGBA', (w * K, h * K)); d = ImageDraw.Draw(im)
-    for y in range(h): f = min(1, y / 150); d.rectangle([0, y * K, w * K, (y + 1) * K], fill=tuple(int(a * (1 - f) + b * f) for a, b in zip((38, 104, 190), (250, 214, 150))) + (255,))
-    d.ellipse([168 * K, 60 * K, 216 * K, 108 * K], fill=(255, 238, 180, 255)); xs = range(-10, 270, 10)
-    for c, y0, a, k in (((150, 158, 170), 138, 9, .031), ((206, 168, 92), 150, 6, .05), ((222, 188, 104), 164, 4, .04)): d.polygon([(0, h * K)] + [(x * K, (y0 - a * np.sin(x * k + y0)) * K) for x in xs] + [(w * K, h * K)], fill=c + (255,))
-    d.polygon([(v[0] * K, v[1] * K) for v in ((132, 166), (138, 166), (210, 256), (58, 256))], fill=(70, 72, 78, 255)); [d.polygon([(v[0] * K, v[1] * K) for v in ((135 - b, y), (135 + b, y), (135 + b * 1.5, y + l), (135 - b * 1.5, y + l))], fill=(246, 244, 236, 255)) for y, l, b in ((172, 5, .5), (184, 9, .9), (202, 15, 1.5), (228, 24, 2.4))]
-    P = lambda *p: [(a * K, b * K) for a, b in p]; d.polygon(P((44, 98), (76, 98), (80, 172), (40, 172)), fill=(246, 242, 232, 255)); d.polygon(P((66, 98), (76, 98), (80, 172), (68, 172)), fill=(214, 208, 198, 255)); d.polygon(P((40, 162), (80, 162), (80, 172), (40, 172)), fill=(62, 98, 168, 255)); d.polygon(P((38, 99), (60, 72), (82, 99)), fill=(66, 60, 64, 255)); d.rectangle([55 * K, 146 * K, 65 * K, 172 * K], fill=(92, 58, 36, 255))
-    a = Image.fromarray(aspas()).resize((104 * K, 104 * K), Image.LANCZOS); im.alpha_composite(a, (8 * K, 40 * K)); b = Image.fromarray(toro()).resize((58 * K, 58 * K), Image.LANCZOS); im.alpha_composite(b, (188 * K, 108 * K)); d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, w * K, 34 * K], fill=(178, 22, 30, 255)); d.rectangle([0, 34 * K, w * K, 38 * K], fill=(250, 200, 40, 255)); texto(d, 'RUTA ESPAÑOLA'.replace('Ñ', 'N'), 128, 18, 3.1, BLANCO, 1.15); n = 128 + ((13 * 5.4 - 1.4) * -3.1) / 2 + 9 * 5.4 * 3.1; d.line([((n + 1) * K, 5 * K), ((n + 5) * K, 3.6 * K), ((n + 8) * K, 5.4 * K), ((n + 12) * K, 4 * K)], fill=BLANCO, width=2 * K, joint='curve'); return baja(im)
+def tarjeta(w=256, h=256, banda=True):
+    """la tarjeta de la GUIA BLOTEMPSA en el menu: el toro en su loma, al atardecer, la carretera y una fallera de carton, con sus llamas (todo
+    dibujado aqui). banda: el rotulo de arriba. Con las imagenes del autor (mascleta.py), su toro tal cual"""
+    import mascleta
+    a = mascleta.imagen('toro.png')
+    if a is not None: assert a.shape == (h, w, 4); return a
+    import ruta_tex_va as va
+    im = Image.new('RGBA', (w * K, h * K)); d = ImageDraw.Draw(im); P = lambda *p: [(a * K, b * K) for a, b in p]; xs = range(-10, 270, 6); c0, c1, c2 = (92, 44, 118), (240, 108, 66), (255, 214, 120)
+    for y in range(h): f = np.clip((y - 36) / 130, 0, 1); a, b, g = (c0, c1, f * 2) if f < .5 else (c1, c2, f * 2 - 1); d.rectangle([0, y * K, w * K, (y + 1) * K], fill=tuple(int(q * (1 - g) + r * g) for q, r in zip(a, b)) + (255,))
+    d.ellipse([22 * K, 58 * K, 122 * K, 158 * K], fill=(255, 226, 140, 255)); d.ellipse([28 * K, 64 * K, 116 * K, 152 * K], fill=(255, 242, 186, 255))
+    d.polygon(P((-9, 256), *[(x, 158 - 7 * np.sin(x * .045)) for x in xs], (270, 256)), fill=(150, 84, 96, 255)); d.polygon(P((-9, 256), *[(x, 150 + 34 * (max(x - 60, 0) / 196) ** 1.3) for x in xs], (270, 256)), fill=(122, 74, 44, 255))
+    d.polygon(P((-9, 256), *[(x, 186 - 5 * np.sin(x * .03)) for x in xs], (270, 256)), fill=(214, 158, 70, 255)); d.polygon(P((150, 181), (156, 181), (176, 256), (62, 256)), fill=(66, 66, 74, 255)); [d.polygon(P((a - q, y), (a + q, y), (b + q * 1.6, y + l), (b - q * 1.6, y + l)), fill=(248, 244, 232, 255)) for y, l, q, a, b in ((187, 6, .5, 150, 147), (199, 11, .9, 144, 139), (217, 20, 1.6, 135, 127))]
+    b = Image.fromarray(toro()); b = b.resize((136 * K, 136 * K), Image.LANCZOS); im.alpha_composite(b, (10 * K, 39 * K)); d = ImageDraw.Draw(im)
+    for x, a, l, c in ((184, 11, 34, (214, 44, 40)), (240, 11, 38, (214, 44, 40)), (196, 10, 26, (246, 170, 44)), (228, 10, 28, (246, 170, 44))): d.polygon(P((x - a, 238), (x - a * .7, 238 - l * .5), (x - a * .1, 238 - l), (x + a * .2, 238 - l * .62), (x + a * .7, 238 - l * .8), (x + a, 238)), fill=c + (255,))
+    d.rectangle([170 * K, 236 * K, 254 * K, 256 * K], fill=(246, 240, 222, 255)); d.rectangle([170 * K, 236 * K, 254 * K, 239 * K], fill=(232, 184, 60, 255)); [d.ellipse([(x - 4) * K, 243 * K, (x + 4) * K, 251 * K], fill=c) for x, c in zip(range(178, 254, 11), ((44, 84, 176, 255), (236, 122, 40, 255)) * 4)]
+    q = Image.fromarray(va.ninot(1)); q = q.resize((86 * K, 172 * K), Image.LANCZOS); im.alpha_composite(q, (169 * K, 66 * K)); d = ImageDraw.Draw(im)
+    if banda: d.rectangle([0, 0, w * K, 34 * K], fill=(178, 22, 30, 255)); d.rectangle([0, 34 * K, w * K, 38 * K], fill=(250, 200, 40, 255)); texto(d, 'GUIA BLOTEMPSA', 128, 19, 3.0, BLANCO, 1.15); x = 128 - (14 * 5.4 - 1.4) * 1.5 + 2 * 5.4 * 3 + 2 * 3; d.line(P((x - 1, 7), (x + 4, 3.4)), fill=BLANCO, width=int(2.4 * K))
+    return baja(im)
 
 
 def todas():

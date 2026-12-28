@@ -31,7 +31,7 @@ def pinta(e, t, h0, h1):
     S = np.arange(0, t.largo + 1, 8.0); T = cKDTree(np.array([t.p(s)[[0, 2]] for s in S])); q = [(x, v) for x, v in zip(e.mallas, e.verts) if x[7] not in (-256, -257)]
     if not q: return
     P = np.concatenate([np.stack([v['x'], v['z']], 1) for _x, v in q]); h = h0 + (h1 - h0) * S[T.query(P)[1]] / t.largo; c = tine(np.concatenate([v['c'] for _x, v in q]), h); o = 0
-    suelo = {e.tx[t_] for t_ in ('asfalto', (30, 4), (30, 5)) if t_ in e.tx}; foco = {e.tx[t_] for t_ in ('carton', 'azulejo') if t_ in e.tx}      # (la falla, con sus focos: no se apaga)
+    suelo = {e.tx[t_] for t_ in ('asfalto', (30, 4), (30, 5)) if t_ in e.tx}; foco = {e.tx[t_] for t_ in ('vl_ninot', 'vl_base') if t_ in e.tx}      # (la falla, con sus focos: no se apaga)
     for x, v in q:
         m = len(v); v['c'] = tine(v['c'], np.full(m, FOCO)) if x[1] in foco else c[o:o + m] if x[1] not in suelo else junta(v['c'], separa(v['c']) * np.array([entre(CALZADA, z) for z in h[o:o + m]])); o += m
 
@@ -103,4 +103,4 @@ def registro(a, k, dia, tarde, meta):
 def meta(e, h=1.0):
     """la meta, toda a la misma hora"""
     for x, v in zip(e.mallas, e.verts):
-        if x[7] not in (-256, -257): v['c'] = tine(v['c'], np.full(len(v), h if x[1] != e.tx.get('carton') else FOCO))
+        if x[7] not in (-256, -257): v['c'] = tine(v['c'], np.full(len(v), h if x[1] not in (e.tx.get('vl_ninot'), e.tx.get('vl_base')) else FOCO))

@@ -91,6 +91,26 @@ def test_sin_outrunners(tmp_path):
     [(tmp_path / f).write_bytes(b'x') for f in o.OUTRUNNERS + ['MENU.DAT', 'SEG71.DAT', 'CTAXI.DAT']]; o.ruta_al_menu(str(tmp_path), lambda l: None); assert sorted(os.listdir(tmp_path)) == ['CTAXI.DAT', 'MENU.DAT', 'SEG71.DAT']
 
 
+def test_nombre_de_la_ruta():
+    """(Rev 2.15.91) GUIA BLOTEMPSA en el menu, el tablero y la tarjeta: el nombre de antes no se ve en ningun sitio"""
+    import ruta_menu
+    R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); m = open(os.path.join(R, 'comun', 'menu.c'), encoding='utf-8').read()
+    assert '"GUIA BLOTEMPSA"' in m and '"RUTA ESPANOLA"' not in m and ruta_menu.ROTULO == 'GUÍA BLOTEMPSA'
+    q = ruta_menu.portada(200, 116, np.ones((116, 200), bool)); assert q.shape == (116, 200, 4) and (q[..., 3] == 255).all()
+
+
+def test_mascleta(monkeypatch, tmp_path):
+    """(Rev 2.15.91) el ninot del autor: la misma forma con sus imagenes que sin ellas (la visibilidad calculada vale), y todas en el paquete"""
+    import madrid as md, mascleta, paquete_rc
+    from PIL import Image
+    assert set(mascleta.FICHEROS) <= set(paquete_rc.RECURSOS)
+    def hace():
+        e = md.Escena(None, False); mascleta.colocar(e, (0, 0, 0), (0, 1), 2.0); e.cierra(); return e
+    monkeypatch.delenv('MASCLETA', raising=False); a = hace(); Image.new('RGBA', (256, 512), (200, 10, 10, 255)).save(tmp_path / 'ninot.png'); Image.new('RGB', (128, 64), (9, 9, 200)).save(tmp_path / 'ninot_base.png'); monkeypatch.setenv('MASCLETA', str(tmp_path)); b = hace()
+    assert a.nv == b.nv == 264 and [t[:2] for t in a.texs] == [t[:2] for t in b.texs] and len(a.blob) == len(b.blob) and a.blob != b.blob
+    y = np.concatenate([v['y'] for v in a.verts]); assert abs(y.max() - 2 * mascleta.ALTO) < .1
+
+
 def test_terreno_bajo_la_carretera():
     """el terreno nunca asoma por la calzada ni por la otra"""
     t = rt.a3(); g = ruta_mancha.Terreno(t)

@@ -652,7 +652,7 @@ def main_iso(op, pos, informe):
     if op.get('solo_preflight'): informe('preflight correcto (--solo-preflight: no se convierte nada)'); return
     op['canciones'] = carpeta_canciones(car, op, informe)
     t0 = time.time()
-    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe)
+    madrid_quita(D); desde_iso(D, W, car, iso, taxi, racer, op, informe); madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
     if op.get('solo_datos'): informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)
 
@@ -774,19 +774,34 @@ def cabecera_al_disco(D, informe):
     except Exception as e: informe('AVISO: la cabecera de ELEGIR COCHE se queda como estaba (%s)' % e)
 
 
-def ruta_al_menu(D, informe):
+def ruta_al_menu(D, informe, W=None):
     """(Rev 2.15.89) RUTA ESPANOLA en el menu principal, en el sitio de OUTRUNNERS (tools/ruta_menu.py), y los ficheros de aquel port, fuera"""
     import menu_musica, ruta_menu
     if not os.path.isfile(os.path.join(D, 'SEG71.DAT')): return    # (sin la ruta, el menu se queda como estaba)
-    m = os.path.join(D, 'MENU.DAT')
+    m = os.path.join(D, 'MENU.DAT'); r = imagenes_ruta(D, W, informe)
     try:
         M = menu_musica.Dat(m)
         if ruta_menu.pon(M, lambda l: informe('  ' + l)): M.escribe(m + '.nuevo'); os.replace(m + '.nuevo', m)
     except Exception as e: informe('AVISO: el menu principal se queda con el rotulo de antes (%s)' % e)
+    if r: shutil.rmtree(r, ignore_errors=True); os.environ.pop('MASCLETA', None)      # (no se quedan sueltas)
     L = [f for f in OUTRUNNERS if os.path.isfile(os.path.join(D, f))]; n = sum(os.path.getsize(os.path.join(D, f)) for f in L)
     if 'OUTRUNNERS.BIN' in L:
         for f in L: os.remove(os.path.join(D, f))
         informe('  sin el port de OutRunners: %.1f MB libres para la ruta' % (n / 1048576.0))
+
+
+def imagenes_ruta(D, W, informe):
+    """(Rev 2.15.91) el ninot y el toro del autor, del paquete cifrado y con las llaves del disco, para tools/mascleta.py (variable MASCLETA)"""
+    import mascleta, paquete_rc
+    r = os.path.join(W or D, 'mascleta'); os.environ.pop('MASCLETA', None)
+    if not os.path.isfile(PAQUETE) or not W: return None
+    shutil.rmtree(r, ignore_errors=True); os.makedirs(r)
+    try:
+        for c in paquete_rc.CERRADURAS:
+            if os.path.isfile(os.path.join(D, c[0])): shutil.copyfile(os.path.join(D, c[0]), os.path.join(r, c[0]))
+        paquete_rc.saca(PAQUETE, r, mascleta.FICHEROS)
+    except (paquete_rc.Fallo, KeyError) as e: informe('AVISO: la GUIA BLOTEMPSA, sin las imagenes del autor (%s)' % e); shutil.rmtree(r, ignore_errors=True); return None
+    os.environ['MASCLETA'] = r; return r
 
 
 def madrid_quita(D):
@@ -814,6 +829,7 @@ def madrid_al_disco(D, W, informe):
     t = os.path.join(W, 'madrid')
     if os.path.isdir(t): shutil.rmtree(t)
     os.makedirs(t); reg = os.path.join(W, 'registro', 'madrid.txt'); t0 = time.time()
+    imagenes_ruta(D, W, informe)
     with open(reg, 'w', encoding='utf-8', errors='replace') as log:
         bien = not subprocess.run([sys.executable, os.path.join(o2.TOOLS, 'madrid.py'), D, t], stdout=log, stderr=subprocess.STDOUT).returncode
     hechos = MADRID + ['CURSO.DAT', 'TAPD.DAT']
@@ -937,7 +953,7 @@ def main():
     if hecho:
         informe('== datos: los %d ficheros de tu disco' % len(os.listdir(D))); fichas_sp(D, W, informe); turbo_furgoneta(D, W, informe); coches_al_dia(D, informe); moto_al_disco(D, W, informe); cancion_al_disco(D, W, informe)
     else: convierte(D, W, car, iso, racer, logo, op, informe)
-    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe)
+    madrid_al_disco(D, W, informe); cabecera_al_disco(D, informe); ruta_al_menu(D, informe, W)
     if op.get('solo_datos'):
         informe('LISTO (solo los datos) en %.0f s: %s' % (time.time() - t0, D)); return
     graba(car, primero, ip, D, t0, informe)

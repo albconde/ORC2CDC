@@ -35,7 +35,7 @@ SCRIPTS = ['regenera.py', 'gdi.py', 'nativo.py', 'fuentes.py', 'marcas.py', 'con
            # (winfix) el resto de lo que importan (tools/pruebas/test_preflight_windows.py comprueba el cierre) y los pasos
            # nuevos: edificios.py (paso 11 de regenera.entrega) y la tabla de coches de RetroCars (windows/outrun_taxi.py)
            # (Rev 2.15.82) MADRID DREAM
-           'madrid.py', 'madrid_traza.py', 'madrid_mon.py', 'madrid_mon2.py', 'madrid_calle.py', 'madrid_union.py', 'madrid_tex.py', 'madrid_tex2.py', 'madrid_tex3.py', 'madrid_fondo.py', 'ruta.py', 'ruta_traza.py', 'ruta_tex.py', 'ruta_planta.py', 'ruta_mancha.py', 'ruta_murcia.py', 'ruta_levante.py', 'ruta_tex_lv.py', 'ruta_valencia.py', 'ruta_falla.py', 'ruta_luz.py', 'ruta_union.py', 'ruta_tex_va.py', 'ruta_menu.py', 'ruta_tex_mu.py', 'zdef.py', 'grupos_nodos.py', 'conv_tramo.py',
+           'madrid.py', 'madrid_traza.py', 'madrid_mon.py', 'madrid_mon2.py', 'madrid_calle.py', 'madrid_union.py', 'madrid_tex.py', 'madrid_tex2.py', 'madrid_tex3.py', 'madrid_fondo.py', 'ruta.py', 'ruta_traza.py', 'ruta_tex.py', 'ruta_planta.py', 'ruta_mancha.py', 'ruta_murcia.py', 'ruta_levante.py', 'ruta_tex_lv.py', 'ruta_valencia.py', 'mascleta.py', 'ruta_luz.py', 'ruta_union.py', 'ruta_tex_va.py', 'ruta_menu.py', 'ruta_tex_mu.py', 'zdef.py', 'grupos_nodos.py', 'conv_tramo.py',
            'edificios.py', 'retrocars.py', 'retrocars_graf.py', 'titulo_retrocars.py', 'menu_coche.py', 'menu_allwant.py',
            'salon_coche.py',
            # (Rev 2.15.45) la vaina de carreras (windows/outrun_taxi.py vaina): la de serie y el conversor del disco de Racer

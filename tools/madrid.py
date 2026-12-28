@@ -17,7 +17,7 @@ from madrid_tex2 import BRILLAN
 
 SEG, ARBOL, POS, BK = 66, 400, 8.0, 900                         # (la de noche: SEG + 1, ARBOL + 1, BK + 1 y la misma colision)
 #                        # etapa, arbol de CURSO.DAT, m por posicion y union de la meta
-VERSION = 8                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
+VERSION = 9                                                     # al final de MADCART.DAT ('MVER'): subirla si cambia lo que se hace aqui
 Q_BK = 676                                                      # f_bk en el registro de etapa (demo/main.c etapa_t)
 VERT = np.dtype([('x', '<f4'), ('y', '<f4'), ('z', '<f4'), ('u', '<f4'), ('v', '<f4'), ('c', '<u4')])
 SOL = np.array([-0.52, 0.72, 0.46]); SOL = SOL / np.linalg.norm(SOL)      # hacia el sol

@@ -676,7 +676,7 @@ static void menu_sin_multi(void)
     R_(sep, -1, 2, 0, lab[N_OPC - 1], 0, 20);               /* el separador delante del rotulo del sitio 4 (7..11 px) */
 #undef R_
     n_menu = N_OPC;
-    dbglog(DBG_INFO, "menu: menu principal con RUTA ESPANOLA en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
+    dbglog(DBG_INFO, "menu: menu principal con GUIA BLOTEMPSA en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
     return;
 mal:
     n_r_menu = 0; n_menu = N_OPC;
@@ -3273,16 +3273,16 @@ static int tb_mad_control(int a)
     else return 1;
     tb_mad_t = 0; sfx_menu(SFX_CURSOR); return 1;
 }
-/* la tilde de la N de RUTA ESPANOLA (la letra de los menus no la trae), sobre el rotulo que empieza en (x, y) */
+/* la tilde de la I de GUIA BLOTEMPSA (la letra de los menus no la trae), sobre el rotulo que empieza en (x, y) */
 static void tilde(float x, float y, float alfa, float z, uint32_t col)
 {
-    static const uint8_t A[] = "RUTA ESPAN"; float a = x + (f_ancho(A, 9) + f_ancho(A, 10)) / 2; uint32_t c;
+    static const uint8_t A[] = "GUIA"; float a = x + (f_ancho(A, 2) + f_ancho(A, 3)) / 2; uint32_t c;
     if (alfa <= .004f) return;
-    c = (uint32_t)(alfa * 255) << 24 | col; madrid_caja(a - 5, y - 1, 5, 2, c, z); madrid_caja(a, y, 5, 2, c, z);
+    c = (uint32_t)(alfa * 255) << 24 | col; madrid_caja(a - 1, y - 1, 3, 2, c, z); madrid_caja(a + 1, y - 3, 3, 2, c, z);
 }
 static void tb_mad_dibuja(void)
 {
-    static const char *const N[4] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA", "RUTA ESPANOLA" };
+    static const char *const N[4] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA", "GUIA BLOTEMPSA" };
     float z = hudd_z() + 0.01f, f; int i, n = tb_car.max + 1, et = tb_k == 0x27, m = tb_mad, ru = !et && ruta_hay(), sel = et ? m - 1 : m == TB_RUTA;
     if (!tb_mad_sitio() || (!m && tb_car.idx != tb_car.max)) return;
     if (!m) {                                               /* la vecina, detras del rotulo de la ultima del original */

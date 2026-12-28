@@ -40,8 +40,8 @@ def etapa(D, sal, k=0):
 
 def meta(D, sal):
     """la meta de la ruta, a la salida de Valencia (BK_META): la de NEWY sin su estatua (madrid.meta_base) entre palmeras y naranjos, con
-    la Ciudad de las Artes al fondo, el Micalet y el puente de los tirantes, y, detras del publico, el erizo de la falla en su aro y una fallera"""
-    import madrid as md, ruta_valencia as va, ruta_murcia as mu, ruta_falla
+    la Ciudad de las Artes al fondo, el Micalet y el puente de los tirantes, y, detras del publico, el ninot del autor del port y una fallera"""
+    import madrid as md, ruta_valencia as va, ruta_murcia as mu, mascleta
     e = md.Escena(md.Puerto(D)); propias(e, 'ruta_tex_va'); m, k0 = md.meta_base(e); ruta_luz.sin_cielo(e); ruta_luz.cielo(e, len(ETAPAS) - 1); r = np.random.RandomState(8)
     def y(x, z): d = max(0.0, abs(x) - 30); return -.14 - .5 * min(1, d / 30) + 8 * np.clip((d - 80) / 160, 0, 1) ** 2 + 10 * np.clip((-z - 300) / 160, 0, 1) ** 2
     X = np.arange(-260, 261, 40.0); Z = np.arange(20, -521, -45.0)
@@ -51,7 +51,7 @@ def meta(D, sal):
     q = [(-300, 190), (-262, 30), (-262, -140), (-262, -300), (-200, -440), (-90, -515), (0, -520), (90, -515), (200, -440), (262, -300), (262, -140), (262, 30), (300, 190)]
     for i in range(len(q) - 1): (a, b), (c, d) = q[i], q[i + 1]; e.nodo(12); [e.tira(tx, [(a, y(a, b) + o * (b < 99), b) if k < 2 else (c, y(c, d) + o * (d < 99), d) for k, o in enumerate((-5, h, -5, h))], [(i * u, 0), (i * u, 1), ((i + 1) * u, 0), ((i + 1) * u, 1)], (1, 1, 1)) for tx, h, u in (('telon_sierra', 60, .29), ('telon_valencia', 24, .5))]
     mu.grande(e, .62, va.palau, md.Marco((-96, y(-96, -300) + .4, -300), .3)); mu.grande(e, .8, va.hemisferic, md.Marco((88, y(88, -300) + .4, -300), -.28)); va.assut(e, md.Marco((10, y(10, -430) - 4, -430), .1), .8); mu.grande(e, .8, va.catedral, md.Marco((-150, y(-150, -190), -190), .7))
-    for x, k in ((-31, 0), (36, 1)): z = -222; h = 20; e.nodo(10); M = md.Marco((x, y(x, z), z), 0); e.caja('agora', M, -4, 4, -2, 2, -1, 1.6, 6, 3, techo='liso'); e.cuadro('ninot1', M.p(-h / 4, 1.6, 0), M.p(h / 4, 1.6, 0), h, (0, 1, 0, 1), (1, 1, 1)) if k else ruta_falla.remate(e, md.Marco(M.p(0, 1.6, 0), 0), .9)
+    for x, k in ((-31, 0), (36, 1)): z = -222; h = 20; e.nodo(10); M = md.Marco((x, y(x, z), z), 0); e.caja('agora', M, -4, 4, -2, 2, -1, 1.6, 6, 3, techo='liso'); e.cuadro('ninot1', M.p(-h / 4, 1.6, 0), M.p(h / 4, 1.6, 0), h, (0, 1, 0, 1), (1, 1, 1)) if k else mascleta.colocar(e, M.p(0, 1.6, 0), (0, 1), 1.75)
     for k, z in enumerate(np.arange(-10, -330, -15.0)):
         for sg in (-1, 1):
             e.nodo(8); x = sg * 41
