@@ -742,7 +742,9 @@ def una_cancion(D, W, informe, sitio, pistas, nombre, previa, marca):
     shutil.rmtree(t, ignore_errors=True); return bien
 
 
-MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT']   # y CURSO / TAPD
+MADRID = ['SEG66.DAT', 'SEG67.DAT', 'BK900.DAT', 'BK901.DAT', 'BK902.DAT', 'BK903.DAT', 'COL66.DAT', 'COLBK90.DAT', 'MADCART.DAT', 'MADTAXI.DAT', 'CTAXI.DAT',
+          'SEG68.DAT', 'COL68.DAT', 'BK904.DAT', 'BK906.DAT']   # y CURSO / TAPD; (Rev 2.15.86) la ultima fila, la RUTA ESPANOLA
+RUTA_ZDEF = ['SEG68.DAT', 'BK904.DAT', 'BK906.DAT']
 MADRID_ZDEF = ['FINE%d.DAT' % i for i in range(10)]             # comprimidos, sin perdida, para hacerle sitio (2.15.83: todos)
 
 # (Rev 2.15.85) etapas del juego que tools/pak_union.py dejo sueltas: comprimidas sin perdida, solo si el disco no cabe. En
@@ -789,8 +791,8 @@ def madrid_al_disco(D, W, informe):
     hechos = MADRID + ['CURSO.DAT', 'TAPD.DAT']
     if bien and all(os.path.isfile(os.path.join(t, f)) for f in hechos):
         for f in hechos: os.replace(os.path.join(t, f), os.path.join(D, f))
-        zdef.carpeta(D, [f for f in MADRID_ZDEF if os.path.isfile(os.path.join(D, f))], informe=lambda l: informe('  ' + l))
-        informe('  en OUTRUN, CONTRARRELOJ y OUTRUN2SP (%.0f s)' % (time.time() - t0))
+        zdef.carpeta(D, [f for f in MADRID_ZDEF + RUTA_ZDEF if os.path.isfile(os.path.join(D, f))], informe=lambda l: informe('  ' + l))
+        informe('  en OUTRUN (tambien la RUTA ESPANOLA), CONTRARRELOJ y OUTRUN2SP (%.0f s)' % (time.time() - t0))
     else: bien = False; informe('AVISO: no se pudo hacer (ver registro/madrid.txt): tu disco se queda sin la etapa')
     shutil.rmtree(t, ignore_errors=True); return bien
 

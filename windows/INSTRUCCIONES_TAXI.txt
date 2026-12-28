@@ -1,4 +1,4 @@
-OUTRUN RETROCARS PARA DREAMCAST - PROGRAMA PARA WINDOWS (Rev 2.15.85)
+OUTRUN RETROCARS PARA DREAMCAST - PROGRAMA PARA WINDOWS (Rev 2.15.86)
 ====================================================================
 
 Hace el disco de RetroCars desde tu ISO de PS2 de OutRun 2006.
@@ -45,7 +45,7 @@ Se cambian el programa del juego y los cinco coches propios (DeLorean, Ecto-1, F
 la vaina, el taxi y sus sonidos se quedan como estan.
 BlostKira Bike se anade si tu disco es 2.15.69 o posterior, y su cancion KANEDABLOST si es 2.15.71 o posterior.
 BLOSTEANDO LA CIUDAD, la cancion nueva de la seccion RETROCARS, se anade tambien a los discos 2.15.71 o posteriores.
-MADRID DREAM, la etapa nueva de dia y de noche, se anade a todos: el programa la calcula en tu PC.
+MADRID DREAM, de dia y de noche, y la RUTA ESPANOLA (Madrid y la A-3) se anaden a todos: el programa las calcula en tu PC.
 Si el disco no cabe, el programa comprime sin perdida de dos a cuatro etapas y, solo si aun hace falta, quita el silencio del final de las canciones del juego y pasa SPLASH WAVE REMASTER a 29 400 Hz.
 
 SI ALGO FALLA

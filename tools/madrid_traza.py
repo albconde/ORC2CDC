@@ -62,7 +62,7 @@ def pchip(xp, yp, x):
 class Traza:
     """s en metros, de -atras a largo (1 m); lat + a la derecha"""
     def __init__(t, curvas=CURVAS, altura=ALTURA, ancho=ANCHO, largo=LARGO, atras=ATRAS):
-        s = np.arange(0, largo + 1.0); k = np.zeros(len(s)); fin = 0; t.largo = largo; t.atras = atras; t.tramos = []
+        s = np.arange(0, largo + 1.0); k = np.zeros(len(s)); fin = 0; t.largo = largo; t.atras = atras; t.tramos = []; t.tunel = TUNEL if curvas is CURVAS else (1e9, 1e9)
         for ini, g, r in curvas:
             a = fin if ini is None else ini * 1000; assert a >= fin - 1e-6, (ini, fin); fin = a + abs(np.radians(g)) * r; t.tramos.append((a, fin, g, r))
             m = (s >= a) & (s < fin); k[m] += np.radians(g) / m.sum()

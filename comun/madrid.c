@@ -8,8 +8,10 @@
 #include "madrid.h"
 
 #define TAM_T (2048 + 16384)
-static pvr_ptr_t vt[2]; static int estado;                  /* 0 sin mirar, 1 en la VRAM, -1 no se pudo */
+#define NT 3                                                /* de dia, de noche y la de la ruta */
+static pvr_ptr_t vt[NT]; static int estado;                  /* 0 sin mirar, 1 en la VRAM, -1 no se pudo */
 
+static void suelta(void) { int i; for (i = 0; i < NT; i++) if (vt[i]) { pvr_mem_free(vt[i]); vt[i] = NULL; } }
 int madrid_hay(void)
 {
     static int hay = -1; uint32_t l, t;
@@ -22,6 +24,12 @@ int madrid_prologo_hay(void)
     if (hay < 0) hay = madrid_hay() && !gd_busca("BK902.DAT", &a, &b);
     return hay;
 }
+int ruta_hay(void)
+{
+    static int hay = -1; uint32_t a, b;
+    if (hay < 0) hay = !gd_busca("MADCART.DAT", &a, &b) && b >= 32 + NT * TAM_T && !gd_busca("SEG68.DAT", &a, &b);
+    return hay;
+}
 void madrid_sube(void)
 {
     uint8_t *b; uint32_t t; int i;
@@ -30,16 +38,16 @@ void madrid_sube(void)
     if (!madrid_hay()) return;
     musica_pausa_lectura(1); b = gd_carga("MADCART.DAT", &t); musica_pausa_lectura(0);
     if (!b) return;
-    if (!memcmp(b, "MCT1", 4) && (vt[0] = pvr_mem_malloc(TAM_T))) {
-        if ((vt[1] = pvr_mem_malloc(TAM_T))) { for (i = 0; i < 2; i++) pvr_txr_load(b + 32 + i * TAM_T, vt[i], TAM_T); estado = 1; }
-        else { pvr_mem_free(vt[0]); vt[0] = NULL; }
+    if (!memcmp(b, "MCT1", 4)) {
+        for (i = 0; i < NT && t >= 32 + (uint32_t)(i + 1) * TAM_T && (vt[i] = pvr_mem_malloc(TAM_T)); i++) pvr_txr_load(b + 32 + i * TAM_T, vt[i], TAM_T);
+        if (i >= 2) estado = 1; else suelta();
     }
     free(b);
     if (estado != 1) dbglog(DBG_ERROR, "MADRID: sin VRAM para la tarjeta\n");
 }
 void madrid_suelta(void)
 {
-    if (estado == 1) { pvr_wait_ready(); pvr_mem_free(vt[0]); pvr_mem_free(vt[1]); vt[0] = vt[1] = NULL; }
+    if (estado == 1) { pvr_wait_ready(); suelta(); }
     estado = 0;
 }
 static void cuadro(pvr_poly_cxt_t *c, float x, float y, float w, float h, uint32_t col, float z, float u, float v)
@@ -61,7 +69,7 @@ void madrid_tarjeta(int noche, float x, float y, float esc, float alfa, float z)
     uint32_t a = alfa >= 1 ? 255 : alfa <= 0 ? 0 : (uint32_t)(alfa * 255); pvr_poly_cxt_t c;
     if (!estado) madrid_sube();
     madrid_caja(x + 2, y + 2, 185 * esc, 220 * esc, (a * 110 / 255) << 24, z); madrid_caja(x, y, 185 * esc, 220 * esc, a << 24 | 0xffffff, z + .001f);
-    if (estado != 1) { madrid_caja(x + 4 * esc, y + 4 * esc, 177 * esc, 212 * esc, a << 24 | (noche ? 0x241a50 : 0x3a7ad6), z + .002f); return; }
-    pvr_poly_cxt_txr(&c, PVR_LIST_TR_POLY, PVR_TXRFMT_RGB565 | PVR_TXRFMT_TWIDDLED | PVR_TXRFMT_VQ_ENABLE, 256, 256, vt[noche & 1], PVR_FILTER_BILINEAR);
+    if (estado != 1 || !vt[noche]) { madrid_caja(x + 4 * esc, y + 4 * esc, 177 * esc, 212 * esc, a << 24 | (noche ? 0x241a50 : 0x3a7ad6), z + .002f); return; }
+    pvr_poly_cxt_txr(&c, PVR_LIST_TR_POLY, PVR_TXRFMT_RGB565 | PVR_TXRFMT_TWIDDLED | PVR_TXRFMT_VQ_ENABLE, 256, 256, vt[noche], PVR_FILTER_BILINEAR);
     cuadro(&c, x + 4 * esc, y + 4 * esc, 177 * esc, 212 * esc, a << 24 | 0xffffff, z + .002f, 1, 1);
 }

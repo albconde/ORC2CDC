@@ -29,6 +29,7 @@ int menu_modo(void);                        /* variante del modo: 1 OutRun, 2 He
 int menu_ta_codigo(int *bandera);            /* CONTRARRELOJ: codigo del curso [656234] (0x2a6758) o -1; bandera: +0x20c bit 0 */
 int menu_ha_juego(void);                     /* INFARTO: juego de cursos del tablero (0 OutRun 2, 1 OutRun 2 SP) o -1 */
 int menu_prologo(void);                                         /* (Rev 2.15.83) OUTRUN de OutRun 2 con MADRID DREAM delante: 0 no, 1 de dia, 2 de noche */
+int menu_ruta(void);                                            /* OUTRUN: 1 con la RUTA ESPANOLA elegida (madrid.h) */
 int menu_madrid(void);                                          /* MADRID DREAM: 0 no, 1 de dia, 2 de noche (madrid.h) */
 int menu_juego_cursos(void);                /* juego de cursos de los tableros (raiz +0x208 bits 0..1; 0x2a6978) */
 /* COAST 2 COAST (variante 6): las misiones que se pueden elegir (indice de Races.bin, clave y subclave), la elegida

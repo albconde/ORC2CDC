@@ -2904,7 +2904,8 @@ static int tb_ra, tb_rd;                                    /* R de las metas (0
 /* (RetroCars) MADRID DREAM, la etapa propia (madrid.h): en OUTRUN, la posicion que sigue a la ultima del carrusel del tablero
    0x24 (arriba / abajo: de dia o de noche); en la CONTRARRELOJ, dos posiciones mas detras de las etapas (tablero 0x27) con sus
    records. El carrusel del original no lleva esos cuadros: se esconde y la tarjeta se dibuja aqui (tb_mad_dibuja) */
-static int tb_madrid;                                       /* la elegida: 0 ninguna, 1 de dia, 2 de noche */
+static int tb_madrid;                                       /* la elegida: 0 ninguna, 1 de dia, 2 de noche, TB_RUTA la RUTA ESPANOLA */
+#define TB_RUTA 3                                           /* (solo en OUTRUN, una posicion mas a la derecha) */
 static int tb_mad, tb_mad_no = 1, tb_mad_t;                 /* la del carrusel (0: en las del original), la ultima de OUTRUN y sus pasos */
 static int tb_prol = 1;                                     /* (Rev 2.15.83) OUTRUN2: la etapa de Madrid delante de PALM: 1 de dia, 2 de noche, 0 sin ella */
 static int tb_opb;                                          /* +0x27e68: opcion B puesta */
@@ -3272,30 +3273,48 @@ static int tb_mad_control(int a)
         tb_mad = tb_k == 0x24 ? tb_mad_no : 1; sr_suelta(&tb_car.r);
     } else if (a == 0) { tb_madrid = v; return 2; }
     else if (a == 1 || a == 12) return 0;
+    else if (v == TB_RUTA && a != 3) return 1;
+    else if (v == TB_RUTA) tb_mad = tb_mad_no;
+    else if (a == 5 && tb_k == 0x24 && ruta_hay()) tb_mad = TB_RUTA;
     else if (tb_k == 0x24 && (a == 2 || a == 4 || a == 11)) tb_mad = tb_mad_no = 3 - v;
     else if (a == 3) { tb_mad = tb_k == 0x24 ? 0 : v - 1; if (!tb_mad) tb_car_conf(tb_car.idx * 2 + 1, 0, 1); }
     else if (a == 5 && tb_k == 0x27 && v == 1) tb_mad = 2;
     else return 1;
     tb_mad_t = 0; sfx_menu(SFX_CURSOR); return 1;
 }
+/* la tilde de la N de RUTA ESPANOLA (la letra de los menus no la trae), sobre el rotulo que empieza en (x, y) */
+static void tilde(float x, float y, float alfa, float z, uint32_t col)
+{
+    static const uint8_t A[] = "RUTA ESPAN"; float a = x + (f_ancho(A, 9) + f_ancho(A, 10)) / 2; uint32_t c;
+    if (alfa <= .004f) return;
+    c = (uint32_t)(alfa * 255) << 24 | col; madrid_caja(a - 5, y - 1, 5, 2, c, z); madrid_caja(a, y, 5, 2, c, z);
+}
 static void tb_mad_dibuja(void)
 {
-    static const char *const N[3] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA" };
-    float z = hudd_z() + 0.01f, f; int i, n = tb_car.max + 1, et = tb_k == 0x27, m = tb_mad;
+    static const char *const N[4] = { "MADRID DREAM", "MADRID DREAM DIURNA", "MADRID DREAM NOCTURNA", "RUTA ESPANOLA" };
+    float z = hudd_z() + 0.01f, f; int i, n = tb_car.max + 1, et = tb_k == 0x27, m = tb_mad, ru = !et && ruta_hay(), sel = et ? m - 1 : m == TB_RUTA;
     if (!tb_mad_sitio() || (!m && tb_car.idx != tb_car.max)) return;
     if (!m) {                                               /* la vecina, detras del rotulo de la ultima del original */
         if (!sr_listo(&tb_car.r)) return;
         f = et ? 330 : 440; madrid_caja(f, 368, 4, 4, 0xffc80a14, z); texto_c(et ? N[1] : N[0], f + 14, 361, 1, 0.45f, z, 0x5a6a70);
-        for (i = 0; i <= et; i++) madrid_caja(67 + 16 * (n + i), 389, 13, 4, 0xff5a6a70, z);
+        for (i = 0; i <= et + ru; i++) madrid_caja(67 + 16 * (n + i), 389, 13, 4, 0xff5a6a70, z);
         return;
     }
     f = tb_mad_t < 10 ? 1 - tb_mad_t * 0.1f : 0; f *= f;    /* entra desde la derecha */
-    madrid_tarjeta(m == 2, 54 + 60 * f, 118, 1, 1 - f, z);
+    madrid_tarjeta(m - 1, 54 + 60 * f, 118, 1, 1 - f, z);
     texto_c(N[m], 67 + 60 * f, 361, 1, 1 - f, z + .005f, 0x46565c);
-    for (i = 0; i <= n + et; i++) madrid_caja(67 + 16 * i, 389, 13, 4, i == n + (et ? m - 1 : 0) ? 0xffc80a14 : 0xff5a6a70, z);
+    if (m == TB_RUTA) tilde(67 + 60 * f, 361, 1 - f, z + .005f, 0x46565c);
+    for (i = 0; i <= n + et + ru; i++) madrid_caja(67 + 16 * i, 389, 13, 4, i == n + sel ? 0xffc80a14 : 0xff5a6a70, z);
     if (et && m == 1) { madrid_caja(340, 368, 4, 4, 0xffc80a14, z); texto_c(N[2], 354, 361, 1, 0.45f, z, 0x5a6a70); }
+    if (m == TB_RUTA) {
+        static const char *const E[2] = { "MADRID", "A-3 LA MANCHA" };
+        texto_c("CARRERA PROPIA  16.5 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("SIN BIFURCACIONES", 262, 170, 1, 1, z, 0x46565c);
+        for (i = 0; i < 2; i++) { madrid_caja(262, 208 + 28 * i, 10, 10, 0xffc80a14, z); texto_c(E[i], 282, 204 + 28 * i, 1, 1, z, 0x46565c); }
+        return;
+    }
+    if (ru) { madrid_caja(330, 368, 4, 4, 0xffc80a14, z); texto_c(N[3], 344, 361, 1, .45f, z, 0x5a6a70); tilde(344, 361, .45f, z, 0x5a6a70); }
     if (!et) {
-        texto_c("ETAPA PROPIA  10,5 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("POR EL CENTRO DE MADRID", 262, 176, 1, 1, z, 0x46565c); texto_c("HASTA LAS CUATRO TORRES", 262, 198, 1, 1, z, 0x46565c);
+        texto_c("ETAPA PROPIA  10.5 KM", 262, 146, 1, 1, z, 0x46565c); texto_c("POR EL CENTRO DE MADRID", 262, 176, 1, 1, z, 0x46565c); texto_c("HASTA LAS CUATRO TORRES", 262, 198, 1, 1, z, 0x46565c);
         for (i = 1; i <= 2; i++) { if (i == m) madrid_caja(258, 222 + 28 * i, 112, 24, 0xffc80a14, z); texto_c(i == 1 ? "DIURNA" : "NOCTURNA", 270, 226 + 28 * i, 1, 1, z + .005f, i == m ? 0xffffff : 0x5a6a70); }
         texto_c("ARRIBA / ABAJO: CAMBIAR", 262, 316, 1, .8f, z, 0x5a6a70);
     }
@@ -3415,7 +3434,8 @@ int menu_ha_juego(void) { return !sp_sel && modo_sel == 2 && tb_modo() == 2 ? tb
 int menu_juego_cursos(void) { return tb_juego(); }
 /* MADRID DREAM elegida en OUTRUN o en OUTRUN2SP (la CONTRARRELOJ va por menu_ta_codigo) */
 int menu_prologo(void) { return !sp_sel && modo_sel == 1 && tb_modo() == 1 && !tb_madrid && tb_juego() == 0 && madrid_prologo_hay() ? tb_prol : 0; }
-int menu_madrid(void) { return sp_sel ? fsp_madrid() : modo_sel == 1 && tb_modo() == 1 ? tb_madrid : 0; }
+int menu_madrid(void) { return sp_sel ? fsp_madrid() : modo_sel == 1 && tb_modo() == 1 && tb_madrid != TB_RUTA ? tb_madrid : 0; }
+int menu_ruta(void) { return !sp_sel && modo_sel == 1 && tb_modo() == 1 && tb_madrid == TB_RUTA; }
 
 /* 0x1f6d70: tiempo de juego (licencia +0x10C, cuadros) en horas, minutos y segundos: s = cuadros / 60,2 */
 static void tiempo_lic(uint32_t cuadros, int *h, int *m, int *sg)
