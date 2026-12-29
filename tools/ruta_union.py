@@ -30,7 +30,7 @@ COSAS = {2: dict(cartel='tunelM', campo=[(330, 'cereal', 'vina'), (900, 'monteB'
 PLANTA = {'pino': (9, 11), 'encina': (7, 7.6), 'chopo': (4.4, 14.5), 'limonero': (5.4, 5.4), 'naranjo': (5.4, 5.4), 'palmera': (7, 14)}
 
 
-def traza(k): return mz.Traza(CURVAS[k], ALTURA[k], ANCHOS, LARGO, 0)
+def traza(k): return mz.Traza(CURVAS[k], ALTURA[k], ANCHOS, LARGO, 0, ((0, rt.ARCEN),))
 def tramo(L, s): return next(q[1:] for q in L if s < q[0])
 def paso(a, b, x): q = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
 def gira(a): c, s = np.cos(a), np.sin(a); return np.array([[c, s], [-s, c]])      # (x, z) girado a como el rumbo del juego

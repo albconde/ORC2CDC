@@ -4,7 +4,7 @@ Denia y el Montgo, Xativa, el Jucar, Cullera y la Albufera. Todo hecho aqui. Tra
 de base: madrid.py, ruta_mancha.py y ruta_murcia.py. De aqui salen tambien el mar y el viaducto de ruta_valencia.py."""
 import sys
 import numpy as np
-import ruta_traza as rt, ruta_mancha as rm, ruta_murcia as mu
+import ruta_traza as rt, ruta_mancha as rm, ruta_piezas as pz, ruta_murcia as mu
 from madrid import Marco, luz, rango, banda, cruzan
 from madrid_mon import circulo, rect, cupula
 from ruta_mancha import sitio, cartel, portico
@@ -181,11 +181,7 @@ def orilla(e, t, g, Q, palmas=lambda s, sg: True, sem=29):
 
 
 # ---------------------------------------------------------------- piezas
-def penon(e, M, P, sem, tx='roca', el=1.25, n=13, mov=(.84, 1.18), tapa=True, uv=26, tono=1.03):
-    """una pena en gradas irregulares: P = [(radio, altura), ...]; el: cuanto mas larga que ancha"""
-    r = np.random.RandomState(sem); A = np.arange(n) * 2 * np.pi / n; J = [r.uniform(*mov, n) for _ in P]; an = lambda i: [M.q(P[i][0] * J[i][k] * np.cos(a) * el, P[i][0] * J[i][k] * np.sin(a)) for k, a in enumerate(A)]
-    for i in range(len(P) - 1): e.nodo(12); e.prisma(tx, an(i), M.y + P[i][1], M.y + P[i + 1][1], uv, uv, pol2=an(i + 1), tono=tono)
-    if tapa: e.nodo(12); e.tapa('monteB', an(len(P) - 1), M.y + P[-1][1], 14)
+def penon(e, M, P, sem, tx='roca', el=1.25, n=13, mov=(.84, 1.18), tapa=True, uv=26, tono=1.03): pz.pena(e, M, P, sem, tx, el, n, mov, uv, tono, 'monteB' if tapa else None)
 
 
 def basilica(e, M):
@@ -201,10 +197,8 @@ def dama(e, M, k=1.0):
 
 
 def benacantil(e, M):
-    """el monte de Alicante con el castillo de Santa Barbara: murallas a tres alturas y la torre del homenaje"""
-    P = [(104, -14), (86, 16), (76, 36), (60, 50), (50, 66), (38, 72)]; penon(e, M, P, 14, 'pena', 1.15, 15, (.76, 1.2), uv=17, tono=1.2)
-    for x0, x1, z0, z1, y0, h in ((-54, 48, -30, 10, 48, 12), (-40, 30, -18, 16, 60, 18), (-24, 10, -8, 18, 72, 16)): e.nodo(12); e.caja('sillarejo', M, x0, x1, z0, z1, y0 - 6, y0 + h, 9, 9, techo='sillarejo'); e.caja('almenas', M, x0 - .3, x1 + .3, z0 - .3, z1 + .3, y0 + h - 1, y0 + h + 2.4, 5, 3.4)
-    for x, z, a, y0, h in ((-54, -30, 6, 40, 26), (48, -30, 6, 40, 24), (-8, 2, 7, 80, 22), (30, -18, 5, 56, 28), (-40, -18, 5, 56, 26)): e.nodo(12); e.caja('sillarejo', M, x - a, x + a, z - a, z + a, y0, y0 + h, 8, 8, techo='sillarejo'); e.caja('almenas', M, x - a - .3, x + a + .3, z - a - .3, z + a + .3, y0 + h - 1, y0 + h + 2.4, 5, 3.4)
+    """el monte de Alicante con el castillo de Santa Barbara (ruta_piezas.py)"""
+    penon(e, M, [(104, -14), (86, 16), (76, 36), (60, 50), (50, 66), (38, 72)], 14, 'pena', 1.15, 15, (.80, 1.16), uv=22, tono=1.2); pz.santa_barbara(e, M)
 
 
 def carbonell(e, M):
@@ -243,15 +237,7 @@ def rascacielos(e, t, g, r, donde, puestos):
     print('rascacielos: %d' % n)
 
 
-def ifach(e, M):
-    """el penon de Ifach: paredes a pico, la cumbre inclinada y el istmo"""
-    r = np.random.RandomState(4); n = 15; A = np.arange(n) * 2 * np.pi / n; J = r.uniform(.88, 1.12, n); alto = lambda a: 1.0 + .20 * np.cos(a - .5)
-    P = [(92, -6), (76, 26), (62, 40), (56, 108), (40, 126), (16, 134)]; pt = lambda i, k: M.p(P[i][0] * J[k % n] * np.cos(A[k % n]) * 1.34, P[i][1] * alto(A[k % n]) if i else -6, P[i][0] * J[k % n] * np.sin(A[k % n]))
-    for i in range(len(P) - 1):
-        e.nodo(12)
-        for k in range(n): N = np.array([np.cos(A[k]), .35, np.sin(A[k])]); W = M.ex * N[0] + M.ez * N[2]; v = pt(i, k); w = [v, pt(i + 1, k), pt(i, k + 1), pt(i + 1, k + 1)]; tx = 'monteB' if i in (0, 4) else 'roca'; e.tira(tx, w, [(k * 1.3, P[i][1] / 30), (k * 1.3, P[i + 1][1] / 30), (k * 1.3 + 1.3, P[i][1] / 30), (k * 1.3 + 1.3, P[i + 1][1] / 30)], luz(np.array([W[0], .35, W[1]]) / 1.06) * 1.05)
-    c = M.p(0, 138, 0); e.nodo(12)
-    for k in range(n): e.tira('roca', [pt(5, k), c, pt(5, k + 1)], [(0, 0), (.4, .8), (.8, 0)], (.98, .96, .92))
+def ifach(e, M): pz.ifach(e, M)
 
 
 def altea(e, g, M, r):
@@ -260,15 +246,10 @@ def altea(e, g, M, r):
     for x, h in ((-12.4, 25), (12.4, 17)): N = Marco(M.p(x, 0, 4), M.ang); e.nodo(11); e.caja('oro', N, -3.4, 3.4, -3.4, 3.4, -8, h - 7, 6.8, 7); e.caja('torreB', N, -3.2, 3.2, -3.2, 3.2, h - 7, h, 6.4, 7); e.caja('cornisa', N, -3.8, 3.8, -3.8, 3.8, h, h + 1.2, 6, 1.2, techo='oro'); cupula(e, 'azul', N, 0, 0, 3.2, h + 1.2, 4, 8, 3)
 
 
-def faro_(e, M, k=1.0):
-    e.nodo(11); a, b = circulo(M, 0, 0, 3.4 * k, 10), circulo(M, 0, 0, 2.3 * k, 10); e.prisma('faro', a, M.y - 1, M.y + 24 * k, 4 * k, 24 * k, pol2=b); e.prisma('cal', circulo(M, 0, 0, 3.4 * k, 10), M.y + 24 * k, M.y + 25.2 * k, 4, 2); e.tapa('cal', circulo(M, 0, 0, 3.4 * k, 10), M.y + 25.2 * k); e.prisma('intempo', circulo(M, 0, 0, 1.7 * k, 8), M.y + 25.2 * k, M.y + 29 * k, 4, 4); cupula(e, 'teja', M, 0, 0, 2.1 * k, 29 * k, 1.8 * k, 8, 2); rm.casa(e, Marco(M.p(6 * k, 0, 0), M.ang), 13 * k, 8 * k, 4.4 * k, 'cal')
+def faro_(e, M, k=1.0): pz.faro(e, M, k, rm.casa)
 
 
-def castillo(e, M, w=1.0):
-    """un castillo tendido en la loma: dos recintos y el lienzo que los une"""
-    e.nodo(12); e.caja('sillarejo', M, -58 * w, 58 * w, -2, 2, -22, 9, 8, 8, techo='sillarejo'); e.caja('almenas', M, -58 * w, 58 * w, -2.3, 2.3, 8, 11.4, 5, 3.4)
-    for x, a, h in ((-46, 13, 16), (40, 16, 20)): x *= w; e.nodo(12); e.caja('sillarejo', M, x - a, x + a, -a * .6, a * .6, -22, h, 8, 8, techo='sillarejo'); e.caja('almenas', M, x - a - .3, x + a + .3, -a * .6 - .3, a * .6 + .3, h - 1, h + 2.4, 5, 3.4); [rm.torre(e, M, x + u * a, -a * .6, 4, -22, h + 30, n=8) for u in (-1, 1)]
-    for x in (-24, 0, 20): e.nodo(12); rm.torre(e, M, x * w, -1, 3.6, -22, 38, n=8)
+def castillo(e, M, w=1.0, cual='xativa'): pz.cresta(e, M, cual, w)
 
 
 def cullera(e, g, M):
@@ -284,16 +265,16 @@ def embarcadero(e, M, l=16):
 def todo(e, t):
     g = Costa(t, CERROS, RIO, RIO_Y, 34, 34, 0.0, (C0 - 60, C1 + 40), COSTA); g.laguna = (LAGUNA, 9e9); suelo(e, t, YO, g); mar(e, t, g)
     rm.horizonte(e, g, lambda s: 'telon_costa' if 1050 < s < 2750 else 'telon_albufera' if 4300 < s < 5500 else 'telon_valencia' if s >= 5500 else 'telon_costa'); mu.calles(e, t, YO); paseo(e, t, C0, C1, 1); viaducto(e, t, g, YO, agua='mar'); r = np.random.RandomState(10); cara = g.cara; oc = []
-    mu.grande(e, 1.3, basilica, cara(280, 176, 0, h=1)); dama(e, cara(500, 132, 0, h=2.4), 2.5); rm.pueblo(e, g, 730, 168, 0, 12, r); mu.grande(e, 1.5, rm.iglesia, cara(930, 165, 0, h=0))
+    mu.grande(e, 1.3, basilica, cara(280, 176, 0, h=1)); dama(e, cara(500, 132, 0, h=2.4), 2.5); rm.pueblo(e, g, 730, 168, 0, 12, r, azul=True); mu.grande(e, 1.4, lambda e, M: rm.iglesia(e, M, 1.0, True), cara(930, 165, 0, h=0))
     e.grupo(('pl', 0), 10); [e.cruz('palmera', np.array(cara(500, d, l).p(0, -.4, 0)), h * .5, h, 1, l) for d, l, h in ((132, -22, 18), (134, 21, 20), (166, 32, 19), (160, -34, 21), (176, 6, 22), (172, -14, 20))]
     benacantil(e, cara(1150, 262, 0, h=-6)); mu.grande(e, 1.3, carbonell, cara(1640, 160, 0, h=2))
     p = cara(1390, 300, 20); p.y = MAR; penon(e, p, [(26, -3), (22, 4), (18, 6)], 5, tapa=True); faro_(e, Marco(p.p(0, 6, 0), p.ang), 1.5)
     mu.grande(e, .72, bali, cara(2100, 214, 30, h=0)); mu.grande(e, .5, intempo, cara(2100, 200, -24, h=0)); q = cara(2340, 470, 30); q.y = MAR; penon(e, q, [(60, -4), (52, 8), (30, 34), (10, 52)], 8, 'roca', 1.6)
-    m = cara(2590, 500, -170); e.nodo(12); e.cuadro('campana', m.p(-200, -14, 0), m.p(200, -14, 0), 175, (0, 1, 0, 1), (1, 1, 1)); rm.pueblo(e, g, 2590, 200, 0, 12, r, True)
-    i = cara(2840, 330, 26); i.y = MAR; ifach(e, i); altea(e, g, cara(3080, 186, 0, h=-1), r); rm.pueblo(e, g, 3080, 186, 0, 16, r, False, 58, 46); faro_(e, cara(3330, 156, 0, h=-.5), 1.2)
-    m = cara(3570, 500, -110); e.nodo(12); e.cuadro('montgo', m.p(-290, -14, 0), m.p(290, -14, 0), 200, (0, 1, 0, 1), (1, 1, 1)); rm.castillo(e, cara(3570, 200, 0, giro=.3, h=-1), 1.35); rm.pueblo(e, g, 3570, 160, 0, 14, r, False, 60, 30)
+    m = cara(2590, 500, -170); e.nodo(12); e.cuadro('campana', m.p(-200, -14, 0), m.p(200, -14, 0), 175, (0, 1, 0, 1), (1, 1, 1)); rm.pueblo(e, g, 2590, 200, 0, 12, r, True, azul=True)
+    i = cara(2840, 330, 26); i.y = MAR; ifach(e, i); altea(e, g, cara(3080, 186, 0, h=-1), r); rm.pueblo(e, g, 3080, 186, 0, 16, r, False, 58, 46, azul=True); faro_(e, cara(3330, 156, 0, h=-.5), 1.2)
+    m = cara(3570, 500, -110); e.nodo(12); e.cuadro('montgo', m.p(-290, -14, 0), m.p(290, -14, 0), 200, (0, 1, 0, 1), (1, 1, 1)); rm.castillo(e, cara(3570, 200, 0, giro=.3, h=-1), 1.35); rm.pueblo(e, g, 3570, 160, 0, 14, r, False, 60, 30, azul=True)
     for a, l, f in ((140, -12, 0), (156, 16, .5)): rm.molino(e, cara(3820, a, l, h=-.5), 1.9, f)
-    castillo(e, cara(4050, 215, -20, h=0)); rm.pueblo(e, g, 4050, 160, 0, 13, r, True, 58, 26); cullera(e, g, cara(4720, 205, 0, h=0))
+    castillo(e, cara(4050, 215, -14, h=0), .80); rm.pueblo(e, g, 4050, 160, 0, 13, r, True, 58, 26, azul=True); cullera(e, g, cara(4720, 205, 0, h=0))
     for d, l, a in ((122, -17, .4), (128, 15, -.3), (148, 36, -.6), (146, -36, .3), (152, 1, .1)): e.nodo(10); mu.barraca(e, cara(5200, d, l, giro=a, h=1.4), 2.6)
     for s, d, w in VISTAS: oc.append([sitio(t, s, a, l)[[0, 2]] for a, l in ((-30, -13), (-30, 13), (d - 20, w), (d + 75, w + 6), (d + 75, -w - 6), (d - 20, -w))])
     puestos = mu.ciudad(e, t, g, oc, YO); rascacielos(e, t, g, r, ((1990, 2640, 15, 60, 190), (1300, 1960, 4, 90, 190)), puestos); k = 0

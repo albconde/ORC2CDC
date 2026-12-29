@@ -32,7 +32,7 @@ def pinta(e, t, h0, h1):
     S = np.arange(0, t.largo + 1, 8.0); T = cKDTree(np.array([t.p(s)[[0, 2]] for s in S])); q = [(x, v) for x, v in zip(e.mallas, e.verts) if x[7] not in (-256, -257)]
     if not q: return
     P = np.concatenate([np.stack([v['x'], v['z']], 1) for _x, v in q]); h = h0 + (h1 - h0) * S[T.query(P)[1]] / t.largo; c = tine(np.concatenate([v['c'] for _x, v in q]), h); o = 0
-    suelo = {e.tx[t_] for t_ in ('asfalto', (30, 4), (30, 5)) if t_ in e.tx}; foco, luz_ = con_luz(e)      # (la falla, con sus focos: no se apaga)
+    suelo = {e.tx[t_] for t_ in ('asfalto', 'arcen', (30, 4), (30, 5)) if t_ in e.tx}; foco, luz_ = con_luz(e)      # (la falla, con sus focos: no se apaga)
     calle = {e.tx[t_] for t_ in ('baldosa', 'cuneta') if t_ in e.tx} if 'barA' in e.prop else set()
     for x, v in q:
         m = len(v); v['c'] = tine(v['c'], np.full(m, FOCO)) if x[1] in foco else v['c'] if x[1] in luz_ else junta(v['c'], separa(v['c']) * FAROLAS) if x[1] in calle else c[o:o + m] if x[1] not in suelo else junta(v['c'], separa(v['c']) * np.array([entre(CALZADA, z) for z in h[o:o + m]])); o += m
@@ -44,7 +44,8 @@ def con_luz(e):
     if 'dorA' in e.prop: import ruta_tex_do as T; q = ('dorA', 'dorB', 'dorC')
     elif 'barA' in e.prop: import ruta_tex_ba as T; q = ('barA', 'barB', 'barC')
     else: return n(('vl_ninot', 'vl_base')), set()
-    return n(T.FOCOS), n((*T.NOCHE, 'halo', 'farola', 'flechaI', 'flechaD', *q))
+    import ruta_tex_pz as pz
+    return n((*T.FOCOS, *pz.LUZ)), n((*T.NOCHE, *pz.PROPIA, 'halo', 'farola', 'flechaI', 'flechaD', *q))
 
 
 def etapa(e, t, k): pinta(e, t, *HORAS[k])

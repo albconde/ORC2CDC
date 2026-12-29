@@ -167,3 +167,44 @@ def test_trafico_de_noche():
     assert 'float q = 256.0f;' in f and 'traf_ruta_es && !titulo && (coche_ban & 0x100)' in f
     assert 'if (noche_t < 255.0f) traf_luces_dibuja();' in m and 'tin_s = tin_o = 0; tin_luz = 0;' in m
     assert ruta_menu.ROTULO == 'GUÍA BLOSTEMPSA' and 'BLOTEMPSA' not in open(os.path.join(r, 'comun', 'menu.c'), encoding='utf-8').read()
+
+
+def test_arcen(tmp_path):
+    """2,4 m mas de arcen a cada lado desde la A-3 a Barcelona: por el se rueda como por el carril y solo vibra el ultimo metro; el trafico, por
+    sus carriles de antes. En Madrid, nada cambia"""
+    import conv_tramo as ct, madrid_traza, ruta_traza as rt, ruta_union as ru
+    m = madrid_traza.Traza(); assert not m.arc.any() and all(m.ancho(s) == m.carriles(s) for s in range(0, m.largo, 50))
+    T = [q[3]() for q in ruta.ETAPAS] + [ru.traza(k) for k in range(2, 7)]; ruta.colision(str(tmp_path))
+    for t in T:
+        s = t.largo // 2; assert abs(t.ancho(s) - t.carriles(s) - rt.ARCEN) < 1e-6 and max(abs(np.diff([t.ancho(q) for q in range(0, t.largo, 4)]))) < .25
+        R = madrid.ruta(t); assert R.shape[1] == madrid.ruta(m).shape[1] and np.isfinite(R).all(); q = R[len(R) // 2]; c = q[5 + ct.NPERF:5 + ct.NPERF + ct.NCARRIL]; b = q[-2 * ct.NBANDA:].reshape(-1, 2); assert np.abs(c).max() < t.carriles(s) - .5
+        assert [v for _x, v in b[:3]] == [11, 1, 11] and abs(-b[1][0] - t.ancho(s) - 1) < 1e-3 and abs(b[2][0] - t.ancho(s) - 1) < 1e-3
+    for k, t in enumerate(T[:6]):
+        h, V, P, G, L = lee(str(tmp_path / ('COL%d.DAT' % ruta.ETAPAS[k][0]))); dx, dz = h[10] >> 16, h[10] & 0xFFFF
+        for s in range(200, t.largo - 200, 97):
+            for l, tipo in ((t.carriles(s) + 1.6, 1), (t.ancho(s) + 1.5, 11)):
+                for sg in (-1, 1):
+                    x, _, z = t.p(s, sg * l); cx = int((x + 3072 + 24 * dx) // 24) - h[4]; cz = int((z + 3072 + 24 * dz) // 24) - h[5]; o = G[cz, cx]; assert any(P[i]['t'] == tipo and dentro(V[P[i]['v']], x, z) for i in L[o + 1:o + 1 + L[o]]), (k, s, l, sg)
+
+
+def test_salou():
+    """el parque: a la derecha de la recta del Ebro, antes de Tarragona, lejos de la calzada y sin rotulos en las atracciones"""
+    import ruta_piezas as pz, ruta_traza as rt
+    class E:
+        def __init__(s): s.P = []; s.tx = set(); s.prop = {}
+        def nodo(s, u=7): pass
+        def grupo(s, c, u=7): pass
+        def tira(s, tx, P, UV, C): s.P.append(np.asarray(P, float)); s.tx.add(tx); assert len(P) == len(UV) and np.isfinite(np.asarray(P, float)).all()
+        def cuadro(s, tx, a, b, h, uv, c, inc=0): a, b = np.asarray(a, float), np.asarray(b, float); s.tira(tx, [a, a + [0, h, 0], b, b + [0, h, 0]], [0] * 4, c)
+    t = rt.do(); s0 = 2480; w = t.rumbo(s0); d, l = ruta_dorada.SALOU; p = t.p(s0) + np.array([-np.sin(w), 0, -np.cos(w)]) * d + np.array([np.cos(w), 0, -np.sin(w)]) * l; p[1] = 1; c = t.p(2500); e = E(); pz.salou(e, None, madrid.Marco(p, float(np.arctan2(c[0] - p[0], c[2] - p[2])) + .12), .86)
+    Q = np.concatenate(e.P); C = np.array([t.p(s)[[0, 2]] for s in range(0, t.largo, 8)]); m = min(np.hypot(*(C - q).T).min() for q in Q[::7, [0, 2]]); assert m > 120 and 90 < Q[:, 1].max() < 110
+    v = Q[:, [0, 2]] - t.p(2560)[[0, 2]]; w = t.rumbo(2560); a = np.degrees(np.arctan2(v @ [np.cos(w), -np.sin(w)], v @ [-np.sin(w), -np.cos(w)])); assert a.min() > 0 and np.median(a) < 40
+    assert e.tx <= {'viaA', 'viaB', 'viaC', 'pvA', 'pvB', 'pvC', 'parque'} and len(Q) < 4000
+
+
+@pytest.mark.parametrize('M', [ruta_tex, ruta_tex_mu, ruta_tex_lv, ruta_tex_do])
+def test_piezas(M):
+    """lo que usan las piezas comunes esta en las texturas de cada etapa, y las suyas no chocan con ninguna"""
+    import ruta_tex_pz as pz
+    T = M.todas(); assert not set(pz.todas()) & set(T) and {'sillarejo', 'almenas', 'teja', 'cal', 'cono', 'hormigon'} <= set(T)
+    if M is not ruta_tex and M is not ruta_tex_mu: assert {'azul', 'faro', 'intempo', 'cornisa'} <= set(T)

@@ -1,4 +1,4 @@
-Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.94, para Dreamcast (orc2cdc) - programa para Windows
+Outrun RetroCars (antes OutRun Mod; con el taxi de Crazy Taxi), Rev 2.15.95, para Dreamcast (orc2cdc) - programa para Windows
 ==================================================================================================
 
 Desde tu ISO de PS2 (Rev 2.15.75)
@@ -16,6 +16,10 @@ dia un GD-ROM de RetroCars. Con uno anterior a la 2.15.62, dale tambien la ISO d
 
 Con un disco de la Rev 2.15.62 o posterior
 ------------------------------------------
+(Rev 2.15.95) En la ruta, desde la A-3 hasta Barcelona, 2,4 m mas de arcen a cada lado, con su linea y su banda sonora: se rueda por el
+como por el carril y solo vibra el ultimo metro. Antes de Tarragona, a la derecha, se ve de fondo PortAventura encendido. Rehechos los
+castillos, las iglesias de los pueblos, los faros, el Ifach, Santa Barbara, Monteagudo, la noria, Montserrat y el castell.
+
 (Rev 2.15.94) El rotulo de la ruta es GUIA BLOSTEMPSA (menu, tablero y tarjeta). En la ruta, cuando ya no hay sol (Costa Dorada y Barcelona),
 el trafico se oscurece poco a poco y lleva las luces dadas: el haz de sus faros en la calzada y los pilotos rojos encendidos.
 

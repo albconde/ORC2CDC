@@ -61,7 +61,7 @@ def pchip(xp, yp, x):
 
 class Traza:
     """s en metros, de -atras a largo (1 m); lat + a la derecha"""
-    def __init__(t, curvas=CURVAS, altura=ALTURA, ancho=ANCHO, largo=LARGO, atras=ATRAS):
+    def __init__(t, curvas=CURVAS, altura=ALTURA, ancho=ANCHO, largo=LARGO, atras=ATRAS, arcen=((0, 0),)):
         s = np.arange(0, largo + 1.0); k = np.zeros(len(s)); fin = 0; t.largo = largo; t.atras = atras; t.tramos = []; t.tunel = TUNEL if curvas is CURVAS else (1e9, 1e9)
         for ini, g, r in curvas:
             a = fin if ini is None else ini * 1000; assert a >= fin - 1e-6, (ini, fin); fin = a + abs(np.radians(g)) * r; t.tramos.append((a, fin, g, r))
@@ -71,6 +71,7 @@ class Traza:
         y = suave(pchip([q[0] for q in altura], [q[1] for q in altura], s), 22); y -= y[0]
         w = np.interp(s, *zip(*ancho)); n = atras
         t.s = np.arange(-n, largo + 1.0); t.k = np.r_[np.zeros(n), k]; t.a = np.r_[np.zeros(n), a]
+        t.arc = np.interp(t.s, *zip(*arcen))                    # (Rev 2.15.95) lo que crece cada arcen (que ya tiene 2,1 m)
         t.x = np.r_[np.zeros(n), x]; t.z = np.r_[np.arange(n, 0, -1.0), z]; t.y = np.r_[np.zeros(n), y]; t.w = np.r_[np.full(n, w[0]), w]
 
     def en(t, s, q): return np.interp(s, t.s, q)
@@ -78,7 +79,8 @@ class Traza:
     def p(t, s, lat=0.0, h=0.0):
         a = t.en(s, t.a)
         return np.array([t.en(s, t.x) + lat * np.cos(a), t.en(s, t.y) + h, t.en(s, t.z) - lat * np.sin(a)], float)
-    def ancho(t, s): return float(t.en(s, t.w)) / 2
+    def carriles(t, s): return float(t.en(s, t.w)) / 2          # media calzada, entre las dos lineas de los bordes
+    def ancho(t, s): return t.carriles(s) + float(t.en(s, t.arc))      # y con el arcen que se le anade: de ahi para fuera se pone todo
     def hueco(t, s, lat):
         """el desvio lat, sin pasar del 60 % del radio por dentro de la curva"""
         k = float(t.en(s, suave_k(t)))

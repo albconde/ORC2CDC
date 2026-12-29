@@ -4,7 +4,7 @@ de Bera, las vinas del Penedes, Sitges y el Garraf, con Montserrat al fondo. Sin
 texturas: ruta_tex_do.py; piezas de base: madrid.py, ruta_mancha.py, ruta_murcia.py y ruta_levante.py."""
 import sys
 import numpy as np
-import ruta_traza as rt, ruta_mancha as rm, ruta_murcia as mu, ruta_levante as lv
+import ruta_traza as rt, ruta_mancha as rm, ruta_piezas as pz, ruta_murcia as mu, ruta_levante as lv
 from madrid import Marco, cruzan
 from madrid_mon import circulo, rect, cupula
 from ruta_mancha import sitio, cartel, portico
@@ -12,8 +12,9 @@ from ruta_mancha import sitio, cartel, portico
 YO = sys.modules[__name__]
 MAR = lv.MAR; RIO_Y = -6.5
 PUENTE = rt.DO_PUENTE; RIO = rt.DO_RIO
+SALOU = (590, 215)                                              # (desde el m 2.480: al frente y a la derecha) el parque: a la derecha de la recta que sale del Ebro hacia Tarragona, junto al mar
 C0, C1 = 2880, 3440                                             # Tarragona: paseo a la derecha, casas a la izquierda
-COSTA = ((0, 700), (260, 420), (470, 118), (1120, 112), (1420, 170), (1800, 700), (2700, 640), (2900, 104), (3480, 100), (3800, 420), (4380, 420), (4640, 112), (5000, 96), (5760, 100), (6200, 110))      # a cuanto queda el agua
+COSTA = ((0, 700), (260, 420), (470, 118), (1120, 112), (1420, 170), (1800, 700), (2700, 640), (2830, 560), (2890, 470), (2960, 104), (3480, 100), (3800, 420), (4380, 420), (4640, 112), (5000, 96), (5760, 100), (6200, 110))      # a cuanto queda el agua
 CERROS = [(270, 210, 0, 8, 90), (760, 215, 0, 30, 100), (1450, 205, 0, 14, 100), (3030, 190, 0, 16, 96), (3520, 200, 0, 10, 130), (4000, 215, 0, 12, 110), (4480, 205, 0, 14, 100), (4970, 205, 0, 22, 120), (5450, 205, 0, 34, 104), (5900, 215, 0, 30, 110),
           (900, 0, -330, 34, 180), (1250, 0, -340, 30, 170), (3650, 0, -330, 36, 180), (4150, 0, -350, 44, 190), (4750, 0, -300, 44, 160), (5150, 0, -260, 56, 150), (5400, 0, -330, 60, 170), (5700, 0, -270, 50, 150)]
 # lo que se ve de frente al entrar en cada curva: s, d, media anchura que se le deja libre
@@ -81,7 +82,7 @@ def montserrat(e, g):
     from scipy.spatial import cKDTree
     t = g.t; T = cKDTree(g.C[:, [0, 2]]); o = t.p(4000)[[0, 2]]; w = t.rumbo(4000); f = lambda a, d: o + d * np.array([-np.sin(a), -np.cos(a)])
     _, a, d = max((min(T.query(f(w + b, d) + u * np.array([np.cos(w + b), -np.sin(w + b)]))[0] for u in (-260, 0, 260)) - 900 * abs(b) - .6 * d, w + b, d) for b in np.arange(-.5, .51, .05) for d in range(560, 1500, 60) if min(T.query(f(w + b, d) + u * np.array([np.cos(w + b), -np.sin(w + b)]))[0] for u in (-260, 0, 260)) > 520)
-    k = d / 700; p = f(a, d); M = Marco((p[0], -20.0, p[1]), a); e.nodo(12); e.cuadro('montserrat', M.p(-270 * k, 0, 0), M.p(270 * k, 0, 0), 235 * k, (0, 1, 0, 1), (1, 1, 1)); print('Montserrat: a %d m, %.2f' % (d, a - w))
+    k = d / 700; p = f(a, d); M = Marco((p[0], -20.0, p[1]), a); e.nodo(12); e.cuadro('montserrat', M.p(-300 * k, 0, 0), M.p(300 * k, 0, 0), 190 * k, (0, 1, 0, 1), (1, 1, 1)); print('Montserrat: a %d m, %.2f' % (d, a - w))
 
 
 def catedral(e, M):
@@ -149,13 +150,14 @@ def todo(e, t):
     g = lv.Costa(t, CERROS, RIO, RIO_Y, 34, 34, 0.0, (C0 - 60, C1 + 40), COSTA); g.laguna = (1760, 2780); lv.suelo(e, t, YO, g); lv.mar(e, t, g)
     rm.horizonte(e, g, lambda s: 'telon_bcn' if s >= 5150 else 'telon_lomas' if 3480 < s < 4600 else 'telon_albufera' if 1700 < s < 2700 else 'telon_costa'); mu.calles(e, t, YO); lv.paseo(e, t, C0, C1, 1); P = lv.viaducto(e, t, g, YO, agua='rio'); r = np.random.RandomState(12); cara = g.cara; oc = []
     mu.grande(e, 1.25, fadri, cara(270, 176, 0, h=0)); rm.pueblo(e, g, 270, 190, 0, 12, r, False, 56, 34)
-    i = cara(510, 300, 8); i.y = MAR; peniscola(e, i); lv.castillo(e, cara(760, 215, 0, h=0), .9); q = cara(980, 420, 60); q.y = MAR; lv.penon(e, q, [(44, -4), (38, 7), (24, 20), (8, 28)], 9, 'roca', 1.5); rm.pueblo(e, g, 1450, 178, 0, 14, r); lv.faro_(e, cara(1210, 150, 10, h=-.5), 1.3)
+    i = cara(510, 300, 8); i.y = MAR; peniscola(e, i); lv.castillo(e, cara(760, 215, 0, h=0), 1.0, 'xivert'); q = cara(980, 420, 60); q.y = MAR; lv.penon(e, q, [(44, -4), (38, 7), (24, 20), (8, 28)], 9, 'roca', 1.5); rm.pueblo(e, g, 1450, 178, 0, 14, r, azul=True); lv.faro_(e, cara(1210, 150, 10, h=-.5), 1.3)
     for d, l, a in ((124, -20, .4), (132, 14, -.3), (150, 38, -.6)): e.nodo(10); mu.barraca(e, cara(1690, d, l, giro=a, h=1.4), 2.6)
-    e.nodo(11); rm.castillo(e, cara(2290, 205, 0, giro=.3, h=2), 1.4); rm.pueblo(e, g, 2290, 160, 0, 13, r, False, 58, 26); colgante(e, t, P)
+    e.nodo(11); rm.castillo(e, cara(2290, 205, 0, giro=.3, h=2), 1.35, redondas=False); rm.pueblo(e, g, 2290, 160, 0, 13, r, False, 58, 26); colgante(e, t, P)
+    c = t.p(2480); a = t.rumbo(2480); p = c + np.array([-np.sin(a), 0, -np.cos(a)]) * SALOU[0] + np.array([np.cos(a), 0, -np.sin(a)]) * SALOU[1]; p[1] = 1.0; print('Salou: a %d m de la carretera mas cercana, mar: %s' % (np.hypot(*(g.C[:, [0, 2]] - p[[0, 2]]).T).min(), g.mar(p[[0, 2]]))); pz.salou(e, g, Marco(p, float(np.arctan2(c[0] - p[0], c[2] - p[2])) + .12), .86); cartel(e, t, 2440, 'salou', 0, 1, 7.4, 1.5)
     a = cara(2790, 150, 6, h=5); anfiteatro(e, a); foro(e, cara(2790, 122, 0, h=1.5)); mu.grande(e, 1.12, catedral, cara(3030, 184, 0, h=1)); f = cara(3270, 330, 30); f.y = MAR; lv.penon(e, f, [(26, -3), (22, 4), (18, 6)], 5, tapa=True); lv.faro_(e, Marco(f.p(0, 6, 0), f.ang), 1.6)
     M = cara(3520, 178, 0, h=0); M.y = min(g.y(M.q(x, 0)) for x in (-60, -30, 0, 30, 60)) + 1.5; acueducto(e, g, M); bera(e, cara(3760, 128, 0, h=.6)); montserrat(e, g)
-    bodega(e, g, cara(4000, 150, -24, h=.8)); rm.pueblo(e, g, 4240, 176, 0, 13, r); c = cara(4240, 126, 0, h=.2); e.nodo(11); e.caja('sillarT', c, -9, 9, -2, 6, -5, 2, 6, 6, techo='sillarT'); e.cuadro('castell', c.p(-9, 1.9, 0), c.p(9, 1.9, 0), 36, (0, 1, 0, 1), (1, 1, 1))
-    bodega(e, g, cara(4480, 150, 10, h=.8)); mu.grande(e, 1.1, sitges, cara(4720, 168, 0, h=5)); rm.pueblo(e, g, 4970, 176, 0, 15, r, True, 60, 34); lv.castillo(e, cara(5450, 205, 0, h=0), .8)
+    bodega(e, g, cara(4000, 150, -24, h=.8)); rm.pueblo(e, g, 4240, 176, 0, 13, r); c = cara(4240, 122, 24, h=.2); e.nodo(11); e.caja('sillarT', c, -9, 9, -2, 6, -5, 2, 6, 6, techo='sillarT'); e.cuadro('castell', c.p(-7, 1.9, 0), c.p(7, 1.9, 0), 28, (0, 1, 0, 1), (1, 1, 1))
+    bodega(e, g, cara(4480, 150, 10, h=.8)); mu.grande(e, 1.1, sitges, cara(4720, 168, 0, h=5)); rm.pueblo(e, g, 4970, 176, 0, 15, r, True, 60, 34); lv.castillo(e, cara(5450, 205, 0, h=0), .95, 'costa')
     for s, d, w in VISTAS: oc.append([sitio(t, s, a, l)[[0, 2]] for a, l in ((-30, -13), (-30, 13), (d - 20, w), (d + 75, w + 6), (d + 75, -w - 6), (d - 20, -w))])
     mu.ciudad(e, t, g, oc, YO); k = 0
     for s, sg in ((120, -1), (190, 1), (390, -1), (660, -1), (1310, -1), (1390, 1), (1590, -1), (1640, 1), (1800, 1), (1850, -1), (2010, 1), (2100, -1), (2200, 1), (2680, -1), (3900, 1), (3960, -1), (4180, 1), (4420, -1), (4640, -1), (5060, -1), (5360, -1), (5620, -1), (5860, -1), (6020, -1)):

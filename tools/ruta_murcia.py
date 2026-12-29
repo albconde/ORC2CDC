@@ -4,7 +4,7 @@ la Gran Via de palmeras, la plaza redonda, la de toros y la Fuensanta en su sier
 piezas de base: madrid.py y ruta_mancha.py."""
 import sys
 import numpy as np
-import ruta_traza as rt, ruta_mancha as rm
+import ruta_traza as rt, ruta_mancha as rm, ruta_piezas as pz
 from madrid import Marco, luz, rango, banda, cruzan
 from madrid_mon import circulo, rect, cupula, rueda
 from ruta_mancha import sitio, cartel, portico
@@ -96,9 +96,7 @@ def rio(e, t, g):
 # ---------------------------------------------------------------- la huerta
 def monteagudo(e, M):
     """la pena en gradas irregulares, el castillo arabe y la estatua"""
-    r = np.random.RandomState(6); n = 13; A = np.arange(n) * 2 * np.pi / n; P = [(46, -10), (38, 7), (33, 16), (24, 23), (19, 33), (13, 38)]; J = [r.uniform(.84, 1.18, n) for _ in P]; anillo = lambda i: [M.q(P[i][0] * J[i][k] * np.cos(a) * 1.25, P[i][0] * J[i][k] * np.sin(a)) for k, a in enumerate(A)]
-    for i in range(len(P) - 1): e.nodo(12); e.prisma('pena', anillo(i), M.y + P[i][1], M.y + P[i + 1][1], 15, 15, pol2=anillo(i + 1), tono=1.04)
-    e.nodo(12); e.tapa('pena', anillo(-1), M.y + P[-1][1], 14); y = P[-1][1]; e.nodo(12)
+    pz.pena(e, M, [(46, -10), (38, 7), (33, 16), (24, 23), (19, 33), (13, 38)], 6, 'pena', 1.25, 13, (.86, 1.16), 17, 1.04, 'pena'); y = 38; e.nodo(12)
     for x, z, a, h in ((-13, -4, 3.4, 9), (12, -5, 3.6, 8), (-6, 7, 3, 8), (8, 7, 3, 7)): e.caja('sillarejo', M, x - a, x + a, z - a, z + a, y - 9, y + h, 6, 6, techo='sillarejo'); e.caja('almenas', M, x - a - .2, x + a + .2, z - a - .2, z + a + .2, y + h - .8, y + h + 1.6, 3.6, 2.4)
     e.caja('sillarejo', M, -13, 12, -5, 7, y - 9, y + 5.4, 6, 6, techo='sillarejo'); e.caja('sillarejo', M, -2.6, 2.6, -2.6, 2.6, y + 5, y + 11, 5, 5, techo='cal'); e.nodo(12); e.cuadro('cristo', M.p(-4.6, y + 11, 0), M.p(4.6, y + 11, 0), 18.4, (0, 1, 0, 1), (1, 1, 1))
 
@@ -111,15 +109,7 @@ def barraca(e, M, k=1.0, an=6.6, fo=11):
     for z in (-v + .1, fo * k + v - .1): e.cuadro('cono', M.p(-.1, y - .2, z), M.p(.1, y - .2, z), 1.5, (0, 1, 0, 1), (.8, .6, .45)); e.cuadro('cono', M.p(-.45, y + .6, z), M.p(.45, y + .6, z), .2, (0, 1, 0, .2), (.8, .6, .45))
 
 
-def noria(e, M, r=9.0):
-    """la noria de la acequia mayor: la rueda entre dos pilares y el acueducto"""
-    e.nodo(11); N = Marco(M.p(0, 0, 0), M.ang + np.pi / 2); rueda(e, 'cono', N, 0, r - 1.6, 0, r, .8); A = np.arange(17) * np.pi / 8
-    for i in range(16): c, s = np.cos(A[i]), np.sin(A[i]); e.tira('canas' if False else 'hormigon', [N.p(x, r - 1.6 + (r + o) * s, (r + o) * c) for x in (-1, 1) for o in (-1.3, .5)], [(0, 0), (0, .3), (.4, 0), (.4, .3)], (.62, .44, .30))
-    for z in (-2.4, 2.4): e.caja('sillarejo', M, -1.4, 1.4, z - .7, z + .7, -2, r + .4, 5, 5, techo='sillarejo')
-    e.nodo(11)
-    for i in range(5):
-        x = 11 + i * 7.4; e.caja('sillarejo', M, x - 1, x + 1, -1, 1, -2, r * 1.5, 5, 5)
-    e.caja('sillarejo', M, 6, 44, -1.2, 1.2, r * 1.5, r * 1.5 + 2.4, 5, 5, techo='rio'); e.nodo(11); e.tapa('rio', rect(M, -60, 14, -3.6, 3.6), M.y + .25, 9); [e.cruz('canas', np.array(M.p(x, -.2, z)), 9, 3.4, 1, .1) for x in range(-56, 12, 9) for z in (-5, 5.4)]
+def noria(e, M, r=9.0): pz.noria(e, M, r)
 
 
 def casa_huerta(e, M, r):

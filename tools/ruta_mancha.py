@@ -2,7 +2,7 @@
 terreno (una rejilla de parcelas con cerros), la autovia con su mediana y la otra calzada, el Tajo, los vinedos, el toro, los
 molinos, el area de servicio y el castillo. Trazado: ruta_traza.py; texturas: ruta_tex.py; piezas de base: madrid.py."""
 import numpy as np
-import ruta_traza as rt
+import ruta_traza as rt, ruta_piezas as pz
 from madrid import Marco, luz, rango, banda, SOL
 from madrid_mon import circulo, rect
 
@@ -232,13 +232,7 @@ def torre(e, M, x, z, r, y0, h, tx='sillarejo', n=10, alm=True):
     if alm: e.prisma('almenas', circulo(M, x, z, r + .35, n), M.y + y0 + h - 1.0, M.y + y0 + h + 1.8, 3.6, 2.8)
 
 
-def castillo(e, M, k=1.0):
-    """fortaleza de planta cuadrada: cuatro cubos en las esquinas, la del homenaje mayor, y la puerta entre dos torres"""
-    a, h = 17 * k, 11 * k; e.nodo(11); e.caja('sillarejo', M, -a, a, -a, a, -18, h, 6, 6, base=.85); e.caja('almenas', M, -a - .3, a + .3, -a - .3, a + .3, h - 1, h + 1.9, 3.8, 2.9)
-    for x, z, r, w in ((-a, -a, 4.6, 15), (a, -a, 4.6, 15), (a, a, 4.6, 14), (-a, a, 6.4, 22)): e.nodo(11); torre(e, M, x, z, r * k, -18, w * k + 18)
-    e.nodo(11)
-    for x in (-4, 4): torre(e, M, x * k, -a, 2.4 * k, -18, 13 * k + 18, n=8)
-    e.cuadro('cono', M.p(-1.7 * k, -.5, -a - .15), M.p(1.7 * k, -.5, -a - .15), 5 * k, (0, 1, 0, 1), (.35, .32, .3))
+def castillo(e, M, k=1.0, **q): pz.castillo(e, M, k, **q)
 
 
 def casa(e, M, an, fo, al, tx='casas', rep=None):
@@ -248,15 +242,13 @@ def casa(e, M, an, fo, al, tx='casas', rep=None):
     for x in (0, an): e.tira('cal', [M.p(x, al, 0), M.p(x, h, fo / 2), M.p(x, al, fo)], [(0, 0), (.5, 1), (1, 0)], (.95, .94, .9))
 
 
-def iglesia(e, M, k=1.0):
-    e.nodo(11); casa(e, Marco(M.p(-4, 0, 3), M.ang), 9 * k, 24 * k, 8 * k, 'sillarejo'); e.caja('sillarejo', M, -4 * k, 2 * k, -2 * k, 4 * k, -1, 19 * k, 6, 6); e.caja('cono', M, -2.2 * k, .2 * k, -2.05 * k, -2 * k, 13.6 * k, 16.8 * k, 2, 3, tono=.4); q = lambda d: rect(M, -4 * k - d, 2 * k + d, -2 * k - d, 4 * k + d)
-    e.prisma('teja', q(.4), M.y + 19 * k, M.y + 25 * k, 3, 4, pol2=q(-2.95 * k)); e.cuadro('cono', M.p(-1.1 * k, 25 * k, 1 * k), M.p(-.9 * k, 25 * k, 1 * k), 2, (0, 1, 0, 1), (.3, .3, .3))
+def iglesia(e, M, k=1.0, azul=False): pz.iglesia(e, M, k, casa, azul)
 
 
-def pueblo(e, g, s, d0, l0, n, r, torre_=True, ancho=62, fondo=40):
+def pueblo(e, g, s, d0, l0, n, r, torre_=True, ancho=62, fondo=40, azul=False):
     """casas apinadas en torno a la iglesia"""
     t = g.t; k = 0; O = g.cara(s, d0, l0); a = O.ang; ux, uz = np.array([np.cos(a), -np.sin(a)]), np.array([-np.sin(a), -np.cos(a)])
-    if torre_: iglesia(e, O, 1.35)
+    if torre_: iglesia(e, O, 1.35, azul)
     puestos = [np.array([0.0, 0.0])]
     for _ in range(n * 12):
         q = np.array([r.uniform(-ancho, ancho), r.uniform(-fondo, fondo)]); P = O.o + ux * q[0] + uz * q[1]
@@ -345,7 +337,7 @@ def todo(e, t):
     g = terreno(e, t); horizonte(e, g); autovia(e, t, g); puente(e, t, g); r = np.random.RandomState(5); a = t.rumbo
     for s in PASOS: paso_superior(e, t, g, s)
     pueblo(e, g, 700, 172, 6, 13, r)                             # Tarancon, de frente al entrar en la curva
-    M = g.cara(1290, 170, 0, h=-.6); e.nodo(11); e.caja('sillarejo', M, -5, 5, -5, 5, -3, 21, 6, 6); e.caja('almenas', M, -5.3, 5.3, -5.3, 5.3, 20, 23, 3.8, 3); e.caja('sillarejo', M, 5, 26, -1, 1, -5, 7, 6, 6, techo='sillarejo'); e.caja('sillarejo', M, -22, -5, -1, 1, -5, 5, 6, 6, techo='sillarejo')       # la torre de los Piquillos, en su cerro
+    M = g.cara(1290, 170, 0, h=-.6); pz.atalaya(e, M)       # la torre de los Piquillos, en su cerro
     bodega(e, g, g.cara(1500, 134, -22, h=.8)); pueblo(e, g, 1740, 160, 0, 12, r)
     toro(e, g.cara(1960, 156, 0, h=-.4), 1.9); pueblo(e, g, 2200, 170, 0, 9, r, False, 50)
     # el cerro de los molinos: dos de frente al llegar y los demas alrededor, por dentro de la vuelta

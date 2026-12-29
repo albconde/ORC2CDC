@@ -53,8 +53,15 @@ def sombrilla(a=(226, 60, 48), b=(248, 246, 236)):
     return recorta(baja(im))
 
 
-def faro():
-    im, d = lienzo(32, 64, (246, 244, 236, 255)); [R(d, 0, y, 32, y + 10, (204, 44, 40, 255)) for y in (8, 30, 52)]; [R(d, x, y, x + 2.4, y + 4, (60, 64, 72, 255)) for x, y in ((8, 21), (24, 21), (8, 43), (24, 43))]; return baja(im, 3, 4)
+def faro(w=128, h=128):
+    """la torre del faro: revoco blanco con chorretones, las ventanas en fila con su marco de piedra y una franja roja arriba y otra abajo"""
+    im, d = lienzo(w, h, (244, 242, 234, 255)); r = np.random.RandomState(68)
+    for _ in range(150): x, y, l = r.uniform(0, w), r.uniform(0, h), r.uniform(8, 40); R(d, x, y, x + r.uniform(.5, 1.6), y + l, mul((226, 222, 210), r.uniform(.93, 1.05)))
+    for y in range(0, h, 8): R(d, 0, y, w, y + .4, (226, 222, 212, 255))
+    for a, b in ((5, 17), (104, 128)): R(d, 0, a, w, b, (190, 52, 44, 255)); R(d, 0, a, w, a + 1.4, (150, 38, 34, 255)); R(d, 0, b - 1.4, w, b, (150, 38, 34, 255))
+    for x in (16, 80):
+        for y in (28, 54, 80): R(d, x - 4, y - 5, x + 4, y + 8, (188, 170, 138, 255)); R(d, x - 2.4, y - 3.4, x + 2.4, y + 6.4, (46, 52, 64, 255)); R(d, x - .3, y - 3.4, x + .3, y + 6.4, (210, 208, 200, 255))
+    return baja(im, 3, 4)
 
 
 # ---------------------------------------------------------------- Elche y Alicante

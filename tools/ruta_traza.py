@@ -2,6 +2,10 @@
 (km donde empieza, giro en grados con + a la izquierda, radio), alturas y anchos de calzada. A3: la autovia por La Mancha."""
 from madrid_traza import Traza
 
+# (Rev 2.15.95, pedido del autor del port) arcenes para derrapar: a los 2,1 m que habia se anaden ARCEN a cada lado, desde la salida del
+# tunel de Madrid hasta poco antes de la meta. Los carriles, y por donde va el trafico, no cambian
+ARCEN = 2.4
+
 A3_LARGO = 6000                                                 # m
 A3_RIO = 1150                                                   # el Tajo (centro del puente)
 A3_PUENTE = (1064, 1236)
@@ -17,7 +21,7 @@ A3_ALTURA = [(0, 0), (60, 0), (250, 8), (430, 3), (620, 16), (800, 8), (960, 1),
 A3_ANCHO = [(0, 17), (60, 17), (140, 16.5), (5900, 16.5), (6000, 17)]
 
 
-def a3(): return Traza(A3_CURVAS, A3_ALTURA, A3_ANCHO, A3_LARGO, 0)
+def a3(): return Traza(A3_CURVAS, A3_ALTURA, A3_ANCHO, A3_LARGO, 0, ((0, 0), (60, 0), (140, ARCEN)))
 
 
 # (Rev 2.15.88) MURCIA: la huerta, el Segura y la ciudad, y salida hacia la sierra
@@ -36,7 +40,7 @@ MU_ALTURA = [(0, 0), (60, 0), (240, 7), (420, 1), (620, 14), (800, 6), (1000, 15
 MU_ANCHO = [(0, 17), (60, 17), (140, 16.5), (3180, 16.5), (3260, 18), (3560, 18), (3640, 16.5), (5700, 16.5), (5800, 17)]
 
 
-def mu(): return Traza(MU_CURVAS, MU_ALTURA, MU_ANCHO, MU_LARGO, 0)
+def mu(): return Traza(MU_CURVAS, MU_ALTURA, MU_ANCHO, MU_LARGO, 0, ((0, ARCEN),))
 
 
 # (Rev 2.15.89) LEVANTE: de Murcia a Valencia por la costa, con el mar a la derecha
@@ -54,7 +58,7 @@ LV_ALTURA = [(0, 0), (60, 0), (240, 6), (440, 1), (660, 11), (880, 4), (1080, 9)
 LV_ANCHO = [(0, 17), (60, 17), (140, 16.5), (5900, 16.5), (6000, 17)]
 
 
-def lv(): return Traza(LV_CURVAS, LV_ALTURA, LV_ANCHO, LV_LARGO, 0)
+def lv(): return Traza(LV_CURVAS, LV_ALTURA, LV_ANCHO, LV_LARGO, 0, ((0, ARCEN),))
 
 
 # (Rev 2.15.89) VALENCIA: la Ciudad de las Artes, el centro, el Turia y la playa
@@ -72,7 +76,7 @@ VA_ALTURA = [(0, 0), (60, 0), (240, 5), (430, 1), (640, 9), (860, 3), (1080, 10)
 VA_ANCHO = [(0, 17), (60, 17), (140, 16.5), (6100, 16.5), (6200, 17)]
 
 
-def va(): return Traza(VA_CURVAS, VA_ALTURA, VA_ANCHO, VA_LARGO, 0)
+def va(): return Traza(VA_CURVAS, VA_ALTURA, VA_ANCHO, VA_LARGO, 0, ((0, ARCEN),))
 
 
 # (Rev 2.15.92) LA COSTA DORADA: de Valencia a Barcelona, con el mar a la derecha
@@ -89,7 +93,7 @@ DO_ALTURA = [(0, 0), (60, 0), (250, 6), (460, 2), (680, 12), (900, 5), (1120, 13
 DO_ANCHO = [(0, 17), (60, 17), (140, 16.5), (6100, 16.5), (6200, 17)]
 
 
-def do(): return Traza(DO_CURVAS, DO_ALTURA, DO_ANCHO, DO_LARGO, 0)
+def do(): return Traza(DO_CURVAS, DO_ALTURA, DO_ANCHO, DO_LARGO, 0, ((0, ARCEN),))
 
 
 # (Rev 2.15.93) BARCELONA: el Llobregat, el puerto, la Barceloneta y, tierra adentro, el Ensanche hasta la plaza de Espana. De noche
@@ -108,4 +112,4 @@ BA_ALTURA = [(0, 0), (60, 0), (220, 4), (420, 0), (464, 0), (576, 0), (760, 9), 
 BA_ANCHO = [(0, 17), (60, 17), (140, 16.5), (6100, 16.5), (6200, 17)]
 
 
-def ba(): return Traza(BA_CURVAS, BA_ALTURA, BA_ANCHO, BA_LARGO, 0)
+def ba(): return Traza(BA_CURVAS, BA_ALTURA, BA_ANCHO, BA_LARGO, 0, ((0, ARCEN), (6040, ARCEN), (6140, 0)))

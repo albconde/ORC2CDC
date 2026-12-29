@@ -171,7 +171,7 @@ def puerta(e, M, tx, r, h, ancho, n=12, fase=0.0, k=1.0):
 def estadio(e, M):
     """el campo de futbol, por fuera: la grada alta, los contrafuertes y las torres de luz"""
     P = lambda k, n=20: [M.q(62 * k * np.sign(np.cos(a)) * abs(np.cos(a)) ** .7, 46 * k * np.sign(np.sin(a)) * abs(np.sin(a)) ** .7) for a in np.arange(n) * 2 * np.pi / n + .1]; e.nodo(12); e.prisma('grada', P(1.0), M.y - 5, M.y + 20, 25, 25, v0=0, pol2=P(1.04)); e.prisma('grada', P(1.04), M.y + 20, M.y + 31, 25, 25, v0=.76, pol2=P(1.14)); e.nodo(12); e.prisma('cal', P(1.14), M.y + 31, M.y + 32.4, 8, 4, pol2=P(1.14)); e.prisma('grada', P(1.14)[::-1], M.y + 31, M.y + 14, 25, 25, pol2=P(.8)[::-1], tono=.8)
-    for x in (-56, -20, 20, 56): e.nodo(11); e.cuadro('cono', M.p(x - .5, 30, -44), M.p(x + .5, 30, -44), 15, (0, 1, 0, 1), (.7, .7, .7)); e.caja('cal', M, x - 5, x + 5, -44.4, -43.4, 43, 49, 4, 4, tono=1.05)
+    for x in (-56, -20, 20, 56): e.nodo(11); e.cuadro('cono', M.p(x - .5, 30, -44), M.p(x + .5, 30, -44), 15, (0, 1, 0, 1), (.7, .7, .7)); e.caja('cono', M, x - 5.4, x + 5.4, -44.3, -43.4, 42.6, 49.6, 4, 4, tono=.6); e.cuadro('focosE', M.p(x - 5.2, 42.9, -44.4), M.p(x + 5.2, 42.9, -44.4), 6.4, (0, 1, 0, 1), (1, 1, 1))
 
 
 def reloj(e, M):

@@ -66,7 +66,7 @@ velas latinas y las barracas · 6.000 union. El mar queda siempre a la derecha.
 
 ## La Costa Dorada (m, Rev 2.15.92)
 270 el Fadri de Castellon · 510 Peniscola, en su penon · 760 castillo de Xivert · 1.210 faro · 1.450 pueblo del Maestrat · 1.690-2.500 delta del Ebro, con
-barracas y flamencos · 2.290 castillo de Tortosa · 2.495-2.605 puente del Ebro, con el colgante de Amposta al lado · 2.790 foro y anfiteatro de Tarragona ·
+barracas y flamencos · 2.290 castillo de Tortosa · 2.495-2.605 puente del Ebro, con el colgante de Amposta al lado · 2.400-2.780, al frente y a la derecha, PortAventura de fondo · 2.790 foro y anfiteatro de Tarragona ·
 3.030 catedral · 3.270 faro del puerto · 3.520 acueducto (Pont del Diable) · 3.760 arco de Bera · 3.760-4.600 vinas del Penedes, con Montserrat al fondo y dos
 bodegas · 4.240 un castell · 4.720 iglesia de Sitges · 4.970-5.900 el Garraf · 6.200 Barcelona a lo lejos y meta.
 
@@ -123,3 +123,20 @@ las descomprime al leerlas): unos 6 MB menos, sin quitar nada. En el motor su ta
 Su trazado y su modulo, una fila en `ruta.ETAPAS` y otra en `ruta.TRAFICO` (la union, el nodo, la colision y la tabla de TAPD.DAT salen de ahi), el cartel del
 tunel en `ruta_tex.TUNELES`, sus segundos en `RUTA_T`, su zona en `zona_nombre` (demo/main.c), su
 nombre en el tablero (comun/menu.c), los modulos en tools/preflight.py y los ficheros en `MADRID` y `RUTA_ZDEF` (windows/outrun_taxi.py).
+
+## El arcén (Rev 2.15.95, pedido)
+Desde la A-3 hasta Barcelona, y en las uniones BK905 a BK909, el arcén pasa de 2,1 a 4,5 m por lado (`ARCEN` = 2,4 en `ruta_traza.py`). Los carriles
+no cambian: `Traza.carriles(s)` es la media calzada de antes y `Traza.ancho(s)` le suma el arcén, así que todo lo de fuera se aparta con él. La
+colisión es asfalto normal hasta el último metro, que vibra como el bordillo; no se toca el motor ni la conducción. El tráfico sigue por sus carriles.
+En la A-3 crece de los 60 a los 140 m, a la salida del túnel de Madrid, y en Barcelona se cierra de los 6.040 a los 6.140 m, antes de la meta. Madrid no
+cambia: allí la calzada ya mide de 17 a 25 m.
+
+## PortAventura y las piezas rehechas (Rev 2.15.95, pedido)
+El parque está en Salou y Vila-seca, justo antes de Tarragona viniendo de Valencia. En la ruta le toca la recta que sale del puente del Ebro: se ve al
+frente y a la derecha durante unos 400 m, a más de 300 m de la calzada, junto al mar y encendido (`SALOU` en `ruta_dorada.py`, `pz.salou`). Son tres
+siluetas propias, sin logotipos, a escala 0,86: la blanca de las jorobas (76 m la de verdad), la roja de los rizos (45 m) y la torre de lanzamiento (112 m).
+El único texto es un cartel marrón de carretera con el nombre.
+
+`tools/ruta_piezas.py` y `tools/ruta_tex_pz.py` llevan las piezas comunes: `pena` (rocas con la luz por vértice y repisas), `ifach`, `castillo`, `cresta` (los
+castillos tendidos por la cumbre), `santa_barbara`, `atalaya`, `iglesia` (con cuerpo de campanas; en tierras valencianas, cúpula azul), `faro` y `noria`.
+Montserrat, el castell y la torre del faro se han redibujado en sus módulos de texturas.

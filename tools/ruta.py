@@ -15,8 +15,8 @@ ETAPAS = [(68, 'ruta_mancha', 'ruta_tex', rt.a3, b'MNCH'), (69, 'ruta_murcia', '
 
 def propias(e, tex='ruta_tex'):
     """las texturas de la ruta y las de MADRID DREAM que usan las curvas"""
-    import importlib, madrid_tex as mt, madrid_tex2 as m2
-    P = e.prop; T = m2.todas(); P['liso'] = mt.liso((214, 208, 196)), 0
+    import importlib, madrid_tex as mt, madrid_tex2 as m2, ruta_tex_pz
+    P = e.prop; P.update({q: (f(), li) for q, (f, li) in ruta_tex_pz.todas().items()}); T = m2.todas(); P['liso'] = mt.liso((214, 208, 196)), 0; P['arcen'] = ruta_tex.arcen(), 0
     for q in ('franjas', 'flechaI', 'flechaD'): P[q] = T[q][0](), 0
     for q, (f, li) in importlib.import_module(tex).todas().items(): P[q] = f(), li
 

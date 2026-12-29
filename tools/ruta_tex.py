@@ -187,6 +187,15 @@ def torreta():
     return recorta(baja(im), 70)
 
 
+def arcen(w=128, h=64):
+    """(Rev 2.15.95) el arcen: 12 m a lo largo y 4,5 m a lo ancho, con el carril arriba: la linea blanca seguida, los resaltos, asfalto mas
+    oscuro y menos pisado que el de los carriles y, en el borde, gravilla y polvo"""
+    q = suelo((98, 95, 94), w, 47, .075, .05)[:h].astype(float); y = (np.arange(h) + .5) / h * 4.5; r = np.random.RandomState(48); q[..., :3] *= (1 - .07 * np.exp(-((y - 2.6) / .9) ** 2))[:, None, None]
+    for k in range(20): x = int(k * w / 20); q[7:12, x:x + 3, :3] *= .74; q[7:12, x + 3, :3] *= 1.12      # (cada 60 cm)
+    g = np.clip((y - 3.75) / .75, 0, 1)[:, None] * (.55 + .45 * r.rand(h, w)); q[..., :3] = q[..., :3] * (1 - g[..., None]) + np.array([150, 138, 116]) * g[..., None]
+    q[1:5, :, :3] = np.array([240, 237, 226]) * (.94 + .06 * r.rand(4, w))[..., None]; q[..., 3] = 255; return np.clip(q, 0, 255).astype(np.uint8)
+
+
 def asfalto(n=256):
     """dos carriles (7,6 m) y 48 m de largo: asfalto gris calido, las roderas mas claras y pulidas, juntas, parches y marcas nitidas"""
     q = suelo((112, 108, 104), n, 41, .085, .05).astype(float); x = np.arange(n) / n; f = np.ones(n)

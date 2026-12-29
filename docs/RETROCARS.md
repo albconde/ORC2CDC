@@ -359,6 +359,7 @@ registro de arranque.
 | 2.15.92 | GUÍA BLOSTEMPSA, sexta etapa: COSTA DORADA (`tools/ruta_dorada.py`, `tools/ruta_tex_do.py`, SEG72), de Valencia a las puertas de Barcelona mientras anochece, con su carretera al aire libre (BK908) y meta provisional nueva (BK909). Las colisiones de todo el juego van comprimidas sin pérdida (unos 6 MB libres, sin quitar nada): comun/gd.c las lee así. Sin sol, faros y pilotos encendidos (jugador y tráfico). Tráfico propio del autor solo en la ruta (MADTR0/1/4/8, del paquete cifrado): SEAT 600, patrulla, reparto BlosteCola y, solo en la ciudad de Madrid, el autobús de la EMT. `madrid.VERSION` 10 (docs/RUTA_ESPANOLA.md) |
 | 2.15.93 | GUÍA BLOSTEMPSA completa: séptima etapa, BARCELONA de noche (`tools/ruta_barcelona.py`, `tools/ruta_tex_ba.py`, SEG73), con su carretera al aire libre (BK909) y la meta definitiva ante la fuente mágica y el Palacio Nacional (BK910). Murcia y Valencia: la ciudad sigue detrás de las plazas y la segunda fila de casas lleva planta baja donde se ve. |
 | 2.15.94 | El rótulo es GUÍA BLOSTEMPSA. En la ruta, sin sol, el tráfico se oscurece y muestra sus luces: `noche_traf`, `traf_luces_dibuja` (demo/main.c) |
+| 2.15.95 | Ruta: arcén de 4,5 m a cada lado desde la A-3 a Barcelona (`ARCEN`, tools/ruta_traza.py), PortAventura de fondo antes de Tarragona y piezas rehechas para que se parezcan más a lo que representan (`tools/ruta_piezas.py`, `tools/ruta_tex_pz.py`) |
 
 ## Estetica R1 (Rev 2.15.78)
 

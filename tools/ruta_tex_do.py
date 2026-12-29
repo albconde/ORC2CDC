@@ -61,19 +61,26 @@ def sitges(n=128):
     return q.textura(suciedad=.12)
 
 
-def castell(w=64, h=128):
-    """la torre humana: la pina, cinco pisos de camisa roja y faja negra y la enxaneta con el brazo en alto"""
-    im, d = lienzo(w, h); r = np.random.RandomState(135); P = ((196, 140, 104), (226, 176, 138), (168, 114, 82)); C = lambda f=1: mul((206, 38, 44), f * r.uniform(.86, 1.12)); E = lambda x, y, a, b, c: d.ellipse([(x - a) * K, (y - b) * K, (x + a) * K, (y + b) * K], fill=c)
-    def uno(x, y, k, lado):
-        c = mul(P[r.randint(3)], 1); [L(d, (238, 236, 228), 2.4 * k, (x + s * 1.6 * k, y), (x + s * 2 * k, y - 8 * k)) for s in (-1, 1)]; R(d, x - 3 * k, y - 10 * k, x + 3 * k, y - 7.6 * k, (28, 26, 30, 255)); G(d, C(), (x - 3 * k, y - 10 * k), (x + 3 * k, y - 10 * k), (x + 3.8 * k, y - 17 * k), (x - 3.8 * k, y - 17 * k))
-        L(d, C(.9)[:3], 1.9 * k, (x - 3 * k, y - 16 * k), (x - 6.4 * k, y - 15 * k)); L(d, C(.9)[:3], 1.9 * k, (x + 3 * k, y - 16 * k), (x + 6.4 * k, y - 15 * k)); E(x, y - 19 * k, 2 * k, 2.4 * k, c); d.pieslice([(x - 2.2 * k) * K, (y - 21.8 * k) * K, (x + 2.2 * k) * K, (y - 16.6 * k) * K], 180, 360, fill=mul((54, 36, 26), 1))
-    y = 112
-    for n, k in ((3, 1.0), (3, .98), (3, .94), (2, .86), (1, .72)):
-        for i in range(n): uno(32 + (i - (n - 1) / 2) * 9.6 * k, y, k, i)
-        y -= 17.6 * k
-    L(d, P[1], 1.5, (33, y + 1), (36, y - 5)); E(36, y - 5, 1, 1, mul(P[1], 1))
-    for j in range(4):                                          # la pina: cabezas y brazos apretados
-        for x in np.arange(-2 + (j % 2) * 3, w + 3, 5.6): y0 = 108 + j * 6 + 3 * abs(x - 32) / 32; G(d, C(.92), (x - 3.4, y0 + 22), (x - 3, y0 + 3), (x + 3, y0 + 3), (x + 3.4, y0 + 22)); E(x, y0, 2.1, 2.5, mul(P[r.randint(3)], r.uniform(.9, 1.05))); d.pieslice([(x - 2.3) * K, (y0 - 2.8) * K, (x + 2.3) * K, (y0 + 2.4) * K], 180, 360, fill=mul((50, 34, 26), 1))
+def castell(w=128, h=256):
+    """un tres de ocho: la pina, el folre, los tres pilares de casteller sobre casteller, los dosos, el acotxador y la enxaneta con la mano
+    en alto. Camisa granate, faja negra y pantalon blanco; cada uno agarrado a los de al lado"""
+    im, d = lienzo(w, h); r = np.random.RandomState(135); P = ((196, 140, 104), (222, 172, 134), (168, 114, 82)); W = (240, 238, 232); C = (158, 30, 44); PE = ((44, 30, 24), (74, 50, 32), (30, 24, 24)); E = lambda x, y, a, b, c: d.ellipse([(x - a) * K, (y - b) * K, (x + a) * K, (y + b) * K], fill=c)
+    def uno(x, y, k, f=1.0, brazos=(-1, 1)):
+        c = P[r.randint(3)]; m = f * r.uniform(.94, 1.06)
+        for s in (-1, 1): G(d, mul(W, m * (.92 if s > 0 else 1)), (x + s * .3 * k, y - 15 * k), (x + s * 4.6 * k, y - 15 * k), (x + s * 4.4 * k, y), (x + s * 1.6 * k, y)); E(x + s * 3.0 * k, y, 1.9 * k, 1.1 * k, mul(c, .9))
+        G(d, mul(C, m), (x - 4.6 * k, y - 18 * k), (x + 4.6 * k, y - 18 * k), (x + 6.2 * k, y - 30 * k), (x - 6.2 * k, y - 30 * k)); G(d, mul(C, m * .74), (x + 1.4 * k, y - 18 * k), (x + 4.6 * k, y - 18 * k), (x + 6.2 * k, y - 30 * k), (x + 3.4 * k, y - 30 * k)); R(d, x - 4.8 * k, y - 19 * k, x + 4.8 * k, y - 14.4 * k, mul((30, 28, 34), m))
+        for s in brazos: L(d, mul(C, m * .9)[:3], 3.0 * k, (x + s * 5.4 * k, y - 28.6 * k), (x + s * 9.4 * k, y - 25.4 * k)); L(d, mul(c, m)[:3], 2.2 * k, (x + s * 9.4 * k, y - 25.4 * k), (x + s * 12 * k, y - 28 * k))
+        E(x, y - 32.4 * k, 2.7 * k, 3.1 * k, mul(c, m)); d.pieslice([(x - 2.9 * k) * K, (y - 36 * k) * K, (x + 2.9 * k) * K, (y - 29 * k) * K], 170, 370, fill=mul(PE[r.randint(3)], 1))
+    y = 212
+    for n, k, a in ((3, .98, 21), (3, .96, 20.6), (3, .92, 20), (3, .87, 19), (2, .74, 15), (1, .62, 0)):
+        for i in sorted(range(n), key=lambda i: -abs(i - (n - 1) / 2)): uno(64 + (i - (n - 1) / 2) * a, y, k, .86 if n == 3 and i == 1 else 1.0)
+        y -= 29.4 * k
+    uno(65, y + 3, .54, 1.0, (-1,)); L(d, mul(C, 1)[:3], 1.7, (68, y - 12), (72, y - 18)); L(d, P[1], 1.4, (72, y - 18), (73, y - 25))
+    for j in range(6):                                          # la pina: corros de cabezas, cada vez mas abajo y mas cerca, con los brazos hacia dentro
+        for x in np.arange(-3 + (j % 2) * 4.5, w + 5, 9.0):
+            y0 = 196 + j * 10.5 + 9 * (abs(x - 64) / 64) ** 1.6; x += r.uniform(-1, 1); c = P[r.randint(3)]; G(d, mul(C, r.uniform(.72, .98)), (x - 6, y0 + 34), (x - 5.4, y0 + 4.5), (x + 5.4, y0 + 4.5), (x + 6, y0 + 34)); q = 1 if x < 64 else -1
+            if abs(x - 64) > 12: L(d, mul(C, .86)[:3], 2.6, (x + q * 3, y0 + 7), (x + q * 7, y0 - 1)); L(d, mul(c, .96)[:3], 2.0, (x + q * 7, y0 - 1), (x + q * 9, y0 - 6))
+            E(x, y0, 3.2, 3.8, mul(c, r.uniform(.88, 1.04))); d.pieslice([(x - 3.5) * K, (y0 - 4.4) * K, (x + 3.5) * K, (y0 + 3.6) * K], 170, 370, fill=mul(PE[r.randint(3)], 1))
     return recorta(baja(im))
 
 
@@ -85,12 +92,18 @@ def flamencos(w=128, h=64):
     return recorta(baja(im))
 
 
-def montserrat(w=256, h=128):
-    """la sierra de agujas redondas, en malva: de fondo, sola"""
-    x = np.arange(w) / w; r = np.random.RandomState(137); p = np.zeros(w); base = 58 * np.clip(1 - np.abs((x - .5) / .5) ** 2.4, 0, 1)
-    for _ in range(46): c = r.uniform(.07, .93); a = r.uniform(.018, .042); b = (.45 + .55 * np.sin(np.pi * c) ** .7) * r.uniform(74, 116); p = np.maximum(p, b * np.sqrt(np.clip(1 - ((x - c) / a) ** 2, 0, 1)) ** .5)
-    p = np.maximum(p, base); p[[0, -1]] = 0; y0 = h - 2 - np.clip(p, 0, h - 4); y = np.arange(h)[:, None]; m = y >= y0[None]; dy = np.gradient(y0); g = ruido(256, ((2.2, 1.0), (9, 1.0)), 138)[:h]; al = np.clip((h - y) / 100.0, 0, 1)[..., None]
-    c = np.array([112, 108, 92.]) * (1 - al) + np.array([206, 170, 150.]) * al; f = 1 + np.clip(dy * .22, -.30, .16)[None] + .08 * g - .10 * np.clip(np.sin(y * .5 + 2 * g), 0, 1); o = np.zeros((h, w, 4)); o[..., :3] = np.clip(c * f[..., None], 0, 255) * .84 + np.array([170, 160, 190]) * .16; o[..., 3] = m * 255; return o.astype(np.uint8)
+def montserrat(w=512, h=128):
+    """la sierra: un solo macizo de conglomerado con el borde aserrado en agujas romas, apretadas unas con otras, las canales que bajan entre
+    ellas, las cornisas a nivel, el bosque al pie y el monasterio encendido en su repisa"""
+    from scipy.ndimage import gaussian_filter1d as gf
+    x = np.arange(w) / w; r = np.random.RandomState(137); m = np.interp(x, (0, .05, .13, .22, .34, .45, .52, .60, .72, .84, .93, 1), (0, 14, 40, 62, 74, 80, 70, 84, 76, 52, 22, 0)); p = m * .80; ce = []; c = .10
+    while c < .90: a = r.uniform(.010, .024) * (1 + .5 * (r.rand() < .25)); ce.append((c, a, r.uniform(8, 25) * np.interp(c, (.08, .3, .7, .92), (.35, 1, 1, .3)))); c += a * r.uniform(.85, 1.5)
+    canal = np.zeros(w); lado = np.zeros(w)
+    for c, a, b in ce: u = (x - c) / a; q = np.where(abs(u) < 1, m * .84 + b * np.clip(1 - abs(u) ** 2.6, 0, 1) ** .55, 0); s = q > p; p = np.where(s, q, p); lado = np.where(s, u, lado); canal = np.where(s, abs(u) ** 4, canal)
+    p = p + gf(r.normal(0, 1, w), 1.2) * 1.4 * (p > 4); p[[0, 1, -2, -1]] = 0; y = np.arange(h)[:, None]; alt = (h - 1 - y).astype(float); M = alt < p[None]; g = ruido(512, ((1.6, 1.0), (5, 1.0)), 138)[:h, :w]; g2 = ruido(512, ((9, 1.0),), 139)[:h, :w]
+    f = 1 - .34 * lado[None] * np.clip((alt - m[None] * .45) / 22, 0, 1) - .40 * canal[None] * np.clip((alt - m[None] * .30) / 20, 0, 1) + .10 * g; f = f - .17 * np.clip(np.sin((alt + 3 * g2 + 6 * np.sin(x * 9)[None]) * .62), 0, 1) ** 5 * np.clip((p[None] - alt) / 14, 0, 1)
+    o = np.zeros((h, w, 4)); c = np.array([202, 170, 152.]) * f[..., None]; v = np.clip((np.interp(x, (0, .3, .6, 1), (20, 34, 30, 18))[None] + 9 * g2 + 4 * g - alt) / 7, 0, 1); v = np.maximum(v, .75 * (g + g2 > 2.1) * (alt < m[None] * .8))[..., None]; c = c * (1 - v) + np.array([74, 88, 66.]) * (1 + .20 * g[..., None]) * v
+    o[..., :3] = c * .86 + np.array([160, 150, 186]) * .14; i, j = int(w * .565), h - 34; o[j:j + 7, i:i + 26, :3] = (214, 188, 150); o[j + 2:j + 5, i + 1:i + 26:3, :3] = (255, 226, 150); o[j - 5:j, i + 17:i + 21, :3] = (222, 196, 156); o[..., 3] = M * 255; return np.clip(o, 0, 255).astype(np.uint8)
 
 
 def telon_bcn(w=512, h=64):
@@ -132,6 +145,7 @@ def todas():
     O.update({'baldosa': T['baldosa'], 'rio': T['rio'] if 'rio' in T else M['rio'], 'muA': n(V['muA'][0], 141), 'muB': n(V['muB'][0], 142), 'muE': n(V['muE'][0], 143), 'casas': (casas, 0), 'telon_sierra': (al_anochecer(V['telon_sierra'][0], (.58, .50, .70)), 1), 'telon_lomas': (al_anochecer(M['telon_lomas'][0], (.80, .76, .84)), 1), 'mar': (al_anochecer(V['mar'][0], (1.5, .70, .84)), 0), 'marL': (al_anochecer(V['marL'][0], (1.1, .70, .86)), 0), 'tiendas': n(V['tiendas'][0], 145), 'hotA': n(V['hotA'][0], 146), 'telon_costa': (lambda: de_noche(V['telon_costa'][0], 147), 1), 'telon_bcn': (telon_bcn, 1),
               'papaluna': (lambda: silleria((214, 176, 122), 130, True), 0), 'almenaP': (lambda: V['almenas'][0](), 1), 'acueducto': (acueducto, 1), 'sillarT': (lambda: silleria((218, 176, 116), 140), 0), 'bera': (bera, 1), 'tarraco': (tarraco, 0), 'sitges': (sitges, 0), 'castell': (castell, 1), 'flamencos': (flamencos, 1), 'montserrat': (al_anochecer(montserrat, (.86, .78, .92)), 1), 'bcn': (lambda: tl.letras('BARCELONA'), 1),
               'bodega': (lambda: pintado('CAVES', (240, 228, 200), (112, 26, 44)), 0), 'halo': (mt.halo, 2),
+              'salou': (lambda: pintado('PORTAVENTURA', (112, 62, 34), (250, 246, 236), borde=(250, 246, 236)), 0),
               'dorA': (lambda: rotulos(('AP-7 CASTELLON', 'PENISCOLA', 'TARRAGONA', 'BARCELONA')), 0), 'dorB': (lambda: rotulos(('DELTA EBRO', 'TARRAGONA', 'ARCO DE BERA', 'SITGES')), 0), 'dorC': (lambda: rotulos(('C-32 SITGES', 'GARRAF', 'MONTSERRAT', 'BARCELONA')), 0)})
     return O
 

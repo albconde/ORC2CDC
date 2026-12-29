@@ -215,11 +215,12 @@ OSC = np.array([.60, .55, .47])
 
 def calzada(e, t, s0, s1, c=None, tx=(30, 5)):
     """dos franjas de media calzada en tiras de 8 m, y los arcenes"""
+    an = tx == 'asfalto' and t.arc.any()                        # (la ruta: arcen ancho, con su textura)
     for q in (-1, 0):
-        f0 = lambda s, q=q: q * t.ancho(s); f1 = lambda s, q=q: (q + 1) * t.ancho(s); fm = lambda s, q=q: (q + .5) * t.ancho(s)
+        f0 = lambda s, q=q: q * t.carriles(s); f1 = lambda s, q=q: (q + 1) * t.carriles(s); fm = lambda s, q=q: (q + .5) * t.carriles(s)
         for a, b in ((f0, fm), (fm, f1)): banda(e, t, tx, s0, s1, a, b, 0, 0, lambda s, l, a=a, b=b: ((a, b)[l](s) / 7.6, s / 48), luzv=c)
     for sg in (-1, 1):
-        a = lambda s, sg=sg: sg * t.ancho(s); b = lambda s, sg=sg: sg * (t.ancho(s) + 2.1); banda(e, t, (30, 4), s0, s1, a, b, 0, 0, lambda s, l: (s / 48, l), luzv=c)
+        a = lambda s, sg=sg: sg * t.carriles(s); b = lambda s, sg=sg: sg * (t.ancho(s) + 2.1); banda(e, t, 'arcen' if an else (30, 4), s0, s1, a, b, 0, 0, lambda s, l: (s / (12 if an else 48), 1 - l if an else l), luzv=c)
 
 
 CURVA = 1 / 260.0                                               # (desde ahi, defensas y paneles por fuera)
@@ -414,20 +415,20 @@ def ruta(t):
     import conv_tramo as ct
     s = np.arange(2.4, t.largo - 1.5, 4.0); s = np.r_[s, t.largo - .2]; R = []
     for q in s:
-        w = t.ancho(q); y = t.p(q)[1]; n = max(1, int(round((2 * w - 1) / 3.7))); pos = [-w + .5 + (m + .5) * (2 * w - 1) / n for m in range(n)]
-        car = [pos[int(round(i * (n - 1) / (ct.NCARRIL - 1)))] for i in range(ct.NCARRIL)]; l = w + 2.0
-        ban = [(-l, 11), (-w, 1), (w, 11)]; ban += [(l, 11)] * (ct.NBANDA - len(ban))
+        w = t.carriles(q); y = t.p(q)[1]; n = max(1, int(round((2 * w - 1) / 3.7))); pos = [-w + .5 + (m + .5) * (2 * w - 1) / n for m in range(n)]
+        car = [pos[int(round(i * (n - 1) / (ct.NCARRIL - 1)))] for i in range(ct.NCARRIL)]; l = t.ancho(q) + 2.0
+        ban = [(-l, 11), (-w, 1), (w, 11)] if l < w + 2.1 else [(-l, 11), (1.0 - l, 1), (l - 1.0, 11)]; ban += [(l, 11)] * (ct.NBANDA - len(ban))      # (con arcen ancho, liso salvo el ultimo metro)
         R.append([*t.p(q), w, w] + [y] * ct.NPERF + car + [l, l] + [y] * (2 * ct.NEXT) + [v for x in ban for v in x])
     return np.array(R, np.float32)
 
 
 def colision(t, sal, cel_z, cel_x, tipo_f=0):
-    n = int(t.largo / POS); V = []; P = []; vi = {}
+    n = int(t.largo / POS); V = []; P = []; vi = {}; o = 1.0 if t.arc.any() else 0.0      # (con arcen ancho, el bordillo que vibra es solo el ultimo metro)
     def ver(p):
         k = tuple(np.float32(p).tolist())
         if k not in vi: vi[k] = len(V); V.append(k)
         return vi[k]
-    for tipo, fl, a, b in ((1, 0, lambda w: -w, lambda w: w), (11, 0x10, lambda w: -w - 2, lambda w: -w), (11, 0x10, lambda w: w, lambda w: w + 2),
+    for tipo, fl, a, b in ((1, 0, lambda w: -w - o, lambda w: w + o), (11, 0x10, lambda w: -w - 2, lambda w: -w - o), (11, 0x10, lambda w: w + o, lambda w: w + 2),
                            (5, 0xa0, lambda w: -w - 9, lambda w: -w - 2), (5, 0xa0, lambda w: w + 2, lambda w: w + 9)):
         for i in range(n):
             s0, s1 = i * POS - (.1 if i == 0 else 0), (i + 1) * POS; w0, w1 = t.ancho(s0), t.ancho(s1); muro = tipo == 5
