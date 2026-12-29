@@ -10730,3 +10730,16 @@ elementos".
 - Coste (RetroCars, `-DDIAG_MS`, dos emuladores a la vez, mismo recorrido): SANF 37,0 -> 36,6 fps (minimo 29,0 -> 26,7), NEWY
   38,5 -> 38,2 (30,1 -> 29,5). Todo en Flycast; en la consola no se ha probado. La entrada a NEWY por la bifurcacion no se ha
   podido recorrer: el piloto automatico se queda dando vueltas en la union de AMAZ.
+
+## Mallas por lotes (clasica 3.9.27, 2026-12-29)
+
+Las tiras de la etapa y del coche son de 5-6 vertices: preparar cada una (cabecera, topes, la llamada) costaba mas que sus vertices.
+- `dibuja_etapa` y `dibuja_indices` (coche y trafico) juntan hasta 32 mallas seguidas que van directas (enteras delante del plano
+  cercano), miran una vez si caben todas en el TA y en el tope de vertices, y `demo/lote_sq.S` las manda a la Store Queue con todo en
+  registros. Mismos vertices, mismo orden, mismas cabeceras al cambiar de textura. Si el lote no cabe entero, malla a malla como
+  antes; las que hay que recortar y el trafico tintado siguen por su camino. `-DLOTE_SQ=0`: lo de antes.
+- `etapa_mallas_vistas` mira la PVS antes de leer la malla y salta de 32 en 32 lo que no se ve.
+- `coche_color`: en curva la luz del coche se rehace cada 4 cuadros; sin `Os` y con las constantes fuera del bucle (2,8 -> 2,1 % del
+  tiempo del SH4 en los primeros 900 cuadros de PALM).
+- La direccion de la SQ sigue hacia delante dentro del lote (como mucho 257 KB, dentro de la ventana de 8 MB del TA) y se deja al
+  salir como la espera `pvr_dr_target`.

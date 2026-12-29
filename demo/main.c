@@ -2643,6 +2643,24 @@ static inline __attribute__((always_inline)) void malla_sq(const vert_t *v, cons
     }
     pvr_dr_addr = a;
 }
+/* Rev 3.9.27 (FPS; -DLOTE_SQ=0: lo de antes; docs/PARIDAD.md, "Mallas por lotes"): las tiras de la etapa y del coche son de
+   5-6 vertices y las cuentas de cada una costaban mas que sus vertices. dibuja_etapa y dibuja_indices juntan las mallas
+   seguidas que van directas, miran una vez si caben todas y las manda demo/lote_sq.S con todo en registros. Mismos
+   vertices, mismo orden, mismas cabeceras. Si el lote no cabe entero, malla a malla como antes */
+#ifndef LOTE_SQ
+#define LOTE_SQ 1
+#endif
+#define LOTE_N 32
+typedef struct { const vert_t *v; const uint32_t *ofs; const pvr_poly_hdr_t *cabs; const int32_t *remap; const pvr_poly_hdr_t *cab_col;
+                 int32_t ult; uint32_t sq; } lote_t;            /* (los desplazamientos, en lote_sq.S) */
+void lote_sq(const malla_t *const *lm, uint32_t n, lote_t *st);
+void lote_sq_ofs(const malla_t *const *lm, uint32_t n, lote_t *st);
+static inline void lote_envia(const malla_t *const *lm, uint32_t n, lote_t *st)
+{
+    st->sq = pvr_dr_addr ^ 32;
+    if (st->ofs) lote_sq_ofs(lm, n, st); else lote_sq(lm, n, st);
+    pvr_dr_addr = st->sq ^ 32;
+}
 /* lo mismo desde puntos ya transformados (pt_t: x, y, w, u, v, color, desplazamiento): 1/w, x/w, y/w y a la SQ */
 static inline uintptr_t sq_pt(const pt_t *p, uint32_t cnt, uintptr_t a, uint32_t cmd)
 {
@@ -3057,7 +3075,7 @@ static __attribute__((noinline)) uint32_t tramo_sig(const uint32_t *tr, uint32_t
 #endif
 #if ETAPA_CULL
 /* las mallas de [k, kb) que pasan la PVS (pvs: NULL = todas) y la vista, hasta ETC_N: en lk el indice | 0x10000 si va
-   directa (seguro); *kn = la primera que queda por mirar. cu: cerca, lejos, kh fx, kv fx, fx, GUARDA_PX, 1,5 cerca. La
+   directa (seguro) y entonces sus vertices en los bits 17-25; *kn = la primera que queda por mirar. cu: cerca, lejos, kh fx, kv fx, fx, GUARDA_PX, 1,5 cerca. La
    XMTRX es la vista. Devuelve cuantas */
 #define ETC_N 32
 static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, uint32_t k, uint32_t kb, const uint32_t *pvs, const float *cu, uint32_t *lk, uint32_t *kn)
@@ -3066,12 +3084,16 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
     uint32_t n = 0;
     for (; k < kb && n < ETC_N; k++) {
         const malla_t *m = M + k;
+        if (pvs) {                                              /* (Rev 3.9.27: la PVS antes de leer la malla, y 32 de una vez) */
+            const uint32_t w = pvs[k >> 5] >> (k & 31);
+            if (!w) { k |= 31; continue; }
+            if (!(w & 1)) continue;
+        }
         __builtin_prefetch(m + 2);
         if (m->n < 3) continue;
 #ifdef DIAG_MS
         dg_mallas++;
 #endif
-        if (pvs && !(pvs[k >> 5] & (1u << (k & 31)))) continue;
         {   register float x __asm__("fr4") = m->cx, y __asm__("fr5") = m->cy, z __asm__("fr6") = m->cz, w __asm__("fr7") = 1.0f;
             const float r = m->r; float xc, yc, zr;
             __asm__("ftrv xmtrx,fv4\n" : "+f"(x), "+f"(y), "+f"(z), "+f"(w));
@@ -3079,7 +3101,7 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
             xc = fabsf(x - 320.0f * z); yc = fabsf(240.0f * z - y);
             if (xc - 320.0f * z > r * khfx || yc - 240.0f * z > r * kvfx) goto fuera;
             zr = z - r;
-            lk[n++] = k | (zr > cer15 && m->n <= 256 && zr * g > xc + r * fxx && zr * g > yc + r * fxx ? 0x10000u : 0);
+            lk[n++] = k | (zr > cer15 && m->n <= 256 && zr * g > xc + r * fxx && zr * g > yc + r * fxx ? 0x10000u | m->n << 17 : 0);
         }
     fuera:
 #ifdef DIAG_CULL_CMP
@@ -3089,14 +3111,14 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
             zv = dx * ade[0] + dy * ade[1] + dz * ade[2]; xv = dx * der[0] + dy * der[1] + dz * der[2]; yv = dx * arr[0] + dy * arr[1] + dz * arr[2];
             vo = !(zv + m->r < cer || zv - m->r > lej) && !(fabsf(xv) - zv * tanh > m->r * kh || fabsf(yv) - zv * tanv > m->r * kv);
             if (vo) so = zv - m->r > cer15 && m->n <= 256 && esfera_en_guarda(xv, yv, zv, m->r);
-            vn = n && (lk[n - 1] & 0xFFFF) == k; sn = vn && (lk[n - 1] >> 16);
+            vn = n && (lk[n - 1] & 0xFFFF) == k; sn = vn && (lk[n - 1] >> 16 & 1);
             nt++; if (vo != vn) nv++; else if (so != sn) nseg++;
             if ((nt & 0x3FFFF) == 0) printf("CULLCMP: etapa %u mallas, %u distintas en la vista, %u en seguro\n", (unsigned)nt, (unsigned)nv, (unsigned)nseg);
         }
 #endif
         ;
     }
-    *kn = k;
+    *kn = k < kb ? k : kb;
     return n;
 }
 #endif
@@ -3142,6 +3164,14 @@ static void dibuja_etapa(const modelo_t *mo, int l)
 #endif
 #if ETAPA_CULL
     const int cull = !es_sig;                                   /* (la vista cargada sin escalar: etapa_mallas_vistas) */
+#if LOTE_SQ
+    lote_t lo = { mo->verts, mo->ofs, mo->cabs[0], mo->remap, &cab_col[0][l], -2, 0 };
+#if defined(DIAG_SIN_TOPE) || defined(DIAG_NO_ENVIA) || defined(DIAG_RAYO) || defined(DIAG_BARRIDO) || defined(DIAG_FALTA) || defined(DIAG_TEX_VRAM)
+    const int lotes = 0;                                        /* (medidas malla a malla) */
+#else
+    const int lotes = !cf;
+#endif
+#endif
     const float cu[8] = { cer, lej, kh * FXH, kv * fx, fx, GUARDA_PX, cer15, detalle_on && l < 2 ? DETALLE_PX / fx : 0.0f };
 #ifndef DIAG_SIN_TOPE
 #define ET_CABE() ((int32_t)(ve - vtx_et0) <= vres)
@@ -3221,8 +3251,29 @@ static void dibuja_etapa(const modelo_t *mo, int l)
                     if (kn >= kb) break;
                     ln = etapa_mallas_vistas(M, kn, kb, pvs_t, cu, lk, &kn); li = 0;
                     if (!ln) break;
+#if LOTE_SQ
+                    if (lotes && !fv && !sol_p) {               /* las primeras seguidas que van directas, de una vez */
+                        const malla_t *lm[ETC_N]; uint32_t q, sn = 0, st = 0, c;
+                        for (q = 0; q < ln; q++) {
+                            const uint32_t x = lk[q], n = x >> 17;
+                            if (!n) break;
+                            lm[q] = M + (x & 0xFFFF); sn += n; st += teo[n];
+                        }
+                        c = st * tf >> 8;
+                        if (q && (int32_t)c <= r && (int32_t)(ve + sn - vtx_et0) <= vres) {
+                            lo.ult = ult; lote_envia(lm, q, &lo); ult = lo.ult;
+                            r -= (int32_t)c; dvb += c; dt += st; dn += q; dtri += sn - 2 * q; ve += sn;
+                            if (fo) for (c = 0; c < q; c++) FO_ANOTA(lm[c]);
+#ifdef DIAG_MS
+                            dg_dir += q; dg_vdir += sn;
+#endif
+                            li = q; k = lk[q - 1] & 0xFFFF;
+                            continue;
+                        }
+                    }
+#endif
                 }
-                k = lk[li] & 0xFFFF; seguro = lk[li] >> 16; li++;
+                k = lk[li] & 0xFFFF; seguro = lk[li] >> 16 & 1; li++;
                 m = M + k; goto et_vista;
             }
 #endif
@@ -3423,6 +3474,53 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
         uint32_t dvb = 0, dt = 0, dn = 0, dtri = 0, ve = 0; int32_t r = (int32_t)ta_lim - (int32_t)ta_vb;
 #ifdef DIAG_MS
         dg_ind[0]++;
+#endif
+#if LOTE_SQ && !defined(DIAG_SIN_TOPE) && !defined(DIAG_TEX_VRAM)
+        if (!ts) {                                              /* por lotes: las seguidas que van directas */
+            const malla_t *lm[LOTE_N]; lote_t lo = { VV, OF, cabs, remap, &cab_col[0][l], -2, 0 };
+            const int32_t quita = (sc ? NODO_CERCA : 0) | (st ? NODO_TRASERO : 0);
+            uint32_t q = 0, sn = 0, su = 0;
+            for (j = 0; ; j++) {
+                const malla_t *m = NULL; uint32_t mn = 0; int directa = 0;
+                if (j < n) {
+                    int32_t nd;
+                    m = M + idx[j]; mn = m->n;
+                    if (mn < 3) continue;
+                    nd = m->nodo;
+                    if (nd >= 0 && (nd & quita)) continue;
+                    if (sl >= 0 && (!((nd >> sl) & 1) || !((tl >> TRAF_GRUPO(nd)) & 1))) continue;
+                    directa = mn <= 256;
+                    if (directa && !dir) { float x = m->cx, y = m->cy, z = m->cz, w; mat_trans_single3_nodivw(x, y, z, w); directa = w - s * m->r > lim; }
+                    if (directa) { lm[q++] = m; sn += mn; su += teo[mn]; if (q < LOTE_N) continue; }
+                }
+                if (q) {                                        /* lleno, el final o una que hay que recortar */
+                    const uint32_t c = su * tf >> 8, r_ = ta_lim - ta_vb;
+                    if ((int32_t)c <= (int32_t)r_) {
+                        lote_envia(lm, q, &lo);
+                        ta_vb += c; ta_teo_3d += su; ta_tiras += q; tri_enviados += sn - 2 * q; vtx_env += sn;
+                    } else {                                    /* no cabe entero: una a una, las que quepan */
+                        uint32_t i;
+                        for (i = 0; i < q; i++) {
+                            const uint32_t t1 = teo[lm[i]->n], c1 = t1 * tf >> 8;
+                            if ((int32_t)c1 > (int32_t)(ta_lim - ta_vb)) { ta_corto = 1; continue; }
+                            lote_envia(lm + i, 1, &lo);
+                            ta_vb += c1; ta_teo_3d += t1; ta_tiras++; tri_enviados += lm[i]->n - 2; vtx_env += lm[i]->n;
+                        }
+                    }
+                    q = sn = su = 0;
+                }
+                if (j >= n) break;
+                if (!directa) {
+                    if (m->tex != lo.ult) {
+                        lo.ult = m->tex;
+                        pvr_prim(m->tex >= 0 ? &cabs[remap ? remap[m->tex] : m->tex] : &cab_col[0][l], sizeof(pvr_poly_hdr_t));
+                    }
+                    dibuja_malla(mo, m);
+                }
+            }
+            ta_ofs = 0;
+            return;
+        }
 #endif
 #define IN_VUELCA() do { ta_vb += dvb; ta_teo_3d += dt; ta_tiras += dn; tri_enviados += dtri; vtx_env += ve; dvb = dt = dn = dtri = ve = 0; } while (0)
         for (j = 0; j < n; j++) {
@@ -14177,7 +14275,7 @@ static uint32_t *refl_ofs0, *refl_pos;                          /* la pintura (d
 #ifndef CRISTAL_ALFA
 #define CRISTAL_ALFA 0.5f                                       /* opacidad de los cristales del coche (Rev 3.9.3) */
 #endif
-static uint32_t cex_mul(uint32_t c, uint32_t luz)
+static inline uint32_t cex_mul(uint32_t c, uint32_t luz)
 {
     return 0xFF000000u | ((((c >> 16) & 255) * luz / 255) << 16) | ((((c >> 8) & 255) * luz / 255) << 8) | ((c & 255) * luz / 255);
 }
@@ -14185,22 +14283,27 @@ static uint32_t cex_mul(uint32_t c, uint32_t luz)
 /* luz del coche en carrera (coche_luz): la del entorno 2 del original (scn_env_sun lista 2; 40D840(2) en 46BD30) en
    el marco del modelo; cex_luz_on = 0: la luz de tools/conv_coche.py (menu) */
 static float cex_L[3], cex_lv[12]; static int cex_luz_on;
-FRIO static void coche_color(int c)                             /* (c2c9: FRIO, solo al cambiar la luz o el color) */
+/* (Rev 3.9.27: sin FRIO. En curva la luz gira y se rehace cada 4 cuadros: era un pico de ms en ese cuadro. Las mismas cuentas,
+   con las constantes fuera del bucle) */
+static void coche_color(int c)
 {
     uint32_t k, i;
+    const float n0 = cex_L[0] * (1.0f / 127.0f), n1 = cex_L[1] * (1.0f / 127.0f), n2 = cex_L[2] * (1.0f / 127.0f);
+    const float d0 = cex_lv[0], d1 = cex_lv[1], d2 = cex_lv[2];
+    const float s0 = (cex_lv[6] - cex_lv[9]) * 0.5f, s1 = (cex_lv[7] - cex_lv[10]) * 0.5f, s2 = (cex_lv[8] - cex_lv[11]) * 0.5f;
+    const float a0 = cex_lv[9] + s0, a1 = cex_lv[10] + s1, a2 = cex_lv[11] + s2;
     if (c < 1 || c > 8) c = 1;
     for (k = 0; k < cex_n; k++) {
         const cex_t *e = cex_m + k; const malla_t *m = coche.mallas + e->malla;
         uint32_t p = e->ranura >= 0 && (uint32_t)e->ranura < cex_nsl ? cex_col[8 * e->ranura + c - 1] : e->fijo;
+        const float p0 = (float)(int)((p >> 16) & 255), p1 = (float)(int)((p >> 8) & 255), p2 = (float)(int)(p & 255);
         for (i = 0; i < cex_n0[e->malla]; i++) {                /* tambien las luces apagadas (n = 0) */
             uint32_t q = cex_vd[e->v0 + i], col;
             if (cex_luz_on) {                                   /* tools/modelo.py luz_vertices (difuso y ambiente 1) */
-                float nl = ((int8_t)q * cex_L[0] + (int8_t)(q >> 8) * cex_L[1] + (int8_t)(q >> 16) * cex_L[2]) * (1.0f / 127.0f), lr[3]; int j;
-                for (j = 0; j < 3; j++) {
-                    lr[j] = cex_lv[j] * (nl > 0 ? nl : 0) + cex_lv[9 + j] + (cex_lv[6 + j] - cex_lv[9 + j]) * (1 + nl) * 0.5f;
-                    lr[j] = lr[j] < 0 ? 0 : lr[j] > 1 ? 1 : lr[j];
-                }
-                col = 0xFF000000u | (uint32_t)(((p >> 16) & 255) * lr[0]) << 16 | (uint32_t)(((p >> 8) & 255) * lr[1]) << 8 | (uint32_t)((p & 255) * lr[2]);
+                const float nl = (int8_t)q * n0 + (int8_t)(q >> 8) * n1 + (int8_t)(q >> 16) * n2, np = nl > 0 ? nl : 0;
+                float r0 = d0 * np + s0 * nl + a0, r1 = d1 * np + s1 * nl + a1, r2 = d2 * np + s2 * nl + a2;
+                r0 = r0 < 0 ? 0 : r0 > 1 ? 1 : r0; r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1; r2 = r2 < 0 ? 0 : r2 > 1 ? 1 : r2;
+                col = 0xFF000000u | (uint32_t)(int)(p0 * r0) << 16 | (uint32_t)(int)(p1 * r1) << 8 | (uint32_t)(int)(p2 * r2);
             } else col = cex_mul(p, q >> 24);
             if (e->tipo <= 2) col = cex_mul(col, (uint32_t)(255.0f * CARRO_BRILLO));   /* la pintura (1 y 2; no los cristales) */
 #ifdef LUCES_COCHE
