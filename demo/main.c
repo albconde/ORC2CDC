@@ -2084,6 +2084,24 @@ static uint32_t vtx_et, vtx_et_ult;                      /* los de la etapa */
 #define PRESUP_ESCALA 218                                       /* /256: 85 % */
 #endif
 static uint32_t ta_escala = 256;
+/* Salida de San Francisco y Nueva York (docs/PARIDAD.md, Objetos que no cargaban en SANF y NEWY): en DETALLE_ZONAS las
+   mallas de las listas opaca y de recorte cuya esfera mide menos de DETALLE_PX px de radio en la pantalla (640 x 480) no
+   se envian (los postes y remaches del puente a 1 km, 1203 de sus 2705 triangulos: menos de 1 m2), y el reparto cuenta
+   con DETALLE_VTX vertices en vez de REPARTO_VTX. Antes esos vertices agotaban el reparto y faltaban casas y arboles
+   cercanos, que entraban de golpe. -DDETALLE_ZONAS='""': lo de antes */
+#ifndef DETALLE_ZONAS
+#define DETALLE_ZONAS "SANFNEWY"
+#endif
+#ifndef DETALLE_PX
+#define DETALLE_PX 0.75f
+#endif
+#ifndef DETALLE_VTX
+#define DETALLE_VTX 23000
+#endif
+#ifndef DETALLE_ALFA
+#define DETALLE_ALFA 0.60f                                      /* (PRECALIENTA_ALFA en esas zonas: medido 0,52-0,70) */
+#endif
+static int detalle_on;                                          /* (prio_ajusta: la etapa es de DETALLE_ZONAS) */
 /* Rev 1.5b: parte del tope del TA y de vertices de la etapa que las listas opaca y de recorte dejan a la translucida.
    En LASV la calzada mojada es translucida (textura 3 de SEG22, lista 2) sobre una capa opaca con los edificios
    reflejados: en los tramos cargados lo opaco gastaba el tope, la calzada no cabia y se veia el reflejo sobre negro
@@ -3044,7 +3062,7 @@ static __attribute__((noinline)) uint32_t tramo_sig(const uint32_t *tr, uint32_t
 #define ETC_N 32
 static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, uint32_t k, uint32_t kb, const uint32_t *pvs, const float *cu, uint32_t *lk, uint32_t *kn)
 {
-    const float cer = cu[0], lej = cu[1], khfx = cu[2], kvfx = cu[3], fxx = cu[4], g = cu[5], cer15 = cu[6];
+    const float cer = cu[0], lej = cu[1], khfx = cu[2], kvfx = cu[3], fxx = cu[4], g = cu[5], cer15 = cu[6], pmin = cu[7];
     uint32_t n = 0;
     for (; k < kb && n < ETC_N; k++) {
         const malla_t *m = M + k;
@@ -3057,7 +3075,7 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
         {   register float x __asm__("fr4") = m->cx, y __asm__("fr5") = m->cy, z __asm__("fr6") = m->cz, w __asm__("fr7") = 1.0f;
             const float r = m->r; float xc, yc, zr;
             __asm__("ftrv xmtrx,fv4\n" : "+f"(x), "+f"(y), "+f"(z), "+f"(w));
-            if (z + r < cer || z - r > lej) goto fuera;
+            if (z + r < cer || z - r > lej || r < z * pmin) goto fuera;   /* (pmin: DETALLE_PX) */
             xc = fabsf(x - 320.0f * z); yc = fabsf(240.0f * z - y);
             if (xc - 320.0f * z > r * khfx || yc - 240.0f * z > r * kvfx) goto fuera;
             zr = z - r;
@@ -3124,7 +3142,7 @@ static void dibuja_etapa(const modelo_t *mo, int l)
 #endif
 #if ETAPA_CULL
     const int cull = !es_sig;                                   /* (la vista cargada sin escalar: etapa_mallas_vistas) */
-    const float cu[7] = { cer, lej, kh * FXH, kv * fx, fx, GUARDA_PX, cer15 };
+    const float cu[8] = { cer, lej, kh * FXH, kv * fx, fx, GUARDA_PX, cer15, detalle_on && l < 2 ? DETALLE_PX / fx : 0.0f };
 #ifndef DIAG_SIN_TOPE
 #define ET_CABE() ((int32_t)(ve - vtx_et0) <= vres)
 #else
@@ -11369,7 +11387,7 @@ static void corte_nodos(void)
     if (cn_modo) acum = v = 0;
     {   /* lo grande y lo pequeno juntos, clase a clase, hasta el tope de lo pequeno; despues solo lo grande, hasta el
            entero */
-        uint32_t tope_p = (uint32_t)((uint64_t)tope * CORTE_PEQ_TA >> 8), vtope_p = (uint32_t)((uint64_t)vtope * CORTE_PEQ_VTX >> 8);
+        uint32_t tope_p = (uint32_t)((uint64_t)tope * CORTE_PEQ_TA >> 8), vtope_p = (uint32_t)((uint64_t)vtope * (detalle_on ? DETALLE_VTX * 256 / VTX_ETAPA_MAX : CORTE_PEQ_VTX) >> 8);
         int peq = 1;
         for (cut = cn_cut_g = -1, c = 0; c < NB_PRIO; c++) {
             uint32_t gc = cn_cg[c] + (cn_modo ? cn_cp[c] : 0), gv = cn_vg[c] + (cn_modo ? cn_vp[c] : 0);
@@ -11451,7 +11469,7 @@ static void corte_nodos(void)
 static void nodos_visibles_todos(void)
 {
     static uint32_t fila_c[ND_PRIO], fila_v[ND_PRIO], col_c[NB_PRIO], col_v[NB_PRIO];
-    uint32_t i, tope = ta_tope_etapa / 100 * 95, acum, v, cerca_c, cerca_v, vmax = (uint32_t)((REPARTO_REAL ? REPARTO_VTX : VTX_ETAPA_MAX) * salto_ta / 256 / prio_alfa); int c, d, cabe;
+    uint32_t i, tope = ta_tope_etapa / 100 * 95, acum, v, cerca_c, cerca_v, vmax = (uint32_t)((REPARTO_REAL ? (detalle_on ? DETALLE_VTX : REPARTO_VTX) : VTX_ETAPA_MAX) * salto_ta / 256 / prio_alfa); int c, d, cabe;
     int rs_d = -2, rs_p = -2, rs_tab = 0, rs_ok = 0, rs_hay;     /* (Rev 2.9.8 P2: el corte de la tabla) */
     /* (Rev 2.9.4: los vertices del reparto tambien x el tope del salto: en Flycast lo pesado de PALM llega a 30000
        vertices sin llenar el TA y el tope del TA solo no recortaba nada) */
@@ -11807,6 +11825,15 @@ static void falta_mide(int carrera)                             /* (carrera: est
 }
 #endif
 /* tras el cuadro: lo que de verdad costo la etapa frente a lo estimado; si alguna tira no cupo, mas prudencia */
+/* detalle_on: la etapa es de DETALLE_ZONAS, o la union lleva a una (la etapa siguiente ya se ve) */
+static int detalle_zona(int n)
+{
+    const char *z = DETALLE_ZONAS; size_t k;
+    if (n < 0 || n >= ncurso) return 0;
+    for (k = 0; k + 4 <= strlen(z); k += 4) if (!memcmp(z + k, curso[n].zona, 4)) return 1;
+    return 0;
+}
+static void detalle_pon(void) { detalle_on = detalle_zona(cur_nodo) || (cur_en_union && detalle_zona(cur_sig)); }
 static void prio_ajusta(int corto, uint32_t usado)
 {
     /* Durante la cuenta atras (la camara de la salida) manda el precalentamiento: alli la etapa ocupa poco de la
@@ -11827,7 +11854,7 @@ static void prio_ajusta(int corto, uint32_t usado)
        reparto tardaba segundos en devolver los edificios (la carga a golpes de LASV) */
     {   static int seguidos; seguidos = corto ? seguidos + 1 : 0; if (seguidos == 1) corto = 0; }
     {   const char *z = PVS_GRANDE_ZONAS, *e = PRESUP_ZONAS; size_t k;   /* (Rev 2.8; zona: 4 letras sin terminador) */
-        pvs_grande_on = 0; ta_escala = 256;
+        pvs_grande_on = 0; ta_escala = 256; detalle_pon();
         if (cur_nodo >= 0 && cur_nodo < ncurso && !cur_en_union)
             for (k = 0; k + 4 <= strlen(z); k += 4) if (!memcmp(z + k, curso[cur_nodo].zona, 4)) pvs_grande_on = 1;
         if (cur_nodo >= 0 && cur_nodo < ncurso)
@@ -14012,7 +14039,7 @@ FRIO static void etapa_precalienta(void)
         etapa.pvs_sv[0] = etapa.pvs_sv[1] = etapa.pvs_sv[2] = -1;
         etapa.pvs_s = -1; etapa.pvs_i = 0; etapa.pvs_on = 0;
     }
-    prio_d = ND_PRIO - 1; prio_p = NB_PRIO - 1; prio_esp_d = prio_esp_p = 0; prio_alfa = PRECALIENTA_ALFA;
+    prio_d = ND_PRIO - 1; prio_p = NB_PRIO - 1; prio_esp_d = prio_esp_p = 0; detalle_pon(); prio_alfa = detalle_on ? DETALLE_ALFA : PRECALIENTA_ALFA;
     lej_presion = 0; lej_pres_dg = 1e9f;                    /* (Rev 3.9.9.s: de cero) */
     /* el primer cuadro de carrera no tiene medida del anterior: el mismo presupuesto que ta_inicia_cuadro dara alli */
     ta_otros_ult = 0; ta_v2d_ult = 0; ta_freno = 0; ta_bo_ult = 0; ta_lej_tope = 1e9f;

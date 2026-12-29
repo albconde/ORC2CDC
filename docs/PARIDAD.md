@@ -10701,3 +10701,32 @@ Carrera con el tope de 40 (piloto automatico, las mismas etapas), antes -> ahora
 | Clasica 3.9.24 -> 3.9.25 | GHOS, s 20 a 278 | 37,4 -> 39,6 | 4,4 -> 0,5 |
 | RetroCars -> 2.15.74 | PALM, s 17 a 253 | 37,6 -> 39,9 | 4,3 -> 0,0 |
 | RetroCars -> 2.15.74 | GHOS, s 20 a 188 | 39,3 -> 40,0 | 0,7 -> 0,0 |
+
+## Objetos que no cargaban en SANF y NEWY (clasica 3.9.26 y RetroCars 2.15.96, 2026-12-29; DESVIACION)
+
+Queja: "la etapa de San Francisco y New York, tanto en la clasica como en RetroCars, tienen fallos a la hora de cargar
+elementos".
+- Que pasaba (Flycast, `-DDIAG_POPPING -DDIAG_FALTA`): en los primeros ~500 m de SANF (SEG25) faltaban 277 nodos (hasta 60 px
+  de radio) y en los primeros ~200 m de NEWY (SEG30) 298 (hasta 47 px), y otra vez en NEWY s 2110-2500; entraban de golpe.
+- Que NO era: la PVS (vistas desde la carretera con y sin ella, cada 24-36 m, tres posiciones, SEG25 / 30 / 57 / 62: lo unico
+  que cambia es la version lejana de un nodo, que el motor ya sustituye), ni la lectura del disco, ni el tope del TA
+  (934K de 1104K).
+- Causa (`-DDIAG_FXT`): los VERTICES del reparto (REPARTO_VTX 20000): 25114 de 25710 con 38669 pedidos. Los gastaban piezas
+  lejanas llenas de detalle menor que un pixel: el nodo 763 de SEG25 (el puente, a ~900 m) tiene 1203 de sus 2705 triangulos
+  de menos de 1 m2; el 649 de SEG30, 902 de 1034. Son de la clase 0 (enormes en la pantalla) y no se quitan nunca.
+- Arreglo (demo/main.c, DETALLE_ZONAS "SANFNEWY"; tambien en la union que lleva a ellas): las mallas opacas y de recorte cuya
+  esfera mide menos de DETALLE_PX (0,75) px de radio no se envian; el reparto cuenta con DETALLE_VTX (23000) vertices, y el
+  precalentamiento arranca con DETALLE_ALFA (0,60). Las demas etapas no cambian. Los datos del disco tampoco.
+- Medida, "falta" (parte de la pantalla de lo que no entra, % acumulado), RetroCars:
+
+| Tramo | Antes | Ahora |
+|---|---|---|
+| SANF s 16 / 31 / 97 / 205 | 135 / 111 / 72 / 48 | 1,5 / 0 / 0 / 0 |
+| NEWY s 15 / 30 / 97 / 144 | 93 / 95 / 88 / 86 | 1,3 / 0,7 / 0 / 0 |
+| NEWY s 2090-2474 | hasta 37 | 0 |
+| BEAC -> SANF, tras la union | 3,9-8,6 | 0 |
+
+  Clasica 3.9.26, a la salida: SANF 1,5 -> 0 (desde s 37) y NEWY 1,3 -> 0 (desde s 69).
+- Coste (RetroCars, `-DDIAG_MS`, dos emuladores a la vez, mismo recorrido): SANF 37,0 -> 36,6 fps (minimo 29,0 -> 26,7), NEWY
+  38,5 -> 38,2 (30,1 -> 29,5). Todo en Flycast; en la consola no se ha probado. La entrada a NEWY por la bifurcacion no se ha
+  podido recorrer: el piloto automatico se queda dando vueltas en la union de AMAZ.
