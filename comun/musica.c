@@ -42,7 +42,7 @@ static volatile uint64_t t_poll;                             /* la ultima llamad
 /* el cambio pedido por musica_cambia, en el hilo lector (el unico que escribe en el anillo) */
 static void cambia(void)
 {
-    char nom[16]; int n = cambio - 1, o = orden, ad = 1; uint32_t l, t;
+    char nom[24]; int n = cambio - 1, o = orden, ad = 1; uint32_t l, t;
     sprintf(nom, "MUS%d.ADP", n);
     if (gd_busca(nom, &l, &t)) {
         sprintf(nom, "MUS%d.PCM", n); ad = 0;
@@ -210,8 +210,8 @@ int musica_niveles(float *v, int n)
     if (activa && !arranca && adpcm && volumen) {
         uint32_t l = leido, p = (uint32_t)((timer_us_gettime64() - t_son) * MUS_FREC / 1000000), i;
         if (l > sizeof t) {
-            if (l - p > 65536u) p = l > 65536 ? l - 65536 : 0;   /* fuera de lo entregado (paradas, cargas): lo mas cercano */
-            if (l - p < sizeof t) p = l - sizeof t;
+            if ((int32_t)(l - p) > 65536) p = l - 65536;        /* fuera de lo entregado (paradas, cargas): lo mas cercano */
+            if ((int32_t)(l - p) < (int32_t)sizeof t) p = l - sizeof t;
             if (!(c++ % MNIV_CADA)) {
                 for (i = 0; i < sizeof t; i++) t[i] = anillo[(p + i) % ANILLO];
                 mniv_calcula(t, g);

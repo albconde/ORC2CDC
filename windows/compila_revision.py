@@ -246,6 +246,9 @@ def main(a=None):
         import reacciones
         if reacciones.hace(D, iso):
             print('AVISO: la copiloto no hara dos gestos de las bifurcaciones: salen de la ISO de PS2 (opcion --iso, o un disco ya hecho con ellos).', flush=True)
+        import radio
+        if os.path.isfile(radio.PNG): radio.hace(os.path.join(D, 'RADIO.DAT'))
+        elif not os.path.isfile(os.path.join(D, 'RADIO.DAT')): print('AVISO: falta programa/tools/radio/radio.png: la carrera sale sin el dibujo de la radio.', flush=True)
         if edificios_pendientes(D):
             print('AVISO: ese disco es anterior a la 3.9.19: en algunas etapas los edificios de cerca siguen con menos detalle.')
             print('       Ese arreglo sale de la ISO (OutRun2DC.bat). Todo lo demas queda como en esta revision.', flush=True)

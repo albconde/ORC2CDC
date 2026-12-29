@@ -861,6 +861,10 @@ def regenera(iso, D, W, jobs=4, informe=print, extras=None, conserva=(), sin=(),
     menu_config(iso, D, W, informe, post)
     informe('== reacciones de la copiloto y letrero del rival (reacciones.py)')   # (Rev 3.9.28: VOCES + frases, REACC, CHRO)
     post('reacciones', py(os.path.join(TOOLS, 'reacciones.py'), D, iso), 1)
+    if os.path.isfile(os.path.join(TOOLS, 'radio', 'radio.png')):   # (Rev 3.9.29) el dibujo del propietario: en el paquete, no en el repositorio
+        informe('== la radio de la carrera (radio.py)')
+        post('radio', py(os.path.join(TOOLS, 'radio.py'), os.path.join(D, 'RADIO.DAT')), 1)
+    else: informe('== radio: sin tools/radio/radio.png (la carrera sale sin el dibujo de la radio)')
 
     # ------------------------------------------------------------ comprobacion
     informe('== comprobacion de %s' % D)

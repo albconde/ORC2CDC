@@ -66,6 +66,10 @@ mkdir -p "$G/tools/fuentes"; cp "$REPO"/tools/fuentes/* "$G/tools/fuentes/"
 mkdir -p "$G/tools/c"; cp "$REPO"/tools/c/{pvs,visible,musica,reflejo}.c "$G/tools/c/"
 cp "$REPO/windows/outrun2dc.py" "$REPO/windows/compila_revision.py" "$G/"
 sed 's/\r*$/\r/' "$REPO/windows/CAMBIOS.txt" > "$G/CAMBIOS.txt"            # (entrega completa: COMPILA_REVISION.bat)
+# RADIO_PNG=radio.png (Rev 3.9.29): el dibujo de la radio de la carrera (tools/radio.py), igual: en el paquete, no en el repositorio
+RADIO_PNG=${RADIO_PNG:-$REPO/tools/radio/radio.png}
+[ -s "$RADIO_PNG" ] || { echo "falta el dibujo de la radio: RADIO_PNG=radio.png" >&2; exit 1; }
+mkdir -p "$G/tools/radio"; cp "$RADIO_PNG" "$G/tools/radio/radio.png"
 # LOGO=logo.png (Rev 3.9.7): el logo del usuario para las vallas de AMD (tools/vallas.py) en programa/logo/; es del
 # usuario: va en el paquete, nunca en el repositorio. Sin LOGO, el paso de las vallas solo las quita.
 if [ -n "${LOGO:-}" ]; then mkdir -p "$G/logo"; cp "$LOGO" "$G/logo/$(basename "$LOGO")"; echo "   logo: $(basename "$LOGO")"; fi
