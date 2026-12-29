@@ -28,7 +28,7 @@ SCRIPTS = ['regenera.py', 'gdi.py', 'nativo.py', 'fuentes.py', 'marcas.py', 'con
            'conv_hud.py', 'conv_vmu.py', 'conv_modo_video.py', 'conv_sonido.py', 'conv_video.py', 'conv_efectos.py',
            'conv_faros.py', 'conv_chr.py', 'conv_param.py', 'conv_meta.py', 'conv_salida.py', 'conv_infarto.py',
            'conv_fin.py', 'conv_sp.py', 'conv_final.py', 'conv_bo.py', 'conv_trafico.py', 'conv_mision.py', 'conv_c2c.py',
-           'conv_camp.py', 'conv_salon.py', 'conv_tablero.py', 'conv_viso.py', 'reparto_sec.py', 'pak_union.py', 'revq.py',
+           'conv_camp.py', 'conv_salon.py', 'conv_tablero.py', 'conv_viso.py', 'reparto_sec.py', 'pak_union.py', 'revq.py', 'reacciones.py',
            'libros.py', 'lod_grande.py', 'remip.py', 'aligera.py', 'cielos_bk.py', 'pvs_nodo_entero.py', 'vallas.py',
            'matricula.py', 'conv_cascadas.py', 'pvs_original.py', 'sombra_ruta.py', 'lamparas_tunel.py', 'luz_horneada.py', 'menu_musica.py',
            'fsp_musica.py', 'menu_config.py', 'vq.py', 'modelo.py', 'pvs.py', 'vram.py', 'ps2/iso.py', 'ps2/assets.py',

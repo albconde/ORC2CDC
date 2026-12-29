@@ -8755,6 +8755,9 @@ static float rc_pos_curso(float s, int *pos_i)
 {
     const rival_mision_t *mi = rival_mis(); float p; int k = cur_nodo;
     if (!mi || k < 0 || k >= CURSO_MAX) p = s / m_pos;
+    else if (rival_libre())                                     /* (3.9.28) el modo OutRun: seguido hasta la etapa siguiente */
+        p = cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0 && s >= s_sig ? (float)rc_base[cur_sig] + (s - s_sig) / m_pos
+                                                                            : (float)rc_base[k] + (s - s_etapa) / m_pos;
     else if (cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0 && s >= s_sig) p = (float)rc_base[cur_sig] + (s - s_sig) / m_pos;
     else if (s_union >= 0 && s >= s_union) p = (float)(rc_base[k] + mi->largo_tramo[k] + 1) + (s - s_union) / m_pos;
     else p = (float)rc_base[k] + (s - s_etapa) / m_pos;
@@ -8774,7 +8777,15 @@ static void rc_bases(void)
 }
 static void rc_jug_actualiza(int corre)
 {
-    int pi; float p = rc_pos_curso(yo.s, &pi);
+    int pi; float p;
+    if (rival_libre()) {                                        /* el arbol: la base de una etapa es donde acaba su union */
+        static int nodo = -1;
+        if (!corre) nodo = cur_nodo;
+        else if (nodo != cur_nodo) { if (cur_nodo >= 0 && cur_nodo < CURSO_MAX && !rc_base[cur_nodo]) rc_base[cur_nodo] = rc_j.pos; nodo = cur_nodo; }
+        if (cur_nodo >= 0 && cur_nodo < CURSO_MAX && cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0)
+            rc_base[cur_sig] = rc_base[cur_nodo] + (int)((s_sig - s_etapa) / m_pos);
+    }
+    p = rc_pos_curso(yo.s, &pi);
     rc_j.pos = pi; rc_j.frac = p - (float)pi; rc_j.v = fis_ok ? fis.vel_mf : yo.v / 60.0f;
     rc_j.corre = corre; rc_j.cuadros = crono;
 }
@@ -9122,6 +9133,78 @@ static void c2c_etiquetas(hud_dat_t *h, int tipo)
         if ((u = hudd_uso(h, "C2C_LD")) >= 0) hudd_dibuja(h, u, (r->puesto + 1) % 10, (float)(x - 0x1a), (float)(y - 0x18), A, 20, 0);
         if ((u = hudd_uso(h, "C2C_LS")) >= 0) hudd_dibuja(h, u, 3, (float)(x - 8 + 2), (float)(y - 0x1c + 1), A, 20, 0);
         if ((u = hudd_uso(h, "C2C_LF")) >= 0) hudd_dibuja(h, u, 0, (float)(x - 12), (float)y, A, 20, 0);
+    }
+}
+/* ---------------------------------------------------------------- reacciones del modo OutRun (Rev 3.9.28)
+   Pedido: "la copiloto en los ports retrocars y clasica le faltan reacciones, tanto corazones en los adelantamientos como
+   frases, tambien en el modo outrun2 deberia aparecer un ferrari indicado con un letrero poniendo rival encima".
+   - El original (SLES-53998) no tiene corazones, frases ni rivales en la variante 1. DESVIACION con sus piezas: por cada
+     coche adelantado sin tocarlo, un corazon (2B0015, el rojo del anillo del INFARTO: aparece en 0x3D..0x4B y late en
+     1..0x3B; se desvanece al final) que sale de la cabeza de la copiloto y sube, el efecto 0x50 y, cada 5 s como mucho, una de sus frases
+     (voces_adelanta) con el gesto de 0x1aac60 (0x6003F o 0x6003E; en el modelo 9, 0x6003D).
+   - El Ferrari rival: rival_outrun (comun/rival.c), con la etiqueta de las misiones (4BAD20, tipo 3).
+   REACC.DAT (los corazones y la etiqueta, 22 KB de VRAM) y CHRO.DAT (gestos): tools/reacciones.py. Sin ellos, nada */
+#define REACC_VRAM (24 * 1024)
+#define REACC_N 4
+static hud_dat_t *reacc_hud; static int reacc_u_cor = -1; static uint8_t *chro;
+static struct { int t; float dx; } reacc_c[REACC_N];
+static int reacc_modo(void) { return variante == 1; }
+/* al empezar una carrera, con ar_extra ya puesto y antes de sus lecturas grandes: las tablas */
+FRIO static void reacc_abre(void)
+{
+    uint32_t lba, tam;
+    memset(reacc_c, 0, sizeof reacc_c);
+    if (!reacc_modo()) { if (reacc_hud) { hudd_cierra(reacc_hud); reacc_hud = NULL; } return; }
+    if (!reacc_hud && !(reacc_hud = hudd_abre("REACC.DAT", 0, 1))) dbglog(DBG_ERROR, "REACC: sin REACC.DAT\n");
+    reacc_u_cor = reacc_hud ? hudd_uso(reacc_hud, "HA_CORAZON") : -1;
+    if (!chro && !gd_busca("CHRO.DAT", &lba, &tam) && tam < 32768 && (chro = memalign(32, (tam + 2047) & ~2047u)) &&
+        gd_lee(lba, (int)((tam + 2047) >> 11), chro)) { free(chro); chro = NULL; }
+    robot_extra(chro, chro ? 32768 : 0);
+    if (!chro) dbglog(DBG_ERROR, "REACC: sin CHRO.DAT\n");
+}
+/* pt_paso: ha adelantado al coche t */
+static void reacc_adelanta(const trafico_t *t)
+{
+    int k;
+    if (!reacc_modo() || (t->pt_marca & PT_SIN)) return;
+    for (k = 0; k < REACC_N && reacc_c[k].t; k++) ;
+    if (k < REACC_N) { reacc_c[k].t = 1; reacc_c[k].dx = (float)(rand() % 41 - 20); }
+    if (voz_ok && voces_adelanta())
+        robot_gesto(modelo_jug == 9 ? 0x6003d : rand() & 1 ? 0x6003f : 0x6003e, 0);
+}
+/* bo_paso: salen los objetos del conjunto c en la union. PS2 0x20363c, tabla 0x40ee30 (todas las variantes menos la 2, 3 y 4) */
+static void reacc_union(int c)
+{
+    static const uint32_t G[14] = { 0x22000e, 0x260005, 0x22000e, 0x260005, 0x6002b, 0x6002b, 0x220011, 0x220011, 0x250004, 0x260005,
+                                    0x220011, 0x250003, 0x25000c, 0x250004 };
+    if (variante == 2 || c < 0 || c >= 14) return;
+    dbglog(DBG_INFO, "REACC: la copiloto senala el conjunto %d (0x%x)\n", c, (unsigned)G[c]);
+    robot_gesto(G[c], 1);
+}
+static void reacc_paso(void) { int k; for (k = 0; k < REACC_N; k++) if (reacc_c[k].t && ++reacc_c[k].t > 72) reacc_c[k].t = 0; }
+/* el HUD: la etiqueta del rival y los corazones */
+static void reacc_dibuja(void)
+{
+    const float *s = robot_asiento(modelo_jug, 1); float r[3], q[3], x = 60.0f, y = 40.0f, z = 0.0f; int k;
+    if (!reacc_hud) return;
+    if (rival_n()) c2c_etiquetas(reacc_hud, 3);
+    if (reacc_u_cor < 0) return;
+    for (k = 0; k < REACC_N && !reacc_c[k].t; k++) ;
+    if (k == REACC_N) return;
+    r[0] = yo.up[1] * yo.fw[2] - yo.up[2] * yo.fw[1]; r[1] = yo.up[2] * yo.fw[0] - yo.up[0] * yo.fw[2]; r[2] = yo.up[0] * yo.fw[1] - yo.up[1] * yo.fw[0];
+    for (k = 0; k < 3; k++) q[k] = yo.pos[k] - s[0] * r[k] + (s[1] + 0.95f) * yo.up[k] - s[2] * yo.fw[k] - ojo[k];
+    z = q[0] * ade[0] + q[1] * ade[1] + q[2] * ade[2];
+    if (z > 1.5f) {                                             /* (en las vistas de dentro, sin la copiloto delante: fijo) */
+        x = (q[0] * der[0] + q[1] * der[1] + q[2] * der[2]) * FXH / z; y = -(q[0] * arr[0] + q[1] * arr[1] + q[2] * arr[2]) * fx / z;
+    }
+    for (k = 0; k < REACC_N; k++) {
+        int t = reacc_c[k].t; float u;
+        if (!t) continue;
+        u = (float)t / 72.0f;
+        hudd_escala(1.3f, 1.3f);
+        hudd_dibuja(reacc_hud, reacc_u_cor, t <= 15 ? 0x3c + t : 1 + (t - 16) % 0x3b, x + reacc_c[k].dx * u, y - 90.0f * u * (2.0f - u),
+                    t > 54 ? (float)(73 - t) / 19.0f : 1, 110 + 0.01f * k, 0);
+        hudd_escala(1, 1);
     }
 }
 /* C2CHUD.DAT y el fichero del tipo de la mision: sus tablas (en el monton; las texturas, hudd_sube, despues de la zona) */
@@ -9484,8 +9567,8 @@ static int piloto_rama(float s) { return cur_rama < 0 && s_decide >= 0 && s > s_
      k % cuadros de la tira (0x1030a8); el PC (40ECC0 / 404700) mezcla los cuadros k y k + 1 (0 tras el ultimo) con
      pesos 1 - fraccion y fraccion (vsc 7). Aqui la mezcla se hace en la CPU con los vertices de las dos mallas
      (bo_malla_prepara). La mezcla en el PS2 (el VU1 con la fraccion de +0x14) es PROBABLE: no se ha seguido el microcodigo.
-   PENDIENTE: sus sonidos (las funciones +0x18 / +0x1C: 0x83..0x91 de los bancos 0x30a..0x316) y que la acompanante los
-   senale (race_robots_runtime). */
+   La acompanante los senala (reacc_union, Rev 3.9.28). PENDIENTE: sus sonidos (las funciones +0x18 / +0x1C: 0x83..0x91 de
+   los bancos 0x30a..0x316). */
 #define BO_N 14
 typedef struct { int16_t pos; uint8_t n, res; float lim; struct { uint8_t reg, tray, fl, r_; float toff; } o[4]; uint32_t tra;
                  uint8_t relleno[64 - 8 - 32 - 4]; } bo_conj_t;   /* 64 bytes (conv_bo.py) */
@@ -9667,6 +9750,7 @@ static void bo_paso(int ev)
             bo_obj[i].dur = bo_obj[i].tray ? *(const float *)(const void *)bo_obj[i].tray : 0.0f;
         }
         bo_obj[0].ini |= 2;                                     /* ya han salido */
+        reacc_union(bo_sel);
         dbglog(DBG_INFO, "BO: salen %d objetos del conjunto %d en s %.0f\n", c->n, bo_sel, (double)yo.s);
     }
     lado = cur_rama;                                            /* 1 derecha: reflejado en x (local[0] = -1) */
@@ -13994,6 +14078,8 @@ static void pt_paso(void)
         if (py - (int)floorf(t->c.s / m_pos) < -2 || t->c.s - yo.s > 0.0f) continue;   /* aun delante */
         clase = trc_ok ? trc[t->modelo].clase : 3;
         if (clase == 5 && py - (int)floorf(t->c.s / m_pos) < 2) continue;
+        reacc_adelanta(t);
+        if (t->rc) { t->pt_marca |= PT_PASADO; continue; }      /* (3.9.28) el rival del modo OutRun no puntua */
         t->pt_marca |= PT_PASADO; pt_pasados++;               /* 84DF0C++ antes de mirar +C5C 0x800000 */
         /* Rev 2.9.3: rozandolo deprisa (centros a menos de 2,4 m de lado, mas de 120 km/h): la voz de asustada */
         if (fabsf(t->c.x - yo.x) < 2.4f && yo.v > 33.3f) voz_susto = 1;
@@ -18611,6 +18697,7 @@ int main(int argc, char **argv)
                 if (ha_hud) { hudd_baja(ha_hud, 0, -1); ha_u_txt = ha_u_mar = -1; }
                 if (c2c_hud) hudd_baja(c2c_hud, 0, -1);
                 if (c2c_hud2) hudd_baja(c2c_hud2, 0, -1);
+                if (reacc_hud) hudd_baja(reacc_hud, 0, -1);
                 presta_union(1);
                 auto_ = rm == MENU_DEMO;
                 if (!auto_) { manual_ = menu_manual(); pista = menu_pista(); rk_modelo = menu_modelo(); }
@@ -18664,6 +18751,15 @@ int main(int argc, char **argv)
                         c2c_nota_ant = menu_nota_de(rival_mis()->clave, rival_mis()->sub);   /* 4965A0 estado 3: v67E6B4 */
                     }
                     else { if (variante == 6) variante = 1; rival_fuera(); }
+                }
+#ifndef PRUEBA_RIVAL
+#define PRUEBA_RIVAL 0                                          /* prueba: 1 tambien con el piloto */
+#endif
+                if (variante == 1 && curso_pedido == 0 && (!auto_ || PRUEBA_RIVAL)) {   /* (3.9.28) el recorrido OutRun 2: un Ferrari */
+                    static const uint8_t F[6] = { 24, 9, 6, 5, 3, 2 };   /* los de fichero mas pequeno; no el del jugador */
+                    int f = F[rand() % 6];
+                    if (f == (auto_ ? MODELO : menu_coche() >= 0 ? ficha_modelo[menu_coche()] : modelo_jug)) f = F[0] == f ? F[1] : F[0];
+                    if (rival_outrun(f, 1)) rival_fuera();
                 }
                 camp_preparado(auto_);                          /* COAST 2 COAST, campeonatos (variante 5) */
                 {   /* INFARTO / CONTRARRELOJ: el curso del tablero (comun/menu.c, TABLERO.DAT). CONTRARRELOJ: el codigo
@@ -18719,6 +18815,7 @@ int main(int argc, char **argv)
                     sfx_voces_juego(variante == 2 ? (infarto_preset(preset_curso), infarto_voces()) : variante == 5 ? "VOCESH.DAT" : variante == 6 ? "VOCESC.DAT" : "VOCES.DAT", hueco_union, cap_union - union_fsp);   /* (sin el final del frontal; C2C 4: el campeonato con VOCESH.DAT tal cual) */
                 if (variante == 2) { infarto_preset(preset_curso); if (infarto_inicia()) { dbglog(DBG_ERROR, "MODO: sin INFARTO.DAT\n"); variante = 1; } }
                 else infarto_libera();                          /* 64 KB de tablas: solo en su modo */
+                reacc_abre();
                 if (voz_ok) { voces_modo(variante == 2); if (variante != 2) sfx_voz_grupo(-1); }
                 pcarga_avance(0.15f);
                 pcarga_pausa();                                 /* (lo que se queda en la VRAM, sin la pantalla: pcarga.c) */
@@ -18768,7 +18865,7 @@ int main(int argc, char **argv)
                 presta_union(0);                                /* el hueco de la union vuelve a la carrera */
                 /* (las tablas del mapa de OUTRUN2SP siguen en el final del hueco de la union, que curso_reinicia no usa;
                    pcarga_suelta las quita antes de la zona del curso) */
-                ar_extra = variante == 2 || variante == 5 ? HA_VRAM_RESERVA : variante == 6 ? c2c_reserva() : 0;  /* (HAHUD.DAT, detras de la zona) */
+                ar_extra = variante == 2 || variante == 5 ? HA_VRAM_RESERVA : variante == 6 ? c2c_reserva() : reacc_hud ? REACC_VRAM : 0;  /* (HAHUD.DAT, detras de la zona) */
                 curso_reinicia();                               /* la etapa de salida (otra vez, si hacia falta) */
                 bo_inicia();                                    /* sin objetos de union y las cuentas a cero */
                 salida_calcula();
@@ -18812,6 +18909,7 @@ int main(int argc, char **argv)
                     mision_inicia();                            /* 495B90 / 4965A0 */
                     dbglog(DBG_INFO, "C2CHUD: tipo %d, %s; VRAM libre %uK\n", t_, f2_ ? f2_ : "sin fichero del tipo", (unsigned)(pvr_mem_available() >> 10));
                 }
+                if (reacc_hud && c2c_sube(reacc_hud)) dbglog(DBG_ERROR, "REACC: sin RAM o VRAM para sus texturas\n");   /* (detras de la zona) */
                 if (variante == 5) camp_etapa(camp_tipo_nodo(cur_nodo));   /* 0x22ac00 */
                 if (variante == 2 || variante == 5) {
                     if (variante == 2) { infarto_carrera(cur_nodo, curso[cur_nodo].nivel); ha_meta_carga(); }   /* 45E0F0 */
@@ -19035,6 +19133,7 @@ int main(int argc, char **argv)
                     }
                 }
                 traf_paso(1.0f / 60);
+                reacc_paso();
                 efectos_paso(&yo, 1.0f / 60);
 #ifdef PRUEBA_SALIDA_GAS
                 if (sg_paso(estado, gas, (unsigned)(timer_us_gettime64() - sg_t0))) { estado = TITULO; reintenta = 1; continue; }
@@ -19741,6 +19840,7 @@ int main(int argc, char **argv)
                     navi = estado == CUENTA || estado == CARRERA || (estado == META && variante == 1 && t_estado < META_CUADROS - 0x3fc);
                     if (navi) hud_dibuja(&he);
                     if (navi && variante == 6 && estado == CARRERA && !pausa) c2c_dibuja();   /* NAVI_PUB 0x1bd6f4 */
+                    if (navi && reacc_modo() && estado == CARRERA && !pausa) reacc_dibuja();   /* corazones y "Rival" */
                     if (navi && variante != 2 && variante != 5 && variante != 6) {
                         for (i = 0; i < PT_MSGS; i++)           /* mensajes de puntos (4BD480) */
                             if (pt_msg[i].edad > 0) hud_puntos_msg(pt_msg[i].pts, pt_msg[i].estilo, (float)pt_msg[i].y, pt_msg[i].alfa);

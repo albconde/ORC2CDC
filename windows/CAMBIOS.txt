@@ -1,5 +1,6 @@
 OUTRUN 2006 COAST 2 COAST PARA DREAMCAST (CLASICA) - CAMBIOS DE LAS ULTIMAS REVISIONES
 
+3.9.28  Modo OutRun: la copiloto reacciona al adelantar (corazones y frases) y senala en las bifurcaciones. En el recorrido OutRun 2 corre un Ferrari con el letrero "Rival".
 3.9.27  Las etapas y el coche se dibujan mas rapido: menos bajones de 40 cuadros por segundo. Se ve igual.
 3.9.26  San Francisco y Nueva York: los objetos que faltaban al salir (y en Nueva York hacia la mitad) se ven desde el semaforo.
 3.9.25  Piloto, copiloto y reflejos se dibujan mas rapido: mas cuadros por segundo.

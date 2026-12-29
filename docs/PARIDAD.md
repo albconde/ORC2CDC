@@ -2722,7 +2722,8 @@ Pedido: "audita revisa y corrige" (lista de fallos de la 2.9.2.f). Verificado en
   Las etapas no finales (1..12) acaban en la recta de la union 0 como antes; las metas A..E (meta C por el menu) sin
   cambios.
 - INFARTO, corazones al adelantar: funcionan (prueba con el piloto: peticion de adelantar, +217 y +247 corazones, anillo
-  y corazones volando). En el modo OutRun el original no da corazones.
+  y corazones volando). En el modo OutRun el original no da corazones (desde la 3.9.28 si los hay, DESVIACION pedida por el
+  propietario: "Reacciones de la copiloto y Ferrari rival").
 - (Anadido en la Rev 2.9.4, ver Rankings y records) La Contrarreloj de una etapa no ensena la tabla de etapas en la meta
   (0x19e918 / 0x21cb28) sino 2B0063 "MEJOR TIEMPO:" y el tiempo del fantasma; los records de UN JUGADOR de la 2.9.3
   atribuian a 0x5f8598 / 0x2270a8 la base local y son los rankings en red; los corazones de INFARTO daban la vuelta
@@ -3832,7 +3833,7 @@ Races.bin, variante 5 C2C o 6) y el preset del curso [78024C] (4EEA70). En SLES-
 | Dificultad (opcion de la licencia +E0) | difficulty_of de 44DC70 (PS2 0x1cdc98): 0 en el juego de la consola (43F860 = [780260] = 1, lo pone SUMO_FE 0x237e28); la licencia (+E0) solo en el de OUTRUN2SP (2 en la variante 4) | OK (2026-11-11; antes al reves: la licencia en los modos de la consola) | E (log `MODO:`) |
 | Multijugador | red / LAN (variantes 3, 4) | no se hace (orden del usuario): la pantalla queda como estaba, con la accion bloqueada | - |
 
-**Rival en las etapas.** No hay rival en OUTRUN, INFARTO ni CONTRARRELOJ: los coches de carreras (sucesos 8.. de
+**Rival en las etapas.** (Desde la 3.9.28 hay uno en OUTRUN, DESVIACION: "Reacciones de la copiloto y Ferrari rival".) No hay rival en OUTRUN, INFARTO ni CONTRARRELOJ: los coches de carreras (sucesos 8.. de
 `racer_setup_47cf40`) solo los monta el gestor de misiones de C2C (mission_manager.cpp:136, registro de Races.bin) y
 el de la variante 9 (race_variant_owners.cpp:252); 4F2DF0 solo cuenta adelantamientos de rivales si [8421C0] != 0
 (4B00D0, el de esas misiones).
@@ -10759,3 +10760,37 @@ Medida (Flycast, piloto automatico, `-DDIAG_MS`, la salida en cada etapa del arb
 En las otras ocho (ALPI, CAST, FORE, DESE, SNOW, RUIN, IMPE, CAPE) los cuadros tarde quedan igual o bajan y la CPU baja 1,6-2,5 ms
 por cuadro. Total de las 14: cuadros tarde 334 -> 158. Cuadro congelado antes y despues: METR igual pixel a pixel; PALM y CAPE, 814
 y 2706 pixeles distintos, ninguno mas de un 3 %. Todo en Flycast: en la consola no se ha probado.
+
+## Reacciones de la copiloto y Ferrari rival (clasica 3.9.28, 2026-12-29)
+
+Pedido por el propietario. Mirado en SLES-53998:
+- **Faltaba y es del original**: al entrar en la union, la copiloto senala segun el conjunto de objetos (0x20363c, tabla 0x40ee30).
+  `reacc_union` (demo/main.c) -> `robot_gesto` (comun/robot.c), en todos los modos menos INFARTO (en red no esta mirado). Los movimientos que no iban en
+  las CHRppaa.DAT, en CHRO.DAT.
+- **DESVIACION, no es del original en el modo OUTRUN**: el corazon y las frases en cada adelantamiento. Alli son de INFARTO; aqui se
+  usan sus graficos (HA_CORAZON) y voces (efecto 0x50 y una frase al azar de 0xC6..0xCA, con 5 s entre frases y nunca encima de otra
+  voz). No dan puntos ni cambian la carrera.
+- **DESVIACION, no es del original en el modo OUTRUN**: el Ferrari con el letrero "Rival". En el original los rivales con letrero son
+  de las carreras de COAST 2 COAST: `rival_outrun` usa la mision 9 de Races.bin (tipo 3) con un solo coche y sin zonas, en el
+  recorrido OutRun 2 (tambien en OUTRUN2SP con ese recorrido). Modelo al azar entre seis, nunca el del jugador. Ritmo por distancia:
+  hasta x0,82 si va 50 posiciones por delante y hasta x1,12 si va 25 por detras; sin coche en pantalla y a mas de 45, x0,5. No puntua,
+  no cuenta como adelantamiento y ganarle o perder no cambia el resultado. La fisica del jugador no se toca.
+- No portado: el gesto de derribar 5 objetos (0x202f00 -> 0x60070; esos objetos no existen aqui) y el susto 0x6003D.
+- Datos: `tools/reacciones.py` hace REACC.DAT (31 KB), CHRO.DAT (9 KB) y VOCES.DAT (35 -> 41 muestras, 250 KB en el AICA) con lo que ya
+  lleva un disco de la clasica; 0x22000E y 0x260005 salen de ANIMS.PS2 (ISO). Sin esos ficheros el juego va como la 3.9.27.
+
+Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.27 -> 3.9.28), fps medios y ms de logica y dibujo por cuadro:
+
+| Etapa | fps | CPU, ms |
+| --- | --- | --- |
+| PALM | 39,85 -> 39,69 | 19,25 -> 19,70 |
+| ALPI | 39,83 -> 39,71 | 16,59 -> 17,42 |
+| FORE | 39,82 -> 39,71 | 16,97 -> 17,18 |
+| CLOU | 38,60 -> 38,51 | 20,37 -> 20,66 |
+| INDU | 39,60 -> 39,74 | 19,17 -> 19,16 |
+| GHOS | 39,41 -> 39,58 | 19,99 -> 19,88 |
+| METR | 37,66 -> 37,54 | 23,64 -> 23,94 |
+| IMPE | 39,83 -> 39,88 | 17,82 -> 18,16 |
+
+Probado en Flycast con el piloto: meta y carrera siguiente, OUTRUN2SP, INFARTO y una mision de COAST 2 COAST, sin "Out of memory" ni
+fallos de VRAM. Sin probar en Android ni en la consola.

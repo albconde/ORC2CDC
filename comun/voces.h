@@ -22,6 +22,7 @@ void voces_checkpoint(void);        /* EXTEND TIME: efecto, voz y comentario de 
 void voces_paso(const voces_coche_t *c);   /* un paso de logica de la carrera (60 por segundo) */
 void voces_tiempo(int cuadros);     /* un paso de logica: aviso de poco tiempo (cuadros que quedan) */
 void voces_bocina(void);            /* Rev 2.9.3: la bocina (X) en el modo OutRun: voz 0x163 */
+int  voces_adelanta(void);          /* Rev 3.9.28: ha adelantado un coche en el modo OutRun; 1 si ha dicho una frase */
 void voces_meta(void);              /* GOAL */
 void voces_tiempo_fuera(void);      /* TIME OVER */
 void voces_para(void);

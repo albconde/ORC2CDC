@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""compila_revision.py [disc.gdi] [carpeta] [--sin-zip] [--parte MB]: la entrega completa de una revision de la clasica, en el PC del
+"""compila_revision.py [disc.gdi] [carpeta] [--sin-zip] [--parte MB] [--iso ISO de PS2]: la entrega completa de una revision de la clasica, en el PC del
 usuario y desde su propio disco (COMPILA_REVISION.bat). Actualiza el ultimo disco que funciona (el que se le da; si no, el ultimo que
 hizo este programa; si no, lo pide): sus mismos datos con el motor y el arranque de esta revision (tools/gdi.py); comprueba la imagen y deja en <carpeta>/OutRun_Clasica_X.X.XX/ el disc.gdi, sus tres
 pistas, SHA256.txt, LEEME.txt y CAMBIOS.txt, y al lado OutRun_Clasica_X.X.XX.zip (en partes .001, .002... si pasa de --parte MB, 400).
-Vale un disco de la 3.9.18 o posterior: desde la 3.9.19 los datos no han cambiado; en los de antes avisa de los edificios (esos
+Vale un disco de la 3.9.18 o posterior; lo nuevo de la 3.9.28 (corazones, frases y letrero del rival) se hace con los datos del
+propio disco (tools/reacciones.py), menos dos gestos de la copiloto que solo salen de la ISO (--iso). En los de antes de la 3.9.19 avisa de los edificios (esos
 solo se rehacen desde la ISO, OutRun2DC.bat). No admite un disco de RetroCars: son dos productos. Nunca toca el disco de entrada ni sobrescribe una entrega anterior (la siguiente es OutRun_Clasica_X.X.XX_R2). Todo se queda en el PC."""
 import hashlib, io, os, re, shutil, struct, sys, tempfile, time, zipfile
 
@@ -220,11 +221,12 @@ def comprueba_datos(g, D):
 
 
 def main(a=None):
-    a = list(sys.argv[1:] if a is None else a); pos = []; parte = 400; hazzip = True; t0 = time.time()
+    a = list(sys.argv[1:] if a is None else a); pos = []; parte = 400; iso = None; hazzip = True; t0 = time.time()
     while a:
         x = a.pop(0)
         if x == '--sin-zip': hazzip = False
         elif x == '--parte': parte = int(a.pop(0))
+        elif x == '--iso': iso = os.path.abspath(a.pop(0))
         else: pos.append(x)
     rev = revision(); print('OutRun clasica Rev %s: compila esta revision' % rev, flush=True)
     g = pos[0] if pos else ultimo()
@@ -241,6 +243,9 @@ def main(a=None):
         import gdi
         D = os.path.join(tmp, 'datos'); hecho = os.path.join(tmp, 'disco'); os.makedirs(D)
         print('== los datos de %s' % g, flush=True); saca(g, D)
+        import reacciones
+        if reacciones.hace(D, iso):
+            print('AVISO: la copiloto no hara dos gestos de las bifurcaciones: salen de la ISO de PS2 (opcion --iso, o un disco ya hecho con ellos).', flush=True)
         if edificios_pendientes(D):
             print('AVISO: ese disco es anterior a la 3.9.19: en algunas etapas los edificios de cerca siguen con menos detalle.')
             print('       Ese arreglo sale de la ISO (OutRun2DC.bat). Todo lo demas queda como en esta revision.', flush=True)

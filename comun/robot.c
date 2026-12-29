@@ -36,8 +36,9 @@
      {id, bucle, fin} (METE); de cada uno: id una vez (o nada si es -1), al acabar (o 0xF0 / 0x168 cuadros) el de bucle
      en bucle, y a los 0xF0 / 0x168 cuadros el de fin (si no es -1); tras el primero espera 0x78 cuadros o su fin.
      Sin METR / METE (CHR.DAT antiguo) sigue como antes (sin secuencia).
-   No portado (PENDIENTE, sin dato en la demo): el cambio de area (44BCE0: en el modo OutRun las tablas del piloto
-   valen -1), asustada y trompo (car+4 & 0x1000 / 0x2000, car+0xC), choque de car+4 & 0x30000, el pelo de 4F1E80 y la
+   - Cambio de area (44BCE0; estado 0x10 de PS2 0x20363c, tabla 0x40ee30): la acompanante senala lo que cruza el cielo en
+     la union (robot_gesto, lo pide demo/main.c bo_paso). Las tablas del piloto valen -1 en el modo OutRun.
+   No portado (PENDIENTE, sin dato en la demo): asustada y trompo (car+4 & 0x1000 / 0x2000, car+0xC), choque de car+4 & 0x30000, el pelo de 4F1E80 y la
    escala de la luz car+0x58 (487880). */
 #include <math.h>
 #include <stdlib.h>
@@ -704,6 +705,7 @@ static struct {
     int a_est, a_tiempo, a_fin;                     /* 82F5A4, 82F5A8, 82F5B0 */
     int8_t pick_idle, pick_turn, pick_jump, pick_land;   /* 82F5AA.., 82F2F8 / 82F2F9 */
     int32_t w68, w6c, w70, w74, w78, w7c;           /* work +68..+7C de la acompanante (487D60 / 487D90 / 487DD0) */
+    uint32_t gesto; int gesto_senala, area;         /* robot_gesto: por hacer; area: el de ahora es el de la union */
     float y_base; int y_ok;                         /* (DESVIACION, copi: la altura media de sus huesos sentada) */
 } lg;
 
@@ -856,6 +858,16 @@ static void acompanante(const robot_coche_t *c)     /* 489A90 (variante 1) */
             }
             lg.w70 = -1; rs = 0; break;
         }
+        /* Rev 3.9.28: el estado 0x10 del original (PS2 0x20363c): lo que cruza el cielo en la union; y (DESVIACION pedida) la
+           alegria de los adelantamientos del modo OutRun, solo si esta sentada o aburrida */
+        if (lg.gesto) {
+            uint32_t g = lg.gesto; int va = lg.gesto_senala ? !(st == R_AREA && lg.area) : st == R_IDLE || st == R_BORED;
+            lg.gesto = 0;
+            if (va && busca_mov(m, g)) {
+                conecta(m, g, 0, 20.0f); m->bucles = 0; lg.a_est = R_AREA; lg.area = lg.gesto_senala;
+                break;
+            }
+        }
         if (st == R_POSE) { if (fin_mov(m) && lg.w78 == 2) { lg.a_est = R_IDLE; lg.a_tiempo = 0; } else rs = 0; break; }
         if (c->kmh >= 100) {                        /* giro brusco */
             a = c->s4e < 0 ? -c->s4e : c->s4e;
@@ -947,6 +959,11 @@ void robot_pide(int mov, uint32_t id, int cara, int fila, int para)
     if (cara) { lg.w70 = fila; lg.w78 = 0; lg.w7c = 1; }
     if (mov) { lg.w68 = (int32_t)id; lg.w78 = 2; }
     if (para) lg.w7c = 0;
+}
+void robot_gesto(uint32_t id, int senala)
+{
+    if (lg.gesto && lg.gesto_senala && !senala) return;
+    lg.gesto = id; lg.gesto_senala = senala;
 }
 void robot_paso(const robot_coche_t *c)
 {
