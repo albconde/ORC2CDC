@@ -1,0 +1,7 @@
+OUTRUN 2006 COAST 2 COAST PARA DREAMCAST (CLASICA) - CAMBIOS DE LAS ULTIMAS REVISIONES
+
+3.9.26  San Francisco y Nueva York: los objetos que faltaban al salir (y en Nueva York hacia la mitad) se ven desde el semaforo.
+3.9.25  Piloto, copiloto y reflejos se dibujan mas rapido: mas cuadros por segundo.
+3.9.24  Olas en el agua lisa de las zonas, como el mar de Palm Beach.
+3.9.23  La cabecera y la franja de botones del Salon.
+3.9.22  Se puede acelerar antes del GO.

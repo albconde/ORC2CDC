@@ -64,14 +64,15 @@ cp "$REPO/demo/decor_tabla.h" "$G/tools/"                       # (tools/aligera
 # ellas, tools/matricula.py buscaba /usr/share/fonts y fallaba en Windows a las ~17 h (docs/WINDOWS_FUENTES.md)
 mkdir -p "$G/tools/fuentes"; cp "$REPO"/tools/fuentes/* "$G/tools/fuentes/"
 mkdir -p "$G/tools/c"; cp "$REPO"/tools/c/{pvs,visible,musica,reflejo}.c "$G/tools/c/"
-cp "$REPO/windows/outrun2dc.py" "$G/"
+cp "$REPO/windows/outrun2dc.py" "$REPO/windows/compila_revision.py" "$G/"
+sed 's/\r*$/\r/' "$REPO/windows/CAMBIOS.txt" > "$G/CAMBIOS.txt"            # (entrega completa: COMPILA_REVISION.bat)
 # LOGO=logo.png (Rev 3.9.7): el logo del usuario para las vallas de AMD (tools/vallas.py) en programa/logo/; es del
 # usuario: va en el paquete, nunca en el repositorio. Sin LOGO, el paso de las vallas solo las quita.
 if [ -n "${LOGO:-}" ]; then mkdir -p "$G/logo"; cp "$LOGO" "$G/logo/$(basename "$LOGO")"; echo "   logo: $(basename "$LOGO")"; fi
-for f in OutRun2DC.bat LEEME.txt INSTRUCCIONES.txt; do sed 's/\r*$/\r/' "$REPO/windows/$f" > "$P/$f"; done
+for f in OutRun2DC.bat COMPILA_REVISION.bat LEEME.txt INSTRUCCIONES.txt; do sed 's/\r*$/\r/' "$REPO/windows/$f" > "$P/$f"; done
 {
     printf 'Componentes de este paquete y sus licencias\r\n\r\n'
-    printf ' - programa/tools, programa/outrun2dc.py, OutRun2DC.bat: orc2cdc (codigo propio).\r\n'
+    printf ' - programa/tools, programa/*.py, OutRun2DC.bat, COMPILA_REVISION.bat: orc2cdc (codigo propio).\r\n'
     printf ' - programa/dc/1ST_READ.BIN: la demo de orc2cdc compilada con KallistiOS (su licencia abajo); las matematicas\r\n'
     printf '   del SH-4 son Little Bloste (codigo propio de orc2cdc, comun/lbloste.h).\r\n'
     printf ' - programa/dc/IP.BIN: makeip de KallistiOS.\r\n'
