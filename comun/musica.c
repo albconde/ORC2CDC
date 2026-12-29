@@ -6,18 +6,23 @@
 #include "registro.h"
 #include "gd.h"
 #include "musica.h"
+#include "musica_niv.h"
 
 #ifndef MUS_FREC
 #define MUS_FREC 44100
 #endif
 #define ANILLO (1024 * 1024)
 #define TROZO (32 * 1024)
+#define COLA (96 * 1024)                                      /* lo ya entregado que el lector no pisa: el flujo guarda hasta 64 KB
+                                                                sin sonar, y de ahi salen los niveles (musica_niveles) */
 static uint8_t anillo[ANILLO] __attribute__((aligned(32)));
 static uint8_t salida[2 * TROZO] __attribute__((aligned(32)));
 static uint8_t lectura[TROZO] __attribute__((aligned(32)));
 static volatile uint32_t escrito, leido;                     /* bytes totales escritos y leidos del anillo */
 static volatile int activa, pausa_lectura, fin_hilo, arranca, una, leida;   /* una: sin bucle (leida: ya esta entera en el anillo) */   /* arranca: sonara cuando haya colchon */
 static int t_arranca;
+static volatile int cambio, orden, puesta = -1;                           /* musica_cambia: pista + 1; orden: cuenta los musica_para */
+static volatile uint64_t t_son;                              /* cuando empezo a sonar el byte 0 del anillo (us) */
 static uint32_t lba0, tam, pos;
 static snd_stream_hnd_t hs = SND_STREAM_INVALID;
 static kthread_t *hilo;
@@ -34,6 +39,27 @@ static volatile int dg_vacio, dg_lector; static uint64_t dg_poll;
 
 #define POLL_TARDE_US 150000u
 static volatile uint64_t t_poll;                             /* la ultima llamada a musica_poll del bucle */
+/* el cambio pedido por musica_cambia, en el hilo lector (el unico que escribe en el anillo) */
+static void cambia(void)
+{
+    char nom[16]; int n = cambio - 1, o = orden, ad = 1; uint32_t l, t;
+    sprintf(nom, "MUS%d.ADP", n);
+    if (gd_busca(nom, &l, &t)) {
+        sprintf(nom, "MUS%d.PCM", n); ad = 0;
+        if (gd_busca(nom, &l, &t)) { if (cambio == n + 1) cambio = 0; dbglog(DBG_ERROR, "musica: sin MUS%d\n", n); return; }
+    }
+    mutex_lock(&m_poll);
+    if (o == orden && cambio == n + 1) {                        /* (si no, otro la ha parado o ha pedido otra) */
+        if (activa && !arranca) snd_stream_stop(hs);
+        cambio = 0; una = 0; leida = 0; lba0 = l; tam = t; adpcm = ad;
+        pos = 0; escrito = leido = 0; t_arranca = 0; arranca = 1; activa = 1; puesta = n;
+        dbglog(DBG_INFO, "musica: cambia a %s (%u KB)\n", nom, (unsigned)(t >> 10));
+    }
+    mutex_unlock(&m_poll);
+}
+void musica_cambia(int n) { if (n >= 0) cambio = n + 1; }
+int musica_puesta(void) { int c = cambio; return c ? c - 1 : activa && !una ? puesta : -1; }
+
 static void *lector(void *arg)
 {
     (void)arg;
@@ -42,6 +68,7 @@ static void *lector(void *arg)
         /* el anillo tiene ~24 s de ADPCM (44 KB/s): durante una carga (pausa_lectura o lecturas de otro hilo hace
            menos de 300 ms) no se lee; con el anillo casi vacio se lee igualmente */
         int vacio = escrito - leido < 128 * 1024;
+        if (cambio) { cambia(); continue; }
         registro_guarda();                                      /* la consola serie, si el bucle se ha parado */
         /* carga larga (el bucle no llama a musica_poll) o (sonido2) el bucle parado mas de POLL_TARDE_US sin pausa de
            lectura: el cambio de etapa del INFARTO tras la hoja del recuento (libera la etapa, recentra, lee SEG) estuvo
@@ -53,7 +80,7 @@ static void *lector(void *arg)
             if (!pausa_lectura) dg_lector++;
 #endif
         }
-        if (!activa || leida || ANILLO - (escrito - leido) < TROZO || (!vacio && (pausa_lectura || gd_ocupado(300)))) { thd_sleep(10); continue; }
+        if (!activa || leida || ANILLO - COLA - (escrito - leido) < TROZO || (!vacio && (pausa_lectura || gd_ocupado(300)))) { thd_sleep(10); continue; }
         {
             uint32_t n = TROZO, i, w;
             if (pos + n > tam) n = (tam - pos + 2047) & ~2047u;
@@ -118,7 +145,7 @@ int musica_pon(int n)
     }
     dbglog(DBG_INFO, "musica: %s (%u KB)\n", nom, (unsigned)(tam >> 10));
     DGM("pon %s\n", DGT, nom);
-    pos = 0; escrito = leido = 0; arranca = 1; t_arranca = 0; activa = 1;
+    pos = 0; escrito = leido = 0; arranca = 1; t_arranca = 0; puesta = n; activa = 1;
     /* empieza a sonar en musica_poll cuando el lector tiene colchon: antes se esperaba aqui hasta 3 s y el menu se
        quedaba sin dibujar (pantalla de musica en blanco al cambiar de tema) */
     return 0;
@@ -131,12 +158,15 @@ static void empieza(void)
     if (adpcm) snd_stream_start_adpcm(hs, MUS_FREC, 1);   /* (MUS_FREC: 18000 en el disco de CD-R, con la musica remuestreada) */
     else snd_stream_start(hs, 44100, 1);
     snd_stream_volume(hs, volumen);
-    arranca = 0;
+    arranca = 0; t_son = timer_us_gettime64();
 }
 void musica_para(void)
 {
     DGM("para (activa %d)\n", DGT, activa);
-    if (activa) { mutex_lock(&m_poll); if (!arranca) snd_stream_stop(hs); activa = 0; arranca = 0; mutex_unlock(&m_poll); }
+    mutex_lock(&m_poll);
+    orden++; cambio = 0;
+    if (activa) { if (!arranca) snd_stream_stop(hs); activa = 0; arranca = 0; }
+    mutex_unlock(&m_poll);
 }
 void musica_poll(void)
 {
@@ -168,6 +198,29 @@ void musica_nivel(float n)
     DGM("nivel %d -> %d\n", DGT, volumen, v);
     volumen = v;
     mutex_lock(&m_poll); if (activa && !arranca) snd_stream_volume(hs, volumen); mutex_unlock(&m_poll);
+}
+
+/* Los niveles: MNIV_N + MNIV_PREV bytes del anillo (uno por muestra, los dos canales) en el punto que suena ahora, por el
+   reloj desde que empezo; el flujo lleva entregados como mucho 64 KB de mas. El calculo, cada MNIV_CADA llamadas (un
+   cuarto de ms del SH4: musica_niv.h) */
+#define MNIV_CADA 2
+int musica_niveles(float *v, int n)
+{
+    static float g[MNIV_BANDAS]; static int c; static uint8_t t[MNIV_N + MNIV_PREV]; int k, ok = 0;
+    if (activa && !arranca && adpcm && volumen) {
+        uint32_t l = leido, p = (uint32_t)((timer_us_gettime64() - t_son) * MUS_FREC / 1000000), i;
+        if (l > sizeof t) {
+            if (l - p > 65536u) p = l > 65536 ? l - 65536 : 0;   /* fuera de lo entregado (paradas, cargas): lo mas cercano */
+            if (l - p < sizeof t) p = l - sizeof t;
+            if (!(c++ % MNIV_CADA)) {
+                for (i = 0; i < sizeof t; i++) t[i] = anillo[(p + i) % ANILLO];
+                mniv_calcula(t, g);
+            }
+            ok = 1;
+        }
+    }
+    for (k = 0; k < n; k++) v[k] = ok ? g[k * MNIV_BANDAS / n] : 0;
+    return ok;
 }
 
 /* el tema de mas del selector (musica.h) */
