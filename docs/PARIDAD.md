@@ -9347,7 +9347,7 @@ Evidencia nueva del ELF (desensamblado con capstone; nada del ELF en el reposito
 | OUTRUN2SP DIF. (+E0) | fila de CONFIGURACION (no en carrera) | la misma de OPCIONES, tambien en la ventana | SI (cf_config2) |
 | COCHES FANTASMAS (+E9) | Si / No | No: la CONTRARRELOJ no dibuja el fantasma (sigue grabando y guardando el record); `FANTASMA: oculto (...)` en el registro | SI: gh.sh (A graba ORGH0100) y gh_b.sh (B lo lee de la VMU, `coche de la grabacion ficha 0` y `FANTASMA: oculto`, ninguna linea `dibujado`; captura gB1 sin el fantasma, que con Si va 15 pasos por delante) |
 | Filas en carrera | sin CAMARA ni DIF. (0x2481a8) | igual (4 filas) | SI: cf_pausa_config |
-| CONTROLES: disposicion (+EA) | Config A..K (tabla 0x3F88D8) | DESVIACION (botones de la DC): fuentes 1 / 2 / 3 = A / X / B, 0xD / 0xC = gatillos R / L, 0x17 / 0x18 = la palanca arriba / abajo (la DC no tiene la derecha); marchas 0x2000 / 0x1000 y 0x1000000 / 0x800000 = cruceta arriba / abajo, 2 / 4 / 8 = A / X / B (SUPUESTO: el papel de cada bit del PS2 no se ha seguido hasta el libpad). Config A (de fabrica) deja ademas los gatillos como antes. Sin bocina (X) si la disposicion usa X | menu SI (cf_ctl2: Config C); carrera con Config A (A) y con Config E (ctl.sh, -DPRUEBA_CFG=0x40: con A 0 km/h, con el gatillo R 167 km/h); las demas filas no se han conducido |
+| CONTROLES: disposicion (+EA) | Config A..K (tabla 0x3F88D8) | DESVIACION (botones de la DC): fuentes 1 / 2 / 3 = A / X / B, 0xD / 0xC = gatillos R / L, 0x17 / 0x18 = la palanca arriba / abajo (la DC no tiene la derecha); marchas 0x2000 / 0x1000 y 0x1000000 / 0x800000 = cruceta arriba / abajo (desde la Rev 3.9.29, gatillos R / L, o A / B en Config I y J: ver "Radio en la carrera"), 2 / 4 / 8 = A / X / B (SUPUESTO: el papel de cada bit del PS2 no se ha seguido hasta el libpad). Config A (de fabrica) deja ademas los gatillos como antes. Sin bocina (X) si la disposicion usa X | menu SI (cf_ctl2: Config C); carrera con Config A (A) y con Config E (ctl.sh, -DPRUEBA_CFG=0x40: con A 0 km/h, con el gatillo R 167 km/h); las demas filas no se han conducido |
 | CONTROLES: sensibilidad (+EB) | barra; fila de la direccion 0x3F8800 | 0..7 (4 de fabrica) a or2_volante (antes VEL_DIRECCION = 4 fijo). SIMPLIFICADO: con el medidor de AUDIO (0..7 -> 0..10) y sin los textos Baja / Normal / Alta | menu SI; la direccion con otra fila no se ha medido |
 | CONTROLES: vibracion (+CC) | barra 0..10 | igual que antes | SI |
 | OPCIONES del frontal | (las ventanas las abre la pausa) | dos filas mas, CONFIGURACION y CONTROLES (rotulos 0x2C00EE cuadros 0 y 1), que abren las mismas ventanas con todas las filas. DESVIACION: el sitio | SI: cf_opc_fila3, cf_config, cf_ctl |
@@ -10798,3 +10798,36 @@ Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.27 -> 3.9.28), fps medios
 
 Probado en Flycast con el piloto: meta y carrera siguiente, OUTRUN2SP, INFARTO y una mision de COAST 2 COAST, sin "Out of memory" ni
 fallos de VRAM. Sin probar en Android ni en la consola.
+
+## Radio en la carrera (clasica 3.9.29, 2026-12-29; DESVIACION pedida)
+
+Pedido del propietario: su dibujo de una autorradio en el HUD para cambiar de cancion mientras se corre. El original no la tiene.
+
+- Cruceta, solo en la cuenta atras y la carrera, sin pausa: arriba / abajo, repertorio (OUTRUN 2, ORIGINAL, REMIX: las tres listas del
+  selector); izquierda / derecha, cancion. El nombre cambia al momento y la musica 0,35 s despues de la ultima pulsacion. Estan todos los
+  temas, tambien los que el selector del menu tiene con candado. En los menus la cruceta sigue igual.
+- La direccion es solo la palanca. Marchas manuales que iban en la cruceta: gatillos R / L en Config A..D y K (en Config A con cambio manual los
+  gatillos dejan de ser pedales: quedan A y B), y A / B en Config I (J, al reves). Con cambio automatico no cambia ningun pedal.
+- `comun/radio.c` (el mismo de RetroCars): panel y letra VQ (28 KB de VRAM, reservados antes de la zona del curso), 212 px de ancho, abajo a la
+  derecha. En INFARTO y los campeonatos (pedido: "tapa mucho la carretera") es invisible hasta tocar la cruceta; entonces sale semitransparente
+  (el panel a 0,6 y las letras enteras) a la izquierda, bajo el mapa, porque abajo a la derecha va el contador de corazones, y se va a los 2 s sin tocarla.
+- Ecualizador: 10 bandas de lo que esta sonando (`musica_niveles`, `comun/musica_niv.h`), leidas del anillo ADPCM en el punto que suena.
+- `musica_cambia` cambia de pista en el hilo lector, sin parar el bucle. El anillo pasa de 1 MB a 992 KB (23 s en vez de 24): sin eso, a la
+  mision 21 de COAST 2 COAST le faltaba RAM para el quinto modelo de rival.
+- El dibujo es del propietario y no va en el repositorio: `tools/radio/radio.png` (en `windows/construye.sh`, RADIO_PNG=ruta). `tools/radio.py`
+  hace RADIO.DAT; sin el fichero, la carrera va sin el dibujo.
+
+Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.28 -> 3.9.29), fps medios y ms de dibujo y logica por cuadro:
+
+| Etapa | fps | CPU, ms |
+| --- | --- | --- |
+| PALM | 39,65 -> 39,67 | 19,49 -> 20,00 |
+| LAKE | 39,86 -> 39,92 | 19,74 -> 20,15 |
+| CAST | 39,89 -> 39,74 | 18,36 -> 18,90 |
+| INDU (desde CAST) | 39,80 -> 39,79 | 20,60 -> 21,63 |
+| INDU | 39,43 -> 39,42 | 19,40 -> 19,88 |
+| TULI | 39,76 -> 39,44 | 18,88 -> 19,72 |
+| CAPE | 39,89 -> 39,82 | 15,71 -> 16,11 |
+
+Probado en Flycast con mando: OutRun, INFARTO, campeonatos, CONTRARRELOJ, OUTRUN2SP y un tipo de mision de cada (0, 1, 2, 3 y 6), pausa,
+REINTENTAR (sigue la cancion de la radio) y marchas manuales. Sin probar en Android ni en la consola.

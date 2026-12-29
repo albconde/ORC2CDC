@@ -20,7 +20,8 @@
 static pvr_ptr_t t_panel, t_letra;
 static pvr_poly_hdr_t h_panel, h_letra, h_color;
 static float ox, oy, esc, zz;                                   /* origen y escala del cuadro actual */
-static float barra[N_BARRAS], giro, flecha[4];
+static float barra[N_BARRAS], giro, flecha[4], alfa = 1;
+static uint32_t alfa_v = 256;                                    /* la del cuadro, 0..256 */
 static struct { char t[48]; float s; } fila[2];
 
 int radio_carga(void)
@@ -49,12 +50,13 @@ void radio_suelta(void)
     if (t_letra) pvr_mem_free(t_letra);
     t_panel = t_letra = NULL;
 }
+void radio_alfa(float a) { alfa = a < 0 ? 0 : a > 1 ? 1 : a; }
 void radio_flecha(int cual) { flecha[cual & 3] = 0.25f; }
 
 static void vert(float x, float y, float u, float w, uint32_t c, int fin)
 {
     pvr_vertex_t v;
-    v.flags = fin ? PVR_CMD_VERTEX_EOL : PVR_CMD_VERTEX; v.x = ox + x * esc; v.y = oy + y * esc; v.z = zz; v.u = u; v.v = w; v.argb = c; v.oargb = 0;
+    v.flags = fin ? PVR_CMD_VERTEX_EOL : PVR_CMD_VERTEX; v.x = ox + x * esc; v.y = oy + y * esc; v.z = zz; v.u = u; v.v = w; v.argb = (c & 0xFFFFFFu) | ((c >> 24) * alfa_v >> 8) << 24; v.oargb = 0;
     pvr_prim(&v, sizeof v);
 }
 static void cuad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t ca, uint32_t cb)
@@ -97,10 +99,12 @@ void radio_dibuja(float x, float y, float ancho, const char *repertorio, const c
     static const float RU[2] = { 112.5f, 151.5f };
     int i, k; float s = 0;
     if (!t_panel || ancho < 8.0f) return;
+    alfa_v = (uint32_t)(alfa * 256.0f); alfa = 1;
     ox = x; oy = y; esc = ancho / 512.0f; zz = Z_RADIO;
     if (dt > 0.1f) dt = 0.1f;
     pvr_prim(&h_panel, sizeof h_panel);
     cuad(0, 0, 512, 114, 0, 0, 1, 114.0f / 128.0f, 0xFFFFFFFF, 0xFFFFFFFF);
+    alfa_v = alfa_v * 5 / 3; if (alfa_v > 256) alfa_v = 256;     /* las letras y las barras, menos transparentes: que se lean */
     zz += 0.1f; pvr_prim(&h_letra, sizeof h_letra);
     texto(0, repertorio ? repertorio : "", 259, 409, FILA1_Y, dt);
     texto(1, cancion ? cancion : "", 223, 445, FILA2_Y, dt);

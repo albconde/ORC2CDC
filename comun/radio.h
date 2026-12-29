@@ -11,5 +11,6 @@ void radio_suelta(void);
    (los que no caben se desplazan). niveles: n bandas de 0 a 1, graves primero (n = 0 o NULL: barras a cero y casete parado).
    dt en segundos */
 void radio_dibuja(float x, float y, float ancho, const char *repertorio, const char *cancion, const float *niveles, int n, float dt);
+void radio_alfa(float a);                   /* 0 a 1: la opacidad del radio_dibuja siguiente (despues vuelve a 1); letras y barras, 5/3 de eso */
 void radio_flecha(int cual);                /* 0 arriba, 1 abajo, 2 izquierda, 3 derecha: se enciende un momento */
 #endif

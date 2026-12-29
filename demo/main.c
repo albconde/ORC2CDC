@@ -9233,9 +9233,11 @@ static int c2c_sube(hud_dat_t *h)
    abajo, repertorio; izquierda / derecha, cancion (dan la vuelta). El nombre cambia al momento y la musica RADIO_ESPERA
    despues de la ultima pulsacion (musica_cambia). Con todos los temas, tambien los que el selector del menu tiene con candado */
 #define RADIO_ESPERA 0.35f
-#define RADIO_VE 3.5f                                           /* recien tocada, mas grande estos segundos */
-#define RADIO_AN 212.0f
-#define RADIO_AN2 288.0f
+#define RADIO_OCULTA (variante == 2 || variante == 5)           /* INFARTO y los campeonatos (pedido): invisible hasta tocar la cruceta, */
+#define RADIO_VE 2.0f                                           /* semitransparente y fuera a los 2 s sin tocarla; bajo el mapa (abajo a la derecha, los corazones) */
+#define RADIO_FUNDE 0.25f
+#define RADIO_ALFA 0.6f                                         /* el panel; las letras, enteras */
+#define RADIO_AN 212.0f                                         /* siempre igual ("prefiero esa posicion asi no tapa el coche") */
 static const uint8_t RADIO_INI[4] = { 0, 9, 16, 29 };           /* los temas de cada lista del selector (comun/menu.c) */
 static const char *const RADIO_REP[3] = { "OUTRUN 2", "ORIGINAL", "REMIX" };
 static const char *const RADIO_TEMA[29] = {
@@ -9245,7 +9247,7 @@ static const char *const RADIO_TEMA[29] = {
     "SPLASH WAVE EURO REMIX", "MAGICAL SOUND SHOWER EURO REMIX", "PASSING BREEZE EURO REMIX", "RISKY RIDE GUITAR MIX",
     "SHAKE THE STREET", "WHO ARE YOU", "RUSH A DIFFICULTY", "KEEP YOUR HEART", "SHINY WORLD PROTOTYPE", "NIGHT FLIGHT PROTOTYPE",
     "LIFE WAS A BORE INSTRUMENTAL", "NIGHT FLIGHT INSTRUMENTAL", "SPLASH WAVE REMASTER" };
-static int radio_ok, radio_tema, radio_rep, radio_n2; static uint8_t radio_cur[3]; static float radio_t, radio_ve, radio_k; static uint64_t radio_us;
+static int radio_va, radio_ok, radio_tema, radio_rep, radio_n2; static uint8_t radio_cur[3]; static float radio_t, radio_ve; static uint64_t radio_us;
 static void radio_pon(int k)
 {
     int r; if (k < 0 || k > 28) k = 0;
@@ -9258,10 +9260,10 @@ FRIO static void radio_abre(int otra, int pista)
     uint32_t l, t; char f[16]; sprintf(f, "MUS%d.ADP", MUSICA_PISTA_EXTRA);
     radio_n2 = gd_busca(f, &l, &t) ? 12 : 13;                   /* (el tema 28 solo si el disco lo lleva) */
     if (!otra) radio_pon(musica_tema_pista(pista));
-    radio_t = 0; radio_us = 0; radio_ve = RADIO_VE; radio_k = 0;
+    radio_t = 0; radio_us = 0; radio_ve = 0;
     if (musica_puesta() != musica_pista_tema(radio_tema)) musica_cambia(musica_pista_tema(radio_tema));   /* (tras la meta sonaba la suya) */
-    radio_ok = !radio_carga();
-    if (!radio_ok) dbglog(DBG_ERROR, "RADIO: sin RADIO.DAT o sin memoria\n");
+    radio_va = 1; radio_ok = !radio_carga();
+    if (!radio_ok) dbglog(DBG_ERROR, "RADIO: sin RADIO.DAT o sin memoria (la cruceta cambia la musica igual)\n");
 }
 static void radio_mando(uint32_t nuevo, float dt)
 {
@@ -9272,14 +9274,17 @@ static void radio_mando(uint32_t nuevo, float dt)
     if (r != radio_rep) c = radio_cur[r];
     radio_pon(RADIO_INI[r] + c); radio_t = RADIO_ESPERA; radio_ve = RADIO_VE;
 }
-static void radio_pinta(int izq)                                /* izq: a la izquierda, bajo el mapa (abajo a la derecha va otra cosa) */
+static void radio_pinta(void)
 {
-    float v[10], an, k; uint64_t t = timer_us_gettime64(); float dt = radio_us ? (float)(t - radio_us) * 1e-6f : 0; int n;
+    float v[10]; uint64_t t = timer_us_gettime64(); float dt = radio_us ? (float)(t - radio_us) * 1e-6f : 0; int n;
     radio_us = t; if (!radio_ok) return;
     if (dt > 0.1f) dt = 0.1f;
-    if (radio_ve > 0) { radio_ve -= dt; radio_k = fminf(1, radio_k + dt * 6); } else radio_k = fmaxf(0, radio_k - dt * 3);
-    k = radio_k * radio_k * (3 - 2 * radio_k); an = RADIO_AN + (RADIO_AN2 - RADIO_AN) * k; n = musica_niveles(v, 10) ? 10 : 0;
-    radio_dibuja(izq ? 40 : 624 - an, izq ? 150 : 464 - RADIO_ALTO(an), an, RADIO_REP[radio_rep], RADIO_TEMA[radio_tema], v, n, dt);
+    n = musica_niveles(v, 10) ? 10 : 0;
+    if (RADIO_OCULTA) {
+        if ((radio_ve -= dt) <= 0) { radio_ve = 0; return; }
+        radio_alfa(RADIO_ALFA * fminf(1, radio_ve / RADIO_FUNDE));
+        radio_dibuja(40, 150, RADIO_AN, RADIO_REP[radio_rep], RADIO_TEMA[radio_tema], v, n, dt);
+    } else radio_dibuja(624 - RADIO_AN, 464 - RADIO_ALTO(RADIO_AN), RADIO_AN, RADIO_REP[radio_rep], RADIO_TEMA[radio_tema], v, n, dt);
 }
 static void c2c_voz(int id) { if (voz_ok) sfx_voz(id); }
 static void c2c_se(int id) { if (id == 0x518d) { if (voz_ok) sfx_voz(id); } else if (sfx_ok && sfx_hay(id)) sfx_menu(id); }
@@ -18659,7 +18664,7 @@ int main(int argc, char **argv)
             }
         }
         mando.nivel = etapa_n;
-        if ((estado == CUENTA || estado == CARRERA) && !pausa && radio_ok) radio_mando(nuevo, pasos / 60.0f);
+        if ((estado == CUENTA || estado == CARRERA) && !pausa && radio_va) radio_mando(nuevo, pasos / 60.0f);
         {   /* la bocina: suena mientras X en la carrera (no en pausa ni con el piloto); en el modo OutRun la acompanante
                contesta (489A90 del PC: [82F23C] -> voz 0x163) al pulsarla */
             static int ant_x; int on = bocina_x && !pausa && !auto_ && (estado == CUENTA || estado == CARRERA);
@@ -18754,6 +18759,7 @@ int main(int argc, char **argv)
                 if (c2c_hud) hudd_baja(c2c_hud, 0, -1);
                 if (c2c_hud2) hudd_baja(c2c_hud2, 0, -1);
                 if (reacc_hud) hudd_baja(reacc_hud, 0, -1);
+                radio_suelta();
                 presta_union(1);
                 auto_ = rm == MENU_DEMO;
                 if (!auto_) { manual_ = menu_manual(); pista = menu_pista(); rk_modelo = menu_modelo(); }
@@ -18966,7 +18972,7 @@ int main(int argc, char **argv)
                     mision_inicia();                            /* 495B90 / 4965A0 */
                     dbglog(DBG_INFO, "C2CHUD: tipo %d, %s; VRAM libre %uK\n", t_, f2_ ? f2_ : "sin fichero del tipo", (unsigned)(pvr_mem_available() >> 10));
                 }
-                if (!auto_ || PRUEBA_RIVAL) radio_abre(reintenta_, pista); else radio_ok = 0;
+                if (!auto_ || PRUEBA_RIVAL) radio_abre(reintenta_, pista); else radio_va = radio_ok = 0;
                 if (reacc_hud && c2c_sube(reacc_hud)) dbglog(DBG_ERROR, "REACC: sin RAM o VRAM para sus texturas\n");   /* (detras de la zona) */
                 if (variante == 5) camp_etapa(camp_tipo_nodo(cur_nodo));   /* 0x22ac00 */
                 if (variante == 2 || variante == 5) {
@@ -19898,7 +19904,7 @@ int main(int argc, char **argv)
                     navi = estado == CUENTA || estado == CARRERA || (estado == META && variante == 1 && t_estado < META_CUADROS - 0x3fc);
                     if (navi) hud_dibuja(&he);
                     if (navi && variante == 6 && estado == CARRERA && !pausa) c2c_dibuja();   /* NAVI_PUB 0x1bd6f4 */
-                    if ((estado == CUENTA || estado == CARRERA) && !pausa) radio_pinta(variante == 2 || variante == 5);
+                    if ((estado == CUENTA || estado == CARRERA) && !pausa) radio_pinta();
                     if (navi && reacc_modo() && estado == CARRERA && !pausa) reacc_dibuja();   /* corazones y "Rival" */
                     if (navi && variante != 2 && variante != 5 && variante != 6) {
                         for (i = 0; i < PT_MSGS; i++)           /* mensajes de puntos (4BD480) */
