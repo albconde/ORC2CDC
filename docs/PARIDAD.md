@@ -10743,3 +10743,19 @@ Las tiras de la etapa y del coche son de 5-6 vertices: preparar cada una (cabece
   tiempo del SH4 en los primeros 900 cuadros de PALM).
 - La direccion de la SQ sigue hacia delante dentro del lote (como mucho 257 KB, dentro de la ventana de 8 MB del TA) y se deja al
   salir como la espera `pvr_dr_target`.
+
+Medida (Flycast, piloto automatico, `-DDIAG_MS`, la salida en cada etapa del arbol 0 y el mismo tramo antes y despues; 3.9.26 ->
+3.9.27). "CPU": ms de logica y dibujo por cuadro. "Recorte": `niv`, cuanto acorta el salto la distancia de dibujo:
+
+| Etapa | fps medios | cuadros tarde | CPU, ms | Recorte |
+| --- | --- | --- | --- | --- |
+| LAKE | 39,68 -> 39,83 | 10 -> 2 | 19,98 -> 17,52 | 0,37 -> 0,00 |
+| CLOU | 38,02 -> 38,70 | 96 -> 63 | 22,10 -> 19,70 | 4,23 -> 1,34 |
+| INDU | 39,34 -> 39,83 | 27 -> 1 | 21,49 -> 19,39 | 2,84 -> 0,01 |
+| GHOS | 33,67 -> 34,22 | 28 -> 9 | 27,16 -> 25,45 | 3,55 -> 0,08 |
+| TULI | 39,40 -> 39,72 | 23 -> 6 | 20,83 -> 18,46 | 1,80 -> 0,04 |
+| METR | 37,07 -> 38,31 | 126 -> 71 | 24,36 -> 22,16 | 5,19 -> 2,98 |
+
+En las otras ocho (ALPI, CAST, FORE, DESE, SNOW, RUIN, IMPE, CAPE) los cuadros tarde quedan igual o bajan y la CPU baja 1,6-2,5 ms
+por cuadro. Total de las 14: cuadros tarde 334 -> 158. Cuadro congelado antes y despues: METR igual pixel a pixel; PALM y CAPE, 814
+y 2706 pixeles distintos, ninguno mas de un 3 %. Todo en Flycast: en la consola no se ha probado.
