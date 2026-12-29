@@ -10771,8 +10771,8 @@ Pedido por el propietario. Mirado en SLES-53998:
   usan sus graficos (HA_CORAZON) y voces (efecto 0x50 y una frase al azar de 0xC6..0xCA, con 5 s entre frases y nunca encima de otra
   voz). No dan puntos ni cambian la carrera.
 - **DESVIACION, no es del original en el modo OUTRUN**: el Ferrari con el letrero "Rival". En el original los rivales con letrero son
-  de las carreras de COAST 2 COAST: `rival_outrun` usa la mision 9 de Races.bin (tipo 3) con un solo coche y sin zonas, en el
-  recorrido OutRun 2 (tambien en OUTRUN2SP con ese recorrido). Modelo al azar entre seis, nunca el del jugador. Ritmo por distancia:
+  de las carreras de COAST 2 COAST: `rival_outrun` usa la mision 9 de Races.bin (tipo 3) con un solo coche y sin zonas, en los
+  recorridos OutRun 2 y OutRun 2 SP, tanto en OUTRUN como en OUTRUN2SP (no en los de 15 etapas seguidas). Modelo al azar entre seis, nunca el del jugador. Ritmo por distancia:
   hasta x0,82 si va 50 posiciones por delante y hasta x1,12 si va 25 por detras; sin coche en pantalla y a mas de 45, x0,5. No puntua,
   no cuenta como adelantamiento y ganarle o perder no cambia el resultado. La fisica del jugador no se toca.
 - No portado: el gesto de derribar 5 objetos (0x202f00 -> 0x60070; esos objetos no existen aqui) y el susto 0x6003D.
@@ -10791,6 +10791,10 @@ Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.27 -> 3.9.28), fps medios
 | GHOS | 39,41 -> 39,58 | 19,99 -> 19,88 |
 | METR | 37,66 -> 37,54 | 23,64 -> 23,94 |
 | IMPE | 39,83 -> 39,88 | 17,82 -> 18,16 |
+| BEAC | 39,87 -> 39,60 | 17,94 -> 18,50 |
+| NIAG | 39,79 -> 39,69 | 17,83 -> 17,90 |
+| LASV | 39,94 -> 39,84 | 20,02 -> 19,58 |
+| PRIN | 39,92 -> 39,95 | 17,16 -> 17,38 |
 
 Probado en Flycast con el piloto: meta y carrera siguiente, OUTRUN2SP, INFARTO y una mision de COAST 2 COAST, sin "Out of memory" ni
 fallos de VRAM. Sin probar en Android ni en la consola.

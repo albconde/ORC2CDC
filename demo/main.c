@@ -18755,7 +18755,7 @@ int main(int argc, char **argv)
 #ifndef PRUEBA_RIVAL
 #define PRUEBA_RIVAL 0                                          /* prueba: 1 tambien con el piloto */
 #endif
-                if (variante == 1 && curso_pedido == 0 && (!auto_ || PRUEBA_RIVAL)) {   /* (3.9.28) el recorrido OutRun 2: un Ferrari */
+                if (variante == 1 && (curso_pedido == 0 || curso_pedido == 1) && (!auto_ || PRUEBA_RIVAL)) {   /* (3.9.28) OutRun 2 y OutRun 2 SP: un Ferrari */
                     static const uint8_t F[6] = { 24, 9, 6, 5, 3, 2 };   /* los de fichero mas pequeno; no el del jugador */
                     int f = F[rand() % 6];
                     if (f == (auto_ ? MODELO : menu_coche() >= 0 ? ficha_modelo[menu_coche()] : modelo_jug)) f = F[0] == f ? F[1] : F[0];
