@@ -306,6 +306,7 @@ static void pad_read(cont_state_t *s)
     if ((on & 4) && y < 32) s->buttons |= CONT_DPAD_DOWN;
     if ((on & 8) && y > -32) s->buttons |= CONT_DPAD_UP;
     s->joyx = x, s->joyy = y;
+    s->joy2x = (int8_t)(stick >> 16), s->joy2y = (int8_t)(stick >> 24);
     s->ltrig = on & (1 << 8 | 1 << 12) ? 255 : 0;
     s->rtrig = on & (1 << 9 | 1 << 13) ? 255 : 0;
     if ((on & 0xC00) == 0xC00)          /* Select and Start: back to the menu */

@@ -423,6 +423,37 @@ void sfx_menu(int id)
 /* lee un VOZ1 (VOCES.DAT o VOCESH.DAT) en el AICA; buf/cap: RAM prestada para el fichero (NULL: del monton). Las
    tablas de cuando habla se quedan con las del primero que las traiga (VOCESH.DAT no lleva) */
 /* (c2c9) frio, solo al cargar: -Os (el codigo cuenta en pasos de 8 KB de RAM) */
+#ifdef PND
+/* what she says as cars are passed (voces_adelanta), which the discs from before 3.9.28 have only with Heart Attack's voices */
+static void voces_mas(const char *fich)
+{
+    static const uint16_t MAS[6] = { 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0x50 }; static uint32_t otra;
+    static uint8_t cab[4096] __attribute__((aligned(32))); uint32_t lba, tam, h[6], i, k, at = 0, n = n_voz; voz_dat_t v[6]; uint8_t *b;
+    int hay = 0;
+    if (gd_busca(fich, &lba, &tam) || tam < sizeof cab || gd_lee(lba, 2, cab)) return;
+    memcpy(h, cab, sizeof h); if (memcmp(h, "VOZ1", 4) || h[2] + 20 * h[1] > sizeof cab) return;
+    for (k = 0; k < 6; k++) {
+        for (i = 0; i < n && voz[i].id != MAS[k]; i++) ;
+        if (i < n) continue;
+        for (i = 0; i < h[1]; i++) {
+            memcpy(&v[hay], cab + h[2] + 20 * i, 20);
+            if (v[hay].id == MAS[k] && h[4] + v[hay].desp + v[hay].bytes <= tam) { at += (v[hay++].bytes + 31) & ~31u; break; }
+        }
+    }
+    if (!hay || n + hay > MAX_VOCES) return;
+    if (otra) snd_mem_free(otra);
+    if (!(otra = snd_mem_malloc(at))) return;
+    for (at = 0, i = 0; (int)i < hay; i++) {
+        const uint32_t de = h[4] + v[i].desp, s0 = de / 2048, s1 = (de + v[i].bytes + 2047) / 2048;
+        if (!(b = memalign(32, (s1 - s0) * 2048))) return;
+        if (!gd_lee(lba + s0, (int)(s1 - s0), b)) {
+            spu_memload(otra + at, b + de % 2048, (v[i].bytes + 3) & ~3u);
+            v[i].desp = otra + at - voz_spu; at += (v[i].bytes + 31) & ~31u; voz[n_voz++] = v[i];
+        }
+        free(b);
+    }
+}
+#endif
 __attribute__((optimize("Os"))) static int voces_lee(const char *fich, void *buf, uint32_t cap)
 {
     uint32_t tam = 0, h[8], i, n;
@@ -450,6 +481,9 @@ __attribute__((optimize("Os"))) static int voces_lee(const char *fich, void *buf
     }
     memcpy(voz_idioma, d + 24, 8); voz_idioma[8] = 0;
     n_voz = n;
+#ifdef PND
+    if (!strcmp(fich, "VOCES.DAT")) voces_mas("VOCESH.DAT"); else if (!strcmp(fich, "VOCESS.DAT")) voces_mas("VOCESHS.DAT");
+#endif
     if (!buf) free(d);
     dbglog(DBG_INFO, "VOZ: %s, %u muestras, %u KB en el AICA%s\n", fich, (unsigned)n, (unsigned)((h[5] - h[4]) >> 10), voz_vhg ? " (bancos HAM por clase y clave)" : "");
     return 0;

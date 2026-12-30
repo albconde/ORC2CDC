@@ -209,10 +209,12 @@ int pnd_final(int mode, int preset, int place)
 }
 /* The engine reads its files from the disc by their name: those of the languages, the 2D scenes XGnn, COCHE15 to 29 and an
    ending's come from here, in sectors from PND_EXTRA on (then which file, 2 bits, 3 those of pnd_vox.h; which of its things, 12; the sector, 16) */
+#include "pnd_react.h"
 int pnd_extra_busca(const char *name, uint32_t *lba, uint32_t *size)
 {
     char own[12]; const struct ex_item *t = NULL; const uint8_t *d = NULL; const int end = ex_end >= 0 && !strncmp(name, "FIN", 3); int f, k;
     if (!la_done) la_start();
+    if (re_find(name, lba, size)) return 1;
     if (name[0] == 'X') snprintf(own, sizeof own, "%s", name);
     else if (end && (!strcmp(name, "FINAL.DAT") || !strcmp(name, "FINPROP.DAT"))) snprintf(own, sizeof own, "X%.5s%02X", name, (unsigned)ex_end);
     else snprintf(own, sizeof own, "X%.*s", (int)strcspn(name, "."), name);
@@ -237,6 +239,7 @@ int pnd_extra_lee(uint32_t lba, size_t sectors, void *to)
 {
     if (lba & VOX_IMAGE) return ex_part(vox_fd, to, sectors * 2048, (off_t)(lba & ~VOX_IMAGE) * 2048) ? ERR_OK : ERR_SYS;
     if ((lba >> 28 & 3) == 3) return vox_read(lba >> 16 & 0xfff, (lba & 0xffff) * 2048, to, sectors * 2048) ? ERR_OK : ERR_SYS;
+    if ((lba >> 16 & 0x3fff) >= RE_ITEM && !(lba >> 28 & 3)) return re_read((int)((lba >> 16 & 0xfff) - RE_ITEM), (lba & 0xffff) * 2048, to, (uint32_t)sectors * 2048);
     const int f = lba >> 28 & 3; const struct ex_item *const t = (const struct ex_item *)((f ? la_f[f - 1].data : ex_data) + 8) + (lba >> 16 & 0xfff);
     const size_t from = (size_t)(lba & 0xffff) * 2048, want = sectors * 2048, have = from >= t->bytes ? 0 : t->bytes - from < want ? t->bytes - from : want;
     memset((char *)to + have, 0, want - have); return ex_part(f ? la_f[f - 1].fd : ex_fd, to, have, t->at + (off_t)from) ? ERR_OK : ERR_SYS;

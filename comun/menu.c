@@ -959,6 +959,7 @@ static void musica_menu(void)
 static int tema_actual(void) { int k = curs[lista], l; for (l = 0; l < lista; l++) k += TEMAS_LISTA[l]; return k; }
 static int lic_bit(int b);
 static int tema_libre(int k) { return k <= 6 || k == MUSICA_TEMA_EXTRA || lic_bit(DESBLOQ_TEMA[k]); }   /* 4474E0 solo por encima del 6; el de mas siempre */
+int menu_tema_libre(int k) { return tema_libre(k); }
 static void musica_lista(void)                              /* carrusel y titulo de la lista actual en su tema */
 {
     static const int UL[N_LISTAS] = { U_L0, U_L1, U_L2 }, UT[N_LISTAS] = { U_T0, U_T1, U_T2 };

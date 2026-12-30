@@ -19,7 +19,7 @@ def sh(*a):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('elf'); p.add_argument('salida')
-    p.add_argument('--nombre', default='OUTRUN DC PRUEBA')
+    p.add_argument('--nombre', default='OUTRUN DC CLASICA')
     p.add_argument('--datos')
     a = p.parse_args()
     os.makedirs(a.salida, exist_ok=True)
@@ -27,7 +27,7 @@ def main():
     try:
         sh(os.path.join(CC, 'bin', 'sh-elf-objcopy'), '-R', '.stack', '-O', 'binary', a.elf, os.path.join(t, '1ST_READ.BIN'))
         ip = os.path.join(t, 'IP.BIN')
-        sh(os.path.join(KOS, 'utils', 'makeip', 'makeip'), '-g', a.nombre[:128], '-c', 'HOMEBREW', '-n', 'ORC2CDC', '-f', ip)
+        sh(os.path.join(KOS, 'utils', 'makeip', 'makeip'), '-g', a.nombre[:128], '-c', 'HOMEBREW', '-n', 'ORC2CDC-C', '-f', ip)
         # numero de producto propio (no el T-00000 de makeip, comun a todo el homebrew): openMenu de GDEMU busca la
         # caratula del juego por el (GDMenu Card Manager la guarda con ese numero)
         # track03: ISO 9660 que empieza en el LBA 45000, con el IP.BIN en la zona de sistema. En un GD-ROM la BIOS solo

@@ -859,12 +859,18 @@ def regenera(iso, D, W, jobs=4, informe=print, extras=None, conserva=(), sin=(),
                 borra(t)
     else: informe('== extras: sin %s (paso opcional: no se anade la tarjeta SPLASH WAVE REMASTER)' % ' / '.join(fs))
     menu_config(iso, D, W, informe, post)
+    informe('== reacciones de la copiloto y letrero del rival (reacciones.py)')   # (Rev 3.9.28: VOCES + frases, REACC, CHRO)
+    post('reacciones', py(os.path.join(TOOLS, 'reacciones.py'), D, iso), 1)
+    if os.path.isfile(os.path.join(TOOLS, 'radio', 'radio.png')):   # (Rev 3.9.29) el dibujo del propietario: en el paquete, no en el repositorio
+        informe('== la radio de la carrera (radio.py)')
+        post('radio', py(os.path.join(TOOLS, 'radio.py'), os.path.join(D, 'RADIO.DAT')), 1)
+    else: informe('== radio: sin tools/radio/radio.png (la carrera sale sin el dibujo de la radio)')
 
     # ------------------------------------------------------------ comprobacion
     informe('== comprobacion de %s' % D)
     ok = True
     nec = ['BAND.DAT', 'BAND1.DAT', 'BKD.DAT', 'BO.DAT'] + chrs + \
-          'COCHES.DAT COLBK.DAT COLLR.DAT CURSO.DAT EFECTOS.DAT FAROS.DAT FIN.DAT GOVER.DAT HAHUD.DAT HUD.DAT INFARTO.DAT MENU.DAT META.DAT MODOV.DAT MVATTR.VQV MVTS.VQV PARAM.DAT SFX.DAT SEGS.PAK SOL.DAT TAPD.DAT TRAFC.DAT UNIONES.PAK VMU.DAT VOCES.DAT VOCESH.DAT VOCESC.DAT MISION.DAT C2CHUD.DAT C2C.DAT CAMP.DAT CAMPHUD.DAT VOCESM.DAT MJHUD.DAT SALON.DAT TABLERO.DAT CURSOTA.DAT UNIONESTA.PAK UNIONESR.PAK'.split() + ['RC%02d.DAT' % k for k in range(30)] + \
+          'COCHES.DAT COLBK.DAT COLLR.DAT CURSO.DAT EFECTOS.DAT FAROS.DAT FIN.DAT GOVER.DAT HAHUD.DAT HUD.DAT INFARTO.DAT MENU.DAT META.DAT MODOV.DAT MVATTR.VQV MVTS.VQV PARAM.DAT SFX.DAT SEGS.PAK SOL.DAT TAPD.DAT TRAFC.DAT UNIONES.PAK VMU.DAT VOCES.DAT VOCESH.DAT VOCESC.DAT MISION.DAT C2CHUD.DAT C2C.DAT CAMP.DAT CAMPHUD.DAT VOCESM.DAT MJHUD.DAT SALON.DAT TABLERO.DAT CURSOTA.DAT UNIONESTA.PAK UNIONESR.PAK REACC.DAT CHRO.DAT'.split() + ['RC%02d.DAT' % k for k in range(30)] + \
           ['COCHE%02d.DAT' % k for k in range(15)] + ['COCHE%02dL.DAT' % k for k in range(15)] + ['MUS%d.ADP' % k for k in MUSICA] + SP + FINAL + \
           ['TRAFK%d.DAT' % k for k in range(3)] + FIN + TRAF + BO + COLBK + ['SALIDA.DAT', 'CHRPAR.DAT', 'VISO.DAT'] + INFARTO + C2CHUD + CAMP + [BK_ULTIMA]
     for f in sin:

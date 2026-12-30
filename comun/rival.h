@@ -42,6 +42,8 @@ typedef struct {
 int  rival_inicia(void);                        /* lee MISION.DAT (lista para el menu); 0 bien */
 int  rival_lista(int i, int *clave, int *sub, int *tipo);   /* 0 si el registro i existe */
 int  rival_carrera(int i);                      /* la mision i para la carrera siguiente (lee su registro); 0 bien */
+int  rival_outrun(int modelo, int color);       /* (3.9.28, DESVIACION) un solo Ferrari en el modo OutRun; 0 bien */
+int  rival_libre(void);                         /* 1: el de rival_outrun (sin mision: el curso es el arbol) */
 void rival_fuera(void);                         /* sin mision (otros modos) */
 const rival_mision_t *rival_mis(void);          /* la mision de la carrera (NULL fuera de C2C) */
 int  rival_modelo_principal(void);              /* modelo del coche de carreras de la plaza mas adelantada (el rival) */

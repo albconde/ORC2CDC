@@ -38,6 +38,7 @@ typedef struct { float cabeza[16][3]; rival_zona_t zonas[NZONAS]; float pace[12]
 static mixd_t *mx;                                              /* pace: 'PAC1' de 472B60 (6 x {dist, angulo, factor}, limite) */
 
 static rival_mision_t mis; static int mis_ok;
+static int libre, libre_modelo, libre_color;                    /* rival_outrun: el del modo OutRun */
 static int32_t esp_w[8][12]; static int nesp;                   /* especiales: e0..e18, e1c, e20, hay24, e24[2] */
 
 static rival_t *rc; static int nrc;                            /* (en el monton solo en la mision: 12 KB menos al arrancar) */
@@ -98,7 +99,7 @@ const float *rival_marcha(void) { return t_marcha; }
 int rival_carrera(int i)
 {
     uint32_t sz; uint8_t *b; const uint8_t *r; int k;
-    mis_ok = 0; suelta_regs();
+    mis_ok = 0; libre = 0; suelta_regs();
     if (!tab_ok || i < 0 || i >= RIVAL_NMIS) return -1;
     if (!(b = gd_carga("MISION.DAT", &sz))) return -2;
     if (sz < 16 + (uint32_t)(i + 1) * REG_BYTES) { free(b); return -3; }
@@ -140,6 +141,26 @@ int rival_carrera(int i)
     mis_ok = 1;
     return 0;
 }
+
+/* Rev 3.9.28, DESVIACION pedida ("en el modo OutRun 2 deberia aparecer un Ferrari con un letrero de rival"): el original no
+   monta coches de carreras en la variante 1; los de fuera de COAST 2 COAST son los de Race Attack (variante 9, 0x1f7a50 ->
+   0x1ef900), sin entrada en el menu. Aqui uno solo en el modo OutRun con el recorrido OutRun 2, con piezas del original: el
+   registro 9 de Races.bin (6-1, uno contra uno, 4193 posiciones en 280 s) y su IA, con otro Ferrari (el que elige la carrera:
+   no el del jugador) y la goma cambiada para que se quede cerca (rival_escala_v: por la distancia, no por el perfil). El curso no es una lista de etapas seguidas (es un arbol): la posicion la lleva
+   demo/main.c (rc_pos_curso) y no hay zonas de derrape de mision */
+int rival_outrun(int modelo, int color)
+{
+    int k, r = rival_carrera(9);
+    if (r) return r;
+    libre = 1; libre_modelo = modelo; libre_color = color;
+    mis.tipo = 3; mis.segundos = 0; mis.perfil[4] = 0.85f; mis.perfil[5] = 1.15f;
+    mis.hay44 = mis.hay48 = 0; mis.nnodos = 0;
+    for (k = 0; k < RIVAL_NODOS; k++) mis.largo_tramo[k] = mis.largo_union[k] = 0;
+    mis.largo = 4193;
+    if (mx) mx->nzonas = 0;
+    return 0;
+}
+int rival_libre(void) { return mis_ok && libre; }
 
 /* 46C570: el generador de 16 bits de 6A4E2C (* 0x5E5 + 0x29) */
 static uint32_t paso_semilla(void) { semilla = (semilla * 0x5e5u + 0x29u) & 0xffffu; return semilla; }
@@ -261,6 +282,7 @@ static void monta_47cf40(void)
             }
         }
     }
+    if (libre) { rc[0].modelo = (uint8_t)libre_modelo; rc[0].color = (uint8_t)libre_color; }
     if (!(c[12] & 8) && !(c[12] & 0x10)) sin_vaiven_80fb08 = 1;
 }
 
@@ -311,6 +333,7 @@ static void tira_4764d0(rival_t *r, int x)
 static void avanza_47bc90(int i, const rival_jug_t *j, float ritmo, float arranque, int modo16)
 {
     rival_t *r = rc + i; int esi = j->pos, edi, ebx;
+    if (libre && r->pos_i - j->pos > 45) ritmo *= 0.5f;        /* (modo OutRun) el que se ha escapado espera: vuelve a verse */
     if (modo16 && j->corre) { float v = r->ritmo * ritmo * arranque + r->pos; r->pos = v; r->pos_i = (int32_t)v & 0xffff; }
     else { cd_delante_800d98 = 0; cd_detras_80a5a0 = 0; }
     if (r->d6c) return;
@@ -365,6 +388,12 @@ static void escalas(const rival_jug_t *j, float *escala, float *arranque)
 }
 float rival_escala_v(const rival_jug_t *j)
 {
+    if (libre && nrc) {                                         /* (3.9.28) el del modo OutRun: la goma por la distancia */
+        float d = (float)rc[0].dif;                             /* delante: hasta x 0,82 a 50 posiciones; detras: x 1,12 a 25 */
+        if (d > 10.0f) return 1.0f - (d > 50.0f ? 40.0f : d - 10.0f) * 0.0045f;
+        if (d < -5.0f) return 1.0f + (d < -25.0f ? 20.0f : -5.0f - d) * 0.006f;
+        return 1.0f;
+    }
     if (lejos_8037b8) return mis.perfil[5];
     if (0.7383999825f > j->v && j->cuadros >= 0x5e1) return mis.perfil[4];
     return 1.0f;

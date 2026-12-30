@@ -7,6 +7,10 @@ void musica_para(void);
 void musica_poll(void);             /* una vez por cuadro */
 void musica_pausa_lectura(int p);   /* deja libre el GD (cargas) */
 void musica_nivel(float n);         /* volumen de la musica 0..1 (opcion de musica / 10, 0x100210 del original) */
+/* La radio de la carrera (comun/radio.c; docs/PARIDAD.md "Radio en la carrera"): */
+void musica_cambia(int n);          /* MUSn.ADP en bucle sin parar el bucle del juego: el cambio lo hace el hilo lector */
+int musica_niveles(float *v, int n);   /* n (1..16) bandas 0..1, graves primero, de lo que suena ahora; 0: nada (v a 0) */
+int musica_puesta(void);            /* la pista que suena o va a sonar en bucle; -1 ninguna */
 /* Tema de mas del selector (SPLASH WAVE REMASTER de SUPNEO, tools/menu_musica.py; docs/PARIDAD.md "Tarjeta SPLASH
    WAVE REMASTER"): el tema 28, la ultima tarjeta de la lista 2, solo si MENU.DAT la lleva (MUSICA_MARCA_EXTRA en el
    primer campo libre de la pantalla MUSICA2 de MNU1). Sus pistas no son las del original (la 28 es la del final de

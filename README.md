@@ -1,7 +1,7 @@
 # ORC2CDC on Pinedra GPU: OutRun 2 on the MiSTer
 
 This branch, `pinedra`, builds ArkRetro's OutRun 2 engine for the Dreamcast
-([ORC2CDC](https://github.com/ArkRetro/ORC2CDC), branch `rev-1.1`) for the MiSTer's ARM, with the
+([ORC2CDC](https://github.com/ArkRetro/ORC2CDC), Rev 3.9.30) for the MiSTer's ARM, with the
 [Pinedra SPEC VR2 core](https://github.com/pinedra-collection/pinedra-gpu-spec-vr2) in place of the Dreamcast's graphics
 chip. Nothing is emulated: the engine's C is compiled natively, and the graphics commands it makes go to the core.
 
@@ -10,7 +10,8 @@ no connection with SEGA or the other owners of the trademarks.
 
 **There is no game data here.** You need your own PlayStation 2 disc of OutRun 2006: Coast 2 Coast: the European one
 (PAL, five languages), SLES-53998, version 1.02. You also need
-[ArkRetro's converter](https://www.patreon.com/posts/177994887), which makes the disc image the game reads.
+[ArkRetro's converter](https://www.patreon.com/posts/177994887), which makes the disc image the game reads. Discs made with Rev 3.9.17 to 3.9.30 work (tried with those of 3.9.17,
+3.9.21 and 3.9.29, and the last with 3.9.30's header). Older ones have not been tried.
 Some files here were worked out from the discs. They hold only numbers, no models, textures or sound: in `pinedra/pnd`,
 `VISTAS.DAT`, which pieces of each stage show from each place, `CARLOOK.DAT`, which triangles of the player's car show from
 behind it, and `VOICES.DAT`, where the songs and voices are on the disc; in `pinedra/tools/extras`, `places.bin`, where things are
@@ -32,6 +33,11 @@ takes about three minutes, once. The texts in English, French, German, Italian a
 the texts and one for the voices. The image (1.8 GB) stays on the card, because the game plays its music and voices straight from
 it. Without it the game has the converted disc's, in one language. With it, Version on the game's page chooses between the two:
 Multilingual, or Dreamcast, the converted disc as it is.
+
+In a race the right stick changes the song, ArkRetro's radio: left and right for the song, up and down for the list. Its name shows
+for a moment. The songs that the licence has not unlocked yet are passed over. The D-pad steers, as before.
+
+When the program is updated, nothing is made again: what a new version needs besides is a small file, made at its first start.
 
 To leave the game, choose Quit to Pinedra Collection in MiSTer's menu, or press Select and Start together. Both save first what
 the game had not saved yet.
@@ -60,7 +66,7 @@ The first build downloads a few files of KallistiOS at a fixed commit (`kos.sh`)
 ## What is where
 
 ArkRetro's folders are as they were, but for the changes in `comun/` and `demo/`, nearly all under `#ifdef PND`: the
-build for the ARM, and corrections against the PlayStation 2 and PC versions. `git diff 67bfedc -- comun demo` shows them.
+build for the ARM, and corrections against the PlayStation 2 and PC versions. `git diff bc5d49b -- comun demo` shows them.
 
 | `pinedra/` | What |
 |---|---|
@@ -76,6 +82,7 @@ build for the ARM, and corrections against the PlayStation 2 and PC versions. `g
 | `pnd/VISTAS.DAT`, `pnd_vis.h` | What shows from each 8 m of 28 of the stages, inside the program: they run faster and look the same. For a disc whose strips are not the ones it was made from, the game uses the disc's own lists |
 | `pnd/CARLOOK.DAT`, `pnd_look.h` | The same for the player's 45 cars: the triangles that show from behind. `tools/carlook/` works it out from the player's own discs |
 | `pnd/pnd_extra.h` | Reads `EXTRAS.DAT` and the languages, and draws what the engine did not know of |
+| `pnd/pnd_react.h` | The hearts, the RIVAL sign and the passenger's gestures of Rev 3.9.28, made from the player's discs where the converted one is older. In ArkRetro's version the hearts come with every car you pass; here only with the rival |
 | `pnd/replay.c` | A test tool: draws saved frames again and times the core (`build.sh build/replay`) |
 | `pnd/seal.py` | Seals ArkRetro's credit with ArkRetro's own method: the game checks that it is untouched |
 | `pgo/` | GCC's profile of one run |

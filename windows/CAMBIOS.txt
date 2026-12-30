@@ -1,0 +1,11 @@
+OUTRUN DC CLASICA (OutRun 2006 Coast 2 Coast para Dreamcast) - CAMBIOS DE LAS ULTIMAS REVISIONES
+
+3.9.30  Nombre nuevo, Outrun DC Clasica, y caratula del disco para los menus de GDEMU. El juego es el mismo que en la 3.9.29.
+3.9.29  Radio en la carrera, con el nombre de la cancion y un ecualizador que se mueve con ella (en INFARTO y los campeonatos solo sale al tocar la cruceta, semitransparente, y se va a los 2 segundos). Cruceta: arriba / abajo cambia el repertorio, izquierda / derecha la cancion. La direccion va solo con la palanca. Con cambio manual, las marchas que iban en la cruceta pasan a los gatillos R (sube) y L (baja), y a A y B en Config I y J.
+3.9.28  Modo OutRun: la copiloto reacciona al adelantar (corazones y frases) y senala en las bifurcaciones. En los recorridos OutRun 2 y OutRun 2 SP corre un Ferrari con el letrero "Rival".
+3.9.27  Las etapas y el coche se dibujan mas rapido: menos bajones de 40 cuadros por segundo. Se ve igual.
+3.9.26  San Francisco y Nueva York: los objetos que faltaban al salir (y en Nueva York hacia la mitad) se ven desde el semaforo.
+3.9.25  Piloto, copiloto y reflejos se dibujan mas rapido: mas cuadros por segundo.
+3.9.24  Olas en el agua lisa de las zonas, como el mar de Palm Beach.
+3.9.23  La cabecera y la franja de botones del Salon.
+3.9.22  Se puede acelerar antes del GO.

@@ -44,6 +44,7 @@ KOS_INIT_FLAGS(INIT_IRQ | INIT_FS_NULL | INIT_FS_PTY | INIT_CDROM | INIT_CONTROL
 #include "../comun/mision.h"
 #include "../comun/campeonato.h"
 #include "../comun/minijuego.h"
+#include "../comun/radio.h"
 #include "../comun/vozmis.h"
 #include "../comun/vmu.h"
 #include "../comun/robot.h"
@@ -2117,18 +2118,29 @@ static float anch = 1.0f;
    (DESVIACION, el PS2 tiene otros botones; lo de cada fila es SUPUESTO por el papel de cada fuente): fuentes 1 / 2 /
    3 = A / X / B (la cruz, el cuadrado y el circulo en el sitio de los de la DC), 0xD / 0xC = gatillos R / L, 0x17 /
    0x18 = la palanca hacia arriba / abajo (la DC no tiene la derecha); marchas 0x2000 / 0x1000 = cruceta arriba / abajo,
-   2 / 4 / 8 = A / X / B, 0x1000000 / 0x800000 = cruceta arriba / abajo. El volante: palanca y cruceta en todas */
+   2 / 4 / 8 = A / X / B, 0x1000000 / 0x800000 = cruceta arriba / abajo.
+   Rev 3.9.29 (pedido): en la carrera la cruceta es de la radio (radio_mando) y el volante, solo la palanca. Las marchas que
+   iban en la cruceta: gatillos R / L si los pedales no son los gatillos (Config A..D y K) y A / B si lo son (I; J al reves) */
 #define D_GR 0x100000u                                       /* gatillo R */
 #define D_GL 0x200000u                                       /* gatillo L */
 #define D_PA 0x400000u                                       /* palanca arriba */
 #define D_PB 0x800000u                                       /* palanca abajo */
 typedef struct { uint32_t gas, freno, sube, baja; } disp_t;
+#ifdef PND                                                      /* (the radio is on the right stick: the cross still steers and changes gear) */
+#define RADIO_CRUCETA 0
 static const disp_t DISP[11] = {
     { CONT_A, CONT_B, CONT_DPAD_UP, CONT_DPAD_DOWN }, { CONT_A, CONT_X, CONT_DPAD_UP, CONT_DPAD_DOWN },
     { CONT_X, CONT_A, CONT_DPAD_UP, CONT_DPAD_DOWN }, { CONT_B, CONT_A, CONT_DPAD_UP, CONT_DPAD_DOWN },
     { D_GR, D_GL, CONT_A, CONT_X }, { D_GR, D_GL, CONT_X, CONT_A }, { D_GR, D_GL, CONT_A, CONT_B },
     { D_GR, D_GL, CONT_B, CONT_A }, { D_GR, D_GL, CONT_DPAD_UP, CONT_DPAD_DOWN },
     { D_GR, D_GL, CONT_DPAD_DOWN, CONT_DPAD_UP }, { D_PA, D_PB, CONT_DPAD_UP, CONT_DPAD_DOWN } };
+#else
+#define RADIO_CRUCETA 1
+static const disp_t DISP[11] = {
+    { CONT_A, CONT_B, D_GR, D_GL }, { CONT_A, CONT_X, D_GR, D_GL }, { CONT_X, CONT_A, D_GR, D_GL }, { CONT_B, CONT_A, D_GR, D_GL },
+    { D_GR, D_GL, CONT_A, CONT_X }, { D_GR, D_GL, CONT_X, CONT_A }, { D_GR, D_GL, CONT_A, CONT_B }, { D_GR, D_GL, CONT_B, CONT_A },
+    { D_GR, D_GL, CONT_A, CONT_B }, { D_GR, D_GL, CONT_B, CONT_A }, { D_PA, D_PB, D_GR, D_GL } };
+#endif
 static float disp_val(uint32_t f, const cont_state_t *st, uint32_t b)
 {
     float v;
@@ -2298,6 +2310,24 @@ static uint32_t vtx_et, vtx_et_ult;                      /* los de la etapa */
 #define PRESUP_ESCALA 218                                       /* /256: 85 % */
 #endif
 static uint32_t ta_escala = 256;
+/* Salida de San Francisco y Nueva York (docs/PARIDAD.md, Objetos que no cargaban en SANF y NEWY): en DETALLE_ZONAS las
+   mallas de las listas opaca y de recorte cuya esfera mide menos de DETALLE_PX px de radio en la pantalla (640 x 480) no
+   se envian (los postes y remaches del puente a 1 km, 1203 de sus 2705 triangulos: menos de 1 m2), y el reparto cuenta
+   con DETALLE_VTX vertices en vez de REPARTO_VTX. Antes esos vertices agotaban el reparto y faltaban casas y arboles
+   cercanos, que entraban de golpe. -DDETALLE_ZONAS='""': lo de antes */
+#ifndef DETALLE_ZONAS
+#define DETALLE_ZONAS "SANFNEWY"
+#endif
+#ifndef DETALLE_PX
+#define DETALLE_PX 0.75f
+#endif
+#ifndef DETALLE_VTX
+#define DETALLE_VTX 23000
+#endif
+#ifndef DETALLE_ALFA
+#define DETALLE_ALFA 0.60f                                      /* (PRECALIENTA_ALFA en esas zonas: medido 0,52-0,70) */
+#endif
+static int detalle_on;                                          /* (prio_ajusta: la etapa es de DETALLE_ZONAS) */
 /* Rev 1.5b: parte del tope del TA y de vertices de la etapa que las listas opaca y de recorte dejan a la translucida.
    En LASV la calzada mojada es translucida (textura 3 de SEG22, lista 2) sobre una capa opaca con los edificios
    reflejados: en los tramos cargados lo opaco gastaba el tope, la calzada no cabia y se veia el reflejo sobre negro
@@ -2847,6 +2877,28 @@ static inline __attribute__((always_inline)) void malla_sq(const vert_t *v, cons
 #endif
     pvr_dr_addr = a;
 }
+/* Rev 3.9.27 (FPS; -DLOTE_SQ=0: lo de antes; docs/PARIDAD.md, "Mallas por lotes"): las tiras de la etapa y del coche son de
+   5-6 vertices y las cuentas de cada una costaban mas que sus vertices. dibuja_etapa y dibuja_indices juntan las mallas
+   seguidas que van directas, miran una vez si caben todas y las manda demo/lote_sq.S con todo en registros. Mismos
+   vertices, mismo orden, mismas cabeceras. Si el lote no cabe entero, malla a malla como antes */
+#ifndef LOTE_SQ
+#ifdef PND
+#define LOTE_SQ 0                                               /* (the SH-4's) */
+#else
+#define LOTE_SQ 1
+#endif
+#endif
+#define LOTE_N 32
+typedef struct { const vert_t *v; const uint32_t *ofs; const pvr_poly_hdr_t *cabs; const int32_t *remap; const pvr_poly_hdr_t *cab_col;
+                 int32_t ult; uint32_t sq; } lote_t;            /* (los desplazamientos, en lote_sq.S) */
+void lote_sq(const malla_t *const *lm, uint32_t n, lote_t *st);
+void lote_sq_ofs(const malla_t *const *lm, uint32_t n, lote_t *st);
+static inline void lote_envia(const malla_t *const *lm, uint32_t n, lote_t *st)
+{
+    st->sq = pvr_dr_addr ^ 32;
+    if (st->ofs) lote_sq_ofs(lm, n, st); else lote_sq(lm, n, st);
+    pvr_dr_addr = st->sq ^ 32;
+}
 /* lo mismo desde puntos ya transformados (pt_t: x, y, w, u, v, color, desplazamiento): 1/w, x/w, y/w y a la SQ */
 #ifndef PND
 static inline uintptr_t sq_pt(const pt_t *p, uint32_t cnt, uintptr_t a, uint32_t cmd)
@@ -3263,15 +3315,22 @@ static __attribute__((noinline)) uint32_t tramo_sig(const uint32_t *tr, uint32_t
 #endif
 #if ETAPA_CULL
 /* las mallas de [k, kb) que pasan la PVS (pvs: NULL = todas) y la vista, hasta ETC_N: en lk el indice | 0x10000 si va
-   directa (seguro); *kn = la primera que queda por mirar. cu: cerca, lejos, kh fx, kv fx, fx, GUARDA_PX, 1,5 cerca. La
+   directa (seguro) y entonces sus vertices en los bits 17-25; *kn = la primera que queda por mirar. cu: cerca, lejos, kh fx, kv fx, fx, GUARDA_PX, 1,5 cerca. La
    XMTRX es la vista. Devuelve cuantas */
 #define ETC_N 32
 static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, uint32_t k, uint32_t kb, const uint32_t *pvs, const float *cu, uint32_t *lk, uint32_t *kn)
 {
-    const float cer = cu[0], lej = cu[1], khfx = cu[2], kvfx = cu[3], fxx = cu[4], g = cu[5], cer15 = cu[6];
+    const float cer = cu[0], lej = cu[1], khfx = cu[2], kvfx = cu[3], fxx = cu[4], g = cu[5], cer15 = cu[6], pmin = cu[7];
     uint32_t n = 0;
     for (; k < kb && n < ETC_N; k++) {
         const malla_t *m = M + k;
+#ifndef PND                                                     /* (the PND's own test is below) */
+        if (pvs) {                                              /* (Rev 3.9.27: la PVS antes de leer la malla, y 32 de una vez) */
+            const uint32_t w = pvs[k >> 5] >> (k & 31);
+            if (!w) { k |= 31; continue; }
+            if (!(w & 1)) continue;
+        }
+#endif
         __builtin_prefetch(m + 2);
         if (m->n < 3) continue;
 #ifdef DIAG_MS
@@ -3282,16 +3341,15 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
             mat_trans_single3_nodivw(x, y, z, w);
             if (pvs && !(pvs[k >> 5] & (1u << (k & 31))) && (!pvs_ignora || pvs_solo || (z - r > PVS_CERCA_MALLA && r * fxx < PVS_PX * z))) continue;
 #else
-        if (pvs && !(pvs[k >> 5] & (1u << (k & 31)))) continue;
         {   register float x __asm__("fr4") = m->cx, y __asm__("fr5") = m->cy, z __asm__("fr6") = m->cz, w __asm__("fr7") = 1.0f;
             const float r = m->r; float xc, yc, zr;
             __asm__("ftrv xmtrx,fv4\n" : "+f"(x), "+f"(y), "+f"(z), "+f"(w));
 #endif
-            if (z + r < cer || z - r > lej) goto fuera;
+            if (z + r < cer || z - r > lej || r < z * pmin) goto fuera;   /* (pmin: DETALLE_PX) */
             xc = fabsf(x - 320.0f * z); yc = fabsf(240.0f * z - y);
             if (xc - 320.0f * z > r * khfx || yc - 240.0f * z > r * kvfx) goto fuera;
             zr = z - r;
-            lk[n++] = k | (zr > cer15 && m->n <= 256 && zr * g > xc + r * fxx && zr * g > yc + r * fxx ? 0x10000u : 0);
+            lk[n++] = k | (zr > cer15 && m->n <= 256 && zr * g > xc + r * fxx && zr * g > yc + r * fxx ? 0x10000u | m->n << 17 : 0);
         }
     fuera:
 #ifdef DIAG_CULL_CMP
@@ -3301,14 +3359,14 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
             zv = dx * ade[0] + dy * ade[1] + dz * ade[2]; xv = dx * der[0] + dy * der[1] + dz * der[2]; yv = dx * arr[0] + dy * arr[1] + dz * arr[2];
             vo = !(zv + m->r < cer || zv - m->r > lej) && !(fabsf(xv) - zv * tanh > m->r * kh || fabsf(yv) - zv * tanv > m->r * kv);
             if (vo) so = zv - m->r > cer15 && m->n <= 256 && esfera_en_guarda(xv, yv, zv, m->r);
-            vn = n && (lk[n - 1] & 0xFFFF) == k; sn = vn && (lk[n - 1] >> 16);
+            vn = n && (lk[n - 1] & 0xFFFF) == k; sn = vn && (lk[n - 1] >> 16 & 1);
             nt++; if (vo != vn) nv++; else if (so != sn) nseg++;
             if ((nt & 0x3FFFF) == 0) printf("CULLCMP: etapa %u mallas, %u distintas en la vista, %u en seguro\n", (unsigned)nt, (unsigned)nv, (unsigned)nseg);
         }
 #endif
         ;
     }
-    *kn = k;
+    *kn = k < kb ? k : kb;
     return n;
 }
 #endif
@@ -3357,7 +3415,15 @@ static void dibuja_etapa(const modelo_t *mo, int l)
 #endif
 #if ETAPA_CULL
     const int cull = !es_sig;                                   /* (la vista cargada sin escalar: etapa_mallas_vistas) */
-    const float cu[7] = { cer, lej, kh * FXH, kv * fx, fx, GUARDA_PX, cer15 };
+#if LOTE_SQ
+    lote_t lo = { mo->verts, mo->ofs, mo->cabs[0], mo->remap, &cab_col[0][l], -2, 0 };
+#if defined(DIAG_SIN_TOPE) || defined(DIAG_NO_ENVIA) || defined(DIAG_RAYO) || defined(DIAG_BARRIDO) || defined(DIAG_FALTA) || defined(DIAG_TEX_VRAM)
+    const int lotes = 0;                                        /* (medidas malla a malla) */
+#else
+    const int lotes = !cf;
+#endif
+#endif
+    const float cu[8] = { cer, lej, kh * FXH, kv * fx, fx, GUARDA_PX, cer15, detalle_on && l < 2 ? DETALLE_PX / fx : 0.0f };
 #ifndef DIAG_SIN_TOPE
 #define ET_CABE() ((int32_t)(ve - vtx_et0) <= vres)
 #else
@@ -3437,8 +3503,29 @@ static void dibuja_etapa(const modelo_t *mo, int l)
                     pvs_solo = mo->pvs_propia;
                     ln = etapa_mallas_vistas(M, kn, kb, pvs_t, cu, lk, &kn); li = 0;
                     if (!ln) break;
+#if LOTE_SQ
+                    if (lotes && !fv && !sol_p) {               /* las primeras seguidas que van directas, de una vez */
+                        const malla_t *lm[ETC_N]; uint32_t q, sn = 0, st = 0, c;
+                        for (q = 0; q < ln; q++) {
+                            const uint32_t x = lk[q], n = x >> 17;
+                            if (!n) break;
+                            lm[q] = M + (x & 0xFFFF); sn += n; st += teo[n];
+                        }
+                        c = st * tf >> 8;
+                        if (q && (int32_t)c <= r && (int32_t)(ve + sn - vtx_et0) <= vres) {
+                            lo.ult = ult; lote_envia(lm, q, &lo); ult = lo.ult;
+                            r -= (int32_t)c; dvb += c; dt += st; dn += q; dtri += sn - 2 * q; ve += sn;
+                            if (fo) for (c = 0; c < q; c++) FO_ANOTA(lm[c]);
+#ifdef DIAG_MS
+                            dg_dir += q; dg_vdir += sn;
+#endif
+                            li = q; k = lk[q - 1] & 0xFFFF;
+                            continue;
+                        }
+                    }
+#endif
                 }
-                k = lk[li] & 0xFFFF; seguro = lk[li] >> 16; li++;
+                k = lk[li] & 0xFFFF; seguro = lk[li] >> 16 & 1; li++;
                 m = M + k; goto et_vista;
             }
 #endif
@@ -3646,6 +3733,53 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
 #endif
 #ifdef DIAG_MS
         dg_ind[0]++;
+#endif
+#if LOTE_SQ && !defined(DIAG_SIN_TOPE) && !defined(DIAG_TEX_VRAM)
+        if (!ts) {                                              /* por lotes: las seguidas que van directas */
+            const malla_t *lm[LOTE_N]; lote_t lo = { VV, OF, cabs, remap, &cab_col[0][l], -2, 0 };
+            const int32_t quita = (sc ? NODO_CERCA : 0) | (st ? NODO_TRASERO : 0);
+            uint32_t q = 0, sn = 0, su = 0;
+            for (j = 0; ; j++) {
+                const malla_t *m = NULL; uint32_t mn = 0; int directa = 0;
+                if (j < n) {
+                    int32_t nd;
+                    m = M + idx[j]; mn = m->n;
+                    if (mn < 3) continue;
+                    nd = m->nodo;
+                    if (nd >= 0 && (nd & quita)) continue;
+                    if (sl >= 0 && (!((nd >> sl) & 1) || !((tl >> TRAF_GRUPO(nd)) & 1))) continue;
+                    directa = mn <= 256;
+                    if (directa && !dir) { float x = m->cx, y = m->cy, z = m->cz, w; mat_trans_single3_nodivw(x, y, z, w); directa = w - s * m->r > lim; }
+                    if (directa) { lm[q++] = m; sn += mn; su += teo[mn]; if (q < LOTE_N) continue; }
+                }
+                if (q) {                                        /* lleno, el final o una que hay que recortar */
+                    const uint32_t c = su * tf >> 8, r_ = ta_lim - ta_vb;
+                    if ((int32_t)c <= (int32_t)r_) {
+                        lote_envia(lm, q, &lo);
+                        ta_vb += c; ta_teo_3d += su; ta_tiras += q; tri_enviados += sn - 2 * q; vtx_env += sn;
+                    } else {                                    /* no cabe entero: una a una, las que quepan */
+                        uint32_t i;
+                        for (i = 0; i < q; i++) {
+                            const uint32_t t1 = teo[lm[i]->n], c1 = t1 * tf >> 8;
+                            if ((int32_t)c1 > (int32_t)(ta_lim - ta_vb)) { ta_corto = 1; continue; }
+                            lote_envia(lm + i, 1, &lo);
+                            ta_vb += c1; ta_teo_3d += t1; ta_tiras++; tri_enviados += lm[i]->n - 2; vtx_env += lm[i]->n;
+                        }
+                    }
+                    q = sn = su = 0;
+                }
+                if (j >= n) break;
+                if (!directa) {
+                    if (m->tex != lo.ult) {
+                        lo.ult = m->tex;
+                        pvr_prim(m->tex >= 0 ? &cabs[remap ? remap[m->tex] : m->tex] : &cab_col[0][l], sizeof(pvr_poly_hdr_t));
+                    }
+                    dibuja_malla(mo, m);
+                }
+            }
+            ta_ofs = 0;
+            return;
+        }
 #endif
 #define IN_VUELCA() do { ta_vb += dvb; ta_teo_3d += dt; ta_tiras += dn; tri_enviados += dtri; vtx_env += ve; dvb = dt = dn = dtri = ve = 0; } while (0)
         for (j = 0; j < n; j++) {
@@ -6649,7 +6783,7 @@ static void traf_paso(float dt)
 #endif
         obj = t->rc ? rc_objetivo(i, d, &f0, &f1, &rate) : traf_objetivo(i, d, &f0, &f1, &rate);   /* 47A7C0 / 472450 */
 #ifdef PND
-        if (rival_mis() && !t->rc) obj *= rival_mis()->perfil[6];   /* 0x1e4ef0: +0x18, 0.95 */
+        if (rival_mis() && !rival_libre() && !t->rc) obj *= rival_mis()->perfil[6];   /* 0x1e4ef0: +0x18, 0.95 */
 #endif
 #ifdef PND
         if (t->ha && variante != 2 && !camp_listas())
@@ -9340,6 +9474,9 @@ static float rc_pos_curso(float s, int *pos_i)
 {
     const rival_mision_t *mi = rival_mis(); float p; int k = cur_nodo;
     if (!mi || k < 0 || k >= CURSO_MAX) p = s / m_pos;
+    else if (rival_libre())                                     /* (3.9.28) el modo OutRun: seguido hasta la etapa siguiente */
+        p = cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0 && s >= s_sig ? (float)rc_base[cur_sig] + (s - s_sig) / m_pos
+                                                                            : (float)rc_base[k] + (s - s_etapa) / m_pos;
     else if (cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0 && s >= s_sig) p = (float)rc_base[cur_sig] + (s - s_sig) / m_pos;
     else if (s_union >= 0 && s >= s_union) p = (float)(rc_base[k] + mi->largo_tramo[k] + 1) + (s - s_union) / m_pos;
     else p = (float)rc_base[k] + (s - s_etapa) / m_pos;
@@ -9359,7 +9496,15 @@ static void rc_bases(void)
 }
 static void rc_jug_actualiza(int corre)
 {
-    int pi; float p = rc_pos_curso(yo.s, &pi);
+    int pi; float p;
+    if (rival_libre()) {                                        /* el arbol: la base de una etapa es donde acaba su union */
+        static int nodo = -1;
+        if (!corre) nodo = cur_nodo;
+        else if (nodo != cur_nodo) { if (cur_nodo >= 0 && cur_nodo < CURSO_MAX && !rc_base[cur_nodo]) rc_base[cur_nodo] = rc_j.pos; nodo = cur_nodo; }
+        if (cur_nodo >= 0 && cur_nodo < CURSO_MAX && cur_sig >= 0 && cur_sig < CURSO_MAX && s_sig >= 0)
+            rc_base[cur_sig] = rc_base[cur_nodo] + (int)((s_sig - s_etapa) / m_pos);
+    }
+    p = rc_pos_curso(yo.s, &pi);
     rc_j.pos = pi; rc_j.frac = p - (float)pi; rc_j.v = fis_ok ? fis.vel_mf : yo.v / 60.0f;
     rc_j.corre = corre; rc_j.cuadros = crono;
 }
@@ -9720,6 +9865,81 @@ static void c2c_etiquetas(hud_dat_t *h, int tipo)
         if ((u = hudd_uso(h, "C2C_LF")) >= 0) hudd_dibuja(h, u, 0, (float)(x - 12), (float)y, A, 20, 0);
     }
 }
+/* ---------------------------------------------------------------- reacciones del modo OutRun (Rev 3.9.28)
+   Pedido: "la copiloto en los ports retrocars y clasica le faltan reacciones, tanto corazones en los adelantamientos como
+   frases, tambien en el modo outrun2 deberia aparecer un ferrari indicado con un letrero poniendo rival encima".
+   - El original (SLES-53998) no tiene corazones, frases ni rivales en la variante 1. DESVIACION con sus piezas: por cada
+     coche adelantado sin tocarlo, un corazon (2B0015, el rojo del anillo del INFARTO: aparece en 0x3D..0x4B y late en
+     1..0x3B; se desvanece al final) que sale de la cabeza de la copiloto y sube, el efecto 0x50 y, cada 5 s como mucho, una de sus frases
+     (voces_adelanta) con el gesto de 0x1aac60 (0x6003F o 0x6003E; en el modelo 9, 0x6003D).
+   - El Ferrari rival: rival_outrun (comun/rival.c), con la etiqueta de las misiones (4BAD20, tipo 3).
+   REACC.DAT (los corazones y la etiqueta, 22 KB de VRAM) y CHRO.DAT (gestos): tools/reacciones.py. Sin ellos, nada */
+#define REACC_VRAM (24 * 1024)
+#define REACC_N 4
+static hud_dat_t *reacc_hud; static int reacc_u_cor = -1; static uint8_t *chro;
+static struct { int t; float dx; } reacc_c[REACC_N];
+static int reacc_modo(void) { return variante == 1; }
+/* al empezar una carrera, con ar_extra ya puesto y antes de sus lecturas grandes: las tablas */
+FRIO static void reacc_abre(void)
+{
+    uint32_t lba, tam;
+    memset(reacc_c, 0, sizeof reacc_c);
+    if (!reacc_modo()) { if (reacc_hud) { hudd_cierra(reacc_hud); reacc_hud = NULL; } return; }
+    if (!reacc_hud && !(reacc_hud = hudd_abre("REACC.DAT", 0, 1))) dbglog(DBG_ERROR, "REACC: sin REACC.DAT\n");
+    reacc_u_cor = reacc_hud ? hudd_uso(reacc_hud, "HA_CORAZON") : -1;
+    if (!chro && !gd_busca("CHRO.DAT", &lba, &tam) && tam < 32768 && (chro = memalign(32, (tam + 2047) & ~2047u)) &&
+        gd_lee(lba, (int)((tam + 2047) >> 11), chro)) { free(chro); chro = NULL; }
+    robot_extra(chro, chro ? 32768 : 0);
+    if (!chro) dbglog(DBG_ERROR, "REACC: sin CHRO.DAT\n");
+}
+/* pt_paso: ha adelantado al coche t */
+static void reacc_adelanta(const trafico_t *t)
+{
+    int k;
+    if (!reacc_modo() || (t->pt_marca & PT_SIN)) return;
+#ifdef PND
+    if (!t->rc) return;                                         /* (the PS2 game has this in Heart Attack only: here just for the rival) */
+#endif
+    for (k = 0; k < REACC_N && reacc_c[k].t; k++) ;
+    if (k < REACC_N) { reacc_c[k].t = 1; reacc_c[k].dx = (float)(rand() % 41 - 20); }
+    if (voz_ok && voces_adelanta())
+        robot_gesto(modelo_jug == 9 ? 0x6003d : rand() & 1 ? 0x6003f : 0x6003e, 0);
+}
+/* bo_paso: salen los objetos del conjunto c en la union. PS2 0x20363c, tabla 0x40ee30 (todas las variantes menos la 2, 3 y 4) */
+static void reacc_union(int c)
+{
+    static const uint32_t G[14] = { 0x22000e, 0x260005, 0x22000e, 0x260005, 0x6002b, 0x6002b, 0x220011, 0x220011, 0x250004, 0x260005,
+                                    0x220011, 0x250003, 0x25000c, 0x250004 };
+    if (variante == 2 || c < 0 || c >= 14) return;
+    dbglog(DBG_INFO, "REACC: la copiloto senala el conjunto %d (0x%x)\n", c, (unsigned)G[c]);
+    robot_gesto(G[c], 1);
+}
+static void reacc_paso(void) { int k; for (k = 0; k < REACC_N; k++) if (reacc_c[k].t && ++reacc_c[k].t > 72) reacc_c[k].t = 0; }
+/* el HUD: la etiqueta del rival y los corazones */
+static void reacc_dibuja(void)
+{
+    const float *s = robot_asiento(modelo_jug, 1); float r[3], q[3], x = 60.0f, y = 40.0f, z = 0.0f; int k;
+    if (!reacc_hud) return;
+    if (rival_n()) c2c_etiquetas(reacc_hud, 3);
+    if (reacc_u_cor < 0) return;
+    for (k = 0; k < REACC_N && !reacc_c[k].t; k++) ;
+    if (k == REACC_N) return;
+    r[0] = yo.up[1] * yo.fw[2] - yo.up[2] * yo.fw[1]; r[1] = yo.up[2] * yo.fw[0] - yo.up[0] * yo.fw[2]; r[2] = yo.up[0] * yo.fw[1] - yo.up[1] * yo.fw[0];
+    for (k = 0; k < 3; k++) q[k] = yo.pos[k] - s[0] * r[k] + (s[1] + 0.95f) * yo.up[k] - s[2] * yo.fw[k] - ojo[k];
+    z = q[0] * ade[0] + q[1] * ade[1] + q[2] * ade[2];
+    if (z > 1.5f) {                                             /* (en las vistas de dentro, sin la copiloto delante: fijo) */
+        x = (q[0] * der[0] + q[1] * der[1] + q[2] * der[2]) * FXH / z; y = -(q[0] * arr[0] + q[1] * arr[1] + q[2] * arr[2]) * fx / z;
+    }
+    for (k = 0; k < REACC_N; k++) {
+        int t = reacc_c[k].t; float u;
+        if (!t) continue;
+        u = (float)t / 72.0f;
+        hudd_escala(1.3f, 1.3f);
+        hudd_dibuja(reacc_hud, reacc_u_cor, t <= 15 ? 0x3c + t : 1 + (t - 16) % 0x3b, x + reacc_c[k].dx * u, y - 90.0f * u * (2.0f - u),
+                    t > 54 ? (float)(73 - t) / 19.0f : 1, 110 + 0.01f * k, 0);
+        hudd_escala(1, 1);
+    }
+}
 /* C2CHUD.DAT y el fichero del tipo de la mision: sus tablas (en el monton; las texturas, hudd_sube, despues de la zona) */
 static const char *c2c_abre(void)
 {
@@ -9739,6 +9959,101 @@ static int c2c_sube(hud_dat_t *h)
     int t, n = hudd_n_tex(h), e = 0;
     for (t = 0; h && t < n; t++) if (hudd_sube(h, t, 1)) e = 1;
     return e;
+}
+/* LA RADIO (Rev 3.9.29, pedida por el propietario; docs/PARIDAD.md "Radio en la carrera"): la imagen de su autorradio abajo a la
+   derecha con el repertorio y la cancion (comun/radio.c, RADIO.DAT). En la cuenta y la carrera, sin pausa: cruceta arriba /
+   abajo, repertorio; izquierda / derecha, cancion (dan la vuelta). El nombre cambia al momento y la musica RADIO_ESPERA
+   despues de la ultima pulsacion (musica_cambia). Con todos los temas, tambien los que el selector del menu tiene con candado */
+#define RADIO_ESPERA 0.35f
+#ifdef PND
+#define RADIO_OCULTA 1                                          /* (the PS2's screen has none: only while it is being used) */
+#define RADIO_X (RADIO_BAJO ? 624 - RADIO_AN : 40)
+#define RADIO_Y (RADIO_BAJO ? 464 - RADIO_ALTO(RADIO_AN) : 150)
+#define RADIO_BAJO (variante != 2 && variante != 5)
+#else
+#define RADIO_X 40
+#define RADIO_Y 150
+#define RADIO_OCULTA (variante == 2 || variante == 5)           /* INFARTO y los campeonatos (pedido): invisible hasta tocar la cruceta, */
+#endif
+#define RADIO_VE 2.0f                                           /* semitransparente y fuera a los 2 s sin tocarla; bajo el mapa (abajo a la derecha, los corazones) */
+#define RADIO_FUNDE 0.25f
+#define RADIO_ALFA 0.6f                                         /* el panel; las letras, enteras */
+#define RADIO_AN 212.0f                                         /* siempre igual ("prefiero esa posicion asi no tapa el coche") */
+static const uint8_t RADIO_INI[4] = { 0, 9, 16, 29 };           /* los temas de cada lista del selector (comun/menu.c) */
+static const char *const RADIO_REP[3] = { "OUTRUN 2", "ORIGINAL", "REMIX" };
+static const char *const RADIO_TEMA[29] = {
+    "SPLASH WAVE", "MAGICAL SOUND SHOWER", "PASSING BREEZE", "RISKY RIDE", "SHINY WORLD", "NIGHT FLIGHT", "LIFE WAS A BORE",
+    "RADIATION", "NIGHTBIRD",
+    "SPLASH WAVE", "MAGICAL SOUND SHOWER", "PASSING BREEZE", "SHAKE THE STREET", "RUSH A DIFFICULTY", "WHO ARE YOU", "KEEP YOUR HEART",
+    "SPLASH WAVE EURO REMIX", "MAGICAL SOUND SHOWER EURO REMIX", "PASSING BREEZE EURO REMIX", "RISKY RIDE GUITAR MIX",
+    "SHAKE THE STREET", "WHO ARE YOU", "RUSH A DIFFICULTY", "KEEP YOUR HEART", "SHINY WORLD PROTOTYPE", "NIGHT FLIGHT PROTOTYPE",
+    "LIFE WAS A BORE INSTRUMENTAL", "NIGHT FLIGHT INSTRUMENTAL", "SPLASH WAVE REMASTER" };
+static int radio_va, radio_ok, radio_tema, radio_rep, radio_n2; static uint8_t radio_cur[3]; static float radio_t, radio_ve; static uint64_t radio_us;
+static void radio_pon(int k)
+{
+    int r; if (k < 0 || k > 28) k = 0;
+    for (r = 0; r < 2 && k >= RADIO_INI[r + 1]; r++) ;
+    radio_tema = k; radio_rep = r; radio_cur[r] = (uint8_t)(k - RADIO_INI[r]);
+}
+/* al empezar una carrera, ya con la zona en la VRAM. otra: REINTENTAR (sigue con lo que habia puesto en la radio) */
+FRIO static void radio_abre(int otra, int pista)
+{
+    uint32_t l, t; char f[16]; sprintf(f, "MUS%d.ADP", MUSICA_PISTA_EXTRA);
+    radio_n2 = gd_busca(f, &l, &t) ? 12 : 13;                   /* (el tema 28 solo si el disco lo lleva) */
+    if (!otra) radio_pon(musica_tema_pista(pista));
+    radio_t = 0; radio_us = 0; radio_ve = 0;
+    if (musica_puesta() != musica_pista_tema(radio_tema)) musica_cambia(musica_pista_tema(radio_tema));   /* (tras la meta sonaba la suya) */
+    radio_va = 1; radio_ok = !radio_carga();
+    if (!radio_ok) dbglog(DBG_ERROR, "RADIO: sin RADIO.DAT o sin memoria (la cruceta cambia la musica igual)\n");
+}
+/* the right stick as a cross, a step each time it leaves the centre */
+static uint32_t __attribute__((unused)) radio_palanca(const cont_state_t *st)
+{
+    static int lejos_; const int x = st ? st->joy2x : 0, y = st ? st->joy2y : 0, ax = abs(x), ay = abs(y);
+    if (ax < 40 && ay < 40) lejos_ = 0;
+    if (lejos_ || (ax < 80 && ay < 80)) return 0;
+    lejos_ = 1; return ax > ay ? (x < 0 ? CONT_DPAD_LEFT : CONT_DPAD_RIGHT) : y < 0 ? CONT_DPAD_UP : CONT_DPAD_DOWN;
+}
+#ifdef PND
+/* The songs still locked in the licence are passed over, as in the menu, and so is a list with none to choose */
+static int radio_largo(int r) { return r == 2 ? radio_n2 : RADIO_INI[r + 1] - RADIO_INI[r]; }
+static void radio_mando(uint32_t nuevo, float dt)
+{
+    const int vert = nuevo & CONT_DPAD_UP ? 1 : nuevo & CONT_DPAD_DOWN ? 2 : 0, hor = vert ? 0 : nuevo & CONT_DPAD_LEFT ? -1 : nuevo & CONT_DPAD_RIGHT ? 1 : 0;
+    int k = radio_tema, r, c, n, i, j;
+    if (!vert && !hor) { if (radio_t > 0 && (radio_t -= dt) <= 0) musica_cambia(musica_pista_tema(radio_tema)); return; }
+    radio_flecha(vert ? vert - 1 : hor < 0 ? 2 : 3); radio_ve = RADIO_VE;
+    if (hor) {
+        n = radio_largo(radio_rep); c = radio_cur[radio_rep];
+        for (i = 1; i < n; i++) if (menu_tema_libre(j = RADIO_INI[radio_rep] + (c + n * i + hor * i) % n)) { k = j; break; }
+    } else for (i = 1; i < 3 && k == radio_tema; i++) {
+        r = (radio_rep + vert * i) % 3; n = radio_largo(r);
+        for (c = 0; c < n; c++) if (menu_tema_libre(j = RADIO_INI[r] + (radio_cur[r] + c) % n)) { k = j; break; }
+    }
+    if (k != radio_tema) { radio_pon(k); radio_t = RADIO_ESPERA; }
+}
+#else
+static void radio_mando(uint32_t nuevo, float dt)
+{
+    int n = radio_rep == 2 ? radio_n2 : RADIO_INI[radio_rep + 1] - RADIO_INI[radio_rep], c = radio_cur[radio_rep], r = radio_rep;
+    if (nuevo & CONT_DPAD_UP) { r = (r + 1) % 3; radio_flecha(0); } else if (nuevo & CONT_DPAD_DOWN) { r = (r + 2) % 3; radio_flecha(1); }
+    else if (nuevo & CONT_DPAD_LEFT) { c = (c + n - 1) % n; radio_flecha(2); } else if (nuevo & CONT_DPAD_RIGHT) { c = (c + 1) % n; radio_flecha(3); }
+    else { if (radio_t > 0 && (radio_t -= dt) <= 0) musica_cambia(musica_pista_tema(radio_tema)); return; }
+    if (r != radio_rep) c = radio_cur[r];
+    radio_pon(RADIO_INI[r] + c); radio_t = RADIO_ESPERA; radio_ve = RADIO_VE;
+}
+#endif
+static void radio_pinta(void)
+{
+    float v[10]; uint64_t t = timer_us_gettime64(); float dt = radio_us ? (float)(t - radio_us) * 1e-6f : 0; int n;
+    radio_us = t; if (!radio_ok) return;
+    if (dt > 0.1f) dt = 0.1f;
+    n = musica_niveles(v, 10) ? 10 : 0;
+    if (RADIO_OCULTA) {
+        if ((radio_ve -= dt) <= 0) { radio_ve = 0; return; }
+        radio_alfa(RADIO_ALFA * fminf(1, radio_ve / RADIO_FUNDE));
+        radio_dibuja(RADIO_X, RADIO_Y, RADIO_AN, RADIO_REP[radio_rep], RADIO_TEMA[radio_tema], v, n, dt);
+    } else radio_dibuja(624 - RADIO_AN, 464 - RADIO_ALTO(RADIO_AN), RADIO_AN, RADIO_REP[radio_rep], RADIO_TEMA[radio_tema], v, n, dt);
 }
 static void c2c_voz(int id) { if (voz_ok) sfx_voz(id); }
 static void c2c_se(int id) { if (id == 0x518d) { if (voz_ok) sfx_voz(id); } else if (sfx_ok && sfx_hay(id)) sfx_menu(id); }
@@ -10095,8 +10410,8 @@ static int piloto_rama(float s) { return cur_rama < 0 && s_decide >= 0 && s > s_
      k % cuadros de la tira (0x1030a8); el PC (40ECC0 / 404700) mezcla los cuadros k y k + 1 (0 tras el ultimo) con
      pesos 1 - fraccion y fraccion (vsc 7). Aqui la mezcla se hace en la CPU con los vertices de las dos mallas
      (bo_malla_prepara). La mezcla en el PS2 (el VU1 con la fraccion de +0x14) es PROBABLE: no se ha seguido el microcodigo.
-   PENDIENTE: sus sonidos (las funciones +0x18 / +0x1C: 0x83..0x91 de los bancos 0x30a..0x316) y que la acompanante los
-   senale (race_robots_runtime). */
+   La acompanante los senala (reacc_union, Rev 3.9.28). PENDIENTE: sus sonidos (las funciones +0x18 / +0x1C: 0x83..0x91 de
+   los bancos 0x30a..0x316). */
 #define BO_N 14
 typedef struct { int16_t pos; uint8_t n, res; float lim; struct { uint8_t reg, tray, fl, r_; float toff; } o[4]; uint32_t tra;
                  uint8_t relleno[64 - 8 - 32 - 4]; } bo_conj_t;   /* 64 bytes (conv_bo.py) */
@@ -10284,6 +10599,7 @@ static void bo_paso(int ev)
             bo_obj[i].dur = bo_obj[i].tray ? *(const float *)(const void *)bo_obj[i].tray : 0.0f;
         }
         bo_obj[0].ini |= 2;                                     /* ya han salido */
+        reacc_union(bo_sel);
         dbglog(DBG_INFO, "BO: salen %d objetos del conjunto %d en s %.0f\n", c->n, bo_sel, (double)yo.s);
     }
     lado = cur_rama;                                            /* 1 derecha: reflejado en x (local[0] = -1) */
@@ -12151,7 +12467,7 @@ static void corte_nodos(void)
     if (cn_modo) acum = v = 0;
     {   /* lo grande y lo pequeno juntos, clase a clase, hasta el tope de lo pequeno; despues solo lo grande, hasta el
            entero */
-        uint32_t tope_p = (uint32_t)((uint64_t)tope * CORTE_PEQ_TA >> 8), vtope_p = (uint32_t)((uint64_t)vtope * CORTE_PEQ_VTX >> 8);
+        uint32_t tope_p = (uint32_t)((uint64_t)tope * CORTE_PEQ_TA >> 8), vtope_p = (uint32_t)((uint64_t)vtope * (detalle_on ? DETALLE_VTX * 256 / VTX_ETAPA_MAX : CORTE_PEQ_VTX) >> 8);
         int peq = 1;
         for (cut = cn_cut_g = -1, c = 0; c < NB_PRIO; c++) {
             uint32_t gc = cn_cg[c] + (cn_modo ? cn_cp[c] : 0), gv = cn_vg[c] + (cn_modo ? cn_vp[c] : 0);
@@ -12244,7 +12560,7 @@ static void corte_nodos(void)
 static void nodos_visibles_todos(void)
 {
     static uint32_t fila_c[ND_PRIO], fila_v[ND_PRIO], col_c[NB_PRIO], col_v[NB_PRIO];
-    uint32_t i, tope = ta_tope_etapa / 100 * 95, acum, v, cerca_c, cerca_v, vmax = (uint32_t)((REPARTO_REAL ? REPARTO_VTX : VTX_ETAPA_MAX) * salto_ta / 256 / prio_alfa); int c, d, cabe;
+    uint32_t i, tope = ta_tope_etapa / 100 * 95, acum, v, cerca_c, cerca_v, vmax = (uint32_t)((REPARTO_REAL ? (detalle_on ? DETALLE_VTX : REPARTO_VTX) : VTX_ETAPA_MAX) * salto_ta / 256 / prio_alfa); int c, d, cabe;
     int rs_d = -2, rs_p = -2, rs_tab = 0, rs_ok = 0, rs_hay;     /* (Rev 2.9.8 P2: el corte de la tabla) */
     /* (Rev 2.9.4: los vertices del reparto tambien x el tope del salto: en Flycast lo pesado de PALM llega a 30000
        vertices sin llenar el TA y el tope del TA solo no recortaba nada) */
@@ -12603,6 +12919,19 @@ static void falta_mide(int carrera)                             /* (carrera: est
 }
 #endif
 /* tras el cuadro: lo que de verdad costo la etapa frente a lo estimado; si alguna tira no cupo, mas prudencia */
+/* detalle_on: la etapa es de DETALLE_ZONAS, o la union lleva a una (la etapa siguiente ya se ve) */
+static int detalle_zona(int n)
+{
+    const char *z = DETALLE_ZONAS; size_t k;
+    if (n < 0 || n >= ncurso) return 0;
+    for (k = 0; k + 4 <= strlen(z); k += 4) if (!memcmp(z + k, curso[n].zona, 4)) return 1;
+    return 0;
+}
+#ifdef PND
+static void detalle_pon(void) { }                               /* there is room for all here (VISTAS.DAT) */
+#else
+static void detalle_pon(void) { detalle_on = detalle_zona(cur_nodo) || (cur_en_union && detalle_zona(cur_sig)); }
+#endif
 static void prio_ajusta(int corto, uint32_t usado)
 {
     /* Durante la cuenta atras (la camara de la salida) manda el precalentamiento: alli la etapa ocupa poco de la
@@ -12623,7 +12952,7 @@ static void prio_ajusta(int corto, uint32_t usado)
        reparto tardaba segundos en devolver los edificios (la carga a golpes de LASV) */
     {   static int seguidos; seguidos = corto ? seguidos + 1 : 0; if (seguidos == 1) corto = 0; }
     {   const char *z = PVS_GRANDE_ZONAS, *e = PRESUP_ZONAS; size_t k;   /* (Rev 2.8; zona: 4 letras sin terminador) */
-        pvs_grande_on = 0; ta_escala = 256;
+        pvs_grande_on = 0; ta_escala = 256; detalle_pon();
         if (cur_nodo >= 0 && cur_nodo < ncurso && !cur_en_union)
             for (k = 0; k + 4 <= strlen(z); k += 4) if (!memcmp(z + k, curso[cur_nodo].zona, 4)) pvs_grande_on = 1;
         if (cur_nodo >= 0 && cur_nodo < ncurso)
@@ -14671,6 +15000,8 @@ static void pt_paso(void)
         if (py - (int)floorf(t->c.s / m_pos) < -2 || t->c.s - yo.s > 0.0f) continue;   /* aun delante */
         clase = trc_ok ? trc[t->modelo].clase : 3;
         if (clase == 5 && py - (int)floorf(t->c.s / m_pos) < 2) continue;
+        reacc_adelanta(t);
+        if (t->rc) { t->pt_marca |= PT_PASADO; continue; }      /* (3.9.28) el rival del modo OutRun no puntua */
         t->pt_marca |= PT_PASADO; pt_pasados++;               /* 84DF0C++ antes de mirar +C5C 0x800000 */
         /* Rev 2.9.3: rozandolo deprisa (centros a menos de 2,4 m de lado, mas de 120 km/h): la voz de asustada */
         if (fabsf(t->c.x - yo.x) < 2.4f && yo.v > 33.3f) voz_susto = 1;
@@ -14814,7 +15145,7 @@ FRIO static void etapa_precalienta(void)
         memset(etapa.pvs_sv, 0xFF, sizeof etapa.pvs_sv);
         etapa.pvs_s = -1; etapa.pvs_i = 0; etapa.pvs_on = 0; etapa.pvs_junto = 0;
     }
-    prio_d = ND_PRIO - 1; prio_p = NB_PRIO - 1; prio_esp_d = prio_esp_p = 0; prio_alfa = PRECALIENTA_ALFA;
+    prio_d = ND_PRIO - 1; prio_p = NB_PRIO - 1; prio_esp_d = prio_esp_p = 0; detalle_pon(); prio_alfa = detalle_on ? DETALLE_ALFA : PRECALIENTA_ALFA;
     lej_presion = 0; lej_pres_dg = 1e9f;                    /* (Rev 3.9.9.s: de cero) */
     /* el primer cuadro de carrera no tiene medida del anterior: el mismo presupuesto que ta_inicia_cuadro dara alli */
     ta_otros_ult = 0; ta_v2d_ult = 0; ta_freno = 0; ta_bo_ult = 0; ta_lej_tope = 1e9f;
@@ -14952,7 +15283,7 @@ static uint32_t *refl_ofs0, *refl_pos;                          /* la pintura (d
 #ifndef CRISTAL_ALFA
 #define CRISTAL_ALFA 0.5f                                       /* opacidad de los cristales del coche (Rev 3.9.3) */
 #endif
-static uint32_t cex_mul(uint32_t c, uint32_t luz)
+static inline uint32_t cex_mul(uint32_t c, uint32_t luz)
 {
     return 0xFF000000u | ((((c >> 16) & 255) * luz / 255) << 16) | ((((c >> 8) & 255) * luz / 255) << 8) | ((c & 255) * luz / 255);
 }
@@ -14965,22 +15296,27 @@ static int env_on;                                              /* pnd_env.h: 1 
 #else
 #define env_on 0
 #endif
-FRIO static void coche_color(int c)                             /* (c2c9: FRIO, solo al cambiar la luz o el color) */
+/* (Rev 3.9.27: sin FRIO. En curva la luz gira y se rehace cada 4 cuadros: era un pico de ms en ese cuadro. Las mismas cuentas,
+   con las constantes fuera del bucle) */
+static void coche_color(int c)
 {
     uint32_t k, i;
+    const float n0 = cex_L[0] * (1.0f / 127.0f), n1 = cex_L[1] * (1.0f / 127.0f), n2 = cex_L[2] * (1.0f / 127.0f);
+    const float d0 = cex_lv[0], d1 = cex_lv[1], d2 = cex_lv[2];
+    const float s0 = (cex_lv[6] - cex_lv[9]) * 0.5f, s1 = (cex_lv[7] - cex_lv[10]) * 0.5f, s2 = (cex_lv[8] - cex_lv[11]) * 0.5f;
+    const float a0 = cex_lv[9] + s0, a1 = cex_lv[10] + s1, a2 = cex_lv[11] + s2;
     if (c < 1 || c > 8) c = 1;
     for (k = 0; k < cex_n; k++) {
         const cex_t *e = cex_m + k; const malla_t *m = coche.mallas + e->malla;
         uint32_t p = e->ranura >= 0 && (uint32_t)e->ranura < cex_nsl ? cex_col[8 * e->ranura + c - 1] : e->fijo;
+        const float p0 = (float)(int)((p >> 16) & 255), p1 = (float)(int)((p >> 8) & 255), p2 = (float)(int)(p & 255);
         for (i = 0; i < cex_n0[e->malla]; i++) {                /* tambien las luces apagadas (n = 0) */
             uint32_t q = cex_vd[e->v0 + i], col;
             if (cex_luz_on) {                                   /* tools/modelo.py luz_vertices (difuso y ambiente 1) */
-                float nl = ((int8_t)q * cex_L[0] + (int8_t)(q >> 8) * cex_L[1] + (int8_t)(q >> 16) * cex_L[2]) * (1.0f / 127.0f), lr[3]; int j;
-                for (j = 0; j < 3; j++) {
-                    lr[j] = cex_lv[j] * (nl > 0 ? nl : 0) + cex_lv[9 + j] + (cex_lv[6 + j] - cex_lv[9 + j]) * (1 + nl) * 0.5f;
-                    lr[j] = lr[j] < 0 ? 0 : lr[j] > 1 ? 1 : lr[j];
-                }
-                col = 0xFF000000u | (uint32_t)(((p >> 16) & 255) * lr[0]) << 16 | (uint32_t)(((p >> 8) & 255) * lr[1]) << 8 | (uint32_t)((p & 255) * lr[2]);
+                const float nl = (int8_t)q * n0 + (int8_t)(q >> 8) * n1 + (int8_t)(q >> 16) * n2, np = nl > 0 ? nl : 0;
+                float r0 = d0 * np + s0 * nl + a0, r1 = d1 * np + s1 * nl + a1, r2 = d2 * np + s2 * nl + a2;
+                r0 = r0 < 0 ? 0 : r0 > 1 ? 1 : r0; r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1; r2 = r2 < 0 ? 0 : r2 > 1 ? 1 : r2;
+                col = 0xFF000000u | (uint32_t)(int)(p0 * r0) << 16 | (uint32_t)(int)(p1 * r1) << 8 | (uint32_t)(int)(p2 * r2);
             } else col = cex_mul(p, q >> 24);
             if (e->tipo <= 2 && !env_on) col = cex_mul(col, (uint32_t)(255.0f * CARRO_BRILLO));   /* la pintura (1 y 2; no los cristales) */
 #ifdef LUCES_COCHE
@@ -18970,6 +19306,7 @@ int main(int argc, char **argv)
     pvr_init_params_t pp = { { PVR_BINSIZE_32, PVR_BINSIZE_8, PVR_BINSIZE_8, 0, PVR_BINSIZE_16 }, TA_VB_BYTES, 0, 0, 0, 4 };
     int estado = TITULO, auto_ = 0, ver = VER, pausa = 0, l, i, r;
     int reintenta = 0;                                          /* REINTENTAR del menu de pausa: salida otra vez */
+    int reintenta_ = 0;                                         /* esta carrera es otra salida (radio_abre) */
     unsigned coches_m; int ficha_ini;
     uint32_t cuadro = 0, bot_ant = 0, t_estado = 0; uint64_t t0, tcpu = 0, c0;
     float cam_y = 0, tiempo = TIEMPO_ETAPA, fps = 0, ms = 0, cam_fw[3] = { 0, 0, -1 }, ttit = 0;
@@ -19294,18 +19631,22 @@ int main(int argc, char **argv)
            menu, Y es el tema al azar */
         if (estado != TITULO && (nuevo & CONT_Y) && (!cam_ok || pausa)) ver ^= 1;
         if (estado != TITULO && manual_) {                      /* cambio manual: los botones de la disposicion */
-            const disp_t *dp = &DISP[menu_disposicion()];
-            if (nuevo & dp->sube) pide_cambio = 1;
-            if (nuevo & dp->baja) pide_cambio = -1;
+            const disp_t *dp = &DISP[menu_disposicion()]; static uint32_t ant_g; uint32_t g = ant_g, ng;
+            if (st) g = (st->rtrig > (g & D_GR ? 64 : 128) ? D_GR : 0) | (st->ltrig > (g & D_GL ? 64 : 128) ? D_GL : 0);
+            ng = nuevo | (g & ~ant_g); ant_g = g;
+            if (ng & dp->sube) pide_cambio = 1;
+            if (ng & dp->baja) pide_cambio = -1;
         }
         if (st) {
-            /* volante: el eje y la cruceta van a or2_volante en cada paso (zona muerta 0,25, rampa de la cruceta y
-               filtro por cuadro del original); giro queda para el modelo simple y los menus */
+            /* volante: el eje va a or2_volante en cada paso (zona muerta 0,25 y filtro por cuadro del original); giro queda para el modelo simple y los menus */
             mando.eje = st->joyx < -128 ? -128 : (st->joyx > 127 ? 127 : st->joyx);
-            mando.izq = (b & CONT_DPAD_LEFT) != 0; mando.der = (b & CONT_DPAD_RIGHT) != 0;
+            mando.izq = mando.der = 0;                          /* (Rev 3.9.29) la cruceta, de la radio (abajo) */
             giro = st->joyx / 128.0f;
-            if (mando.izq) giro = -1;
-            if (mando.der) giro = 1;
+            if (!RADIO_CRUCETA) {
+                mando.izq = (b & CONT_DPAD_LEFT) != 0; mando.der = (b & CONT_DPAD_RIGHT) != 0;
+                if (mando.izq) giro = -1;
+                if (mando.der) giro = 1;
+            }
             if (giro > 1) giro = 1;
             if (giro < -1) giro = -1;
             /* pedales: volumenes 1 y 2 del original, 0..255 tal cual (el original lee la presion de los botones
@@ -19313,7 +19654,7 @@ int main(int argc, char **argv)
             {   /* (rama config) la disposicion de botones de la licencia (+EA, Config A..K) */
                 const disp_t *dp = &DISP[menu_disposicion()];
                 gas = disp_val(dp->gas, st, b); freno = disp_val(dp->freno, st, b);
-                if (dp == DISP) {                               /* Config A: tambien los gatillos, como antes */
+                if (dp == DISP && !(RADIO_CRUCETA && manual_)) {                   /* Config A: tambien los gatillos, como antes (en manual son las marchas) */
                     gas = fmaxf(gas, st->rtrig / 255.0f); freno = fmaxf(freno, st->ltrig / 255.0f);
                 }
                 /* Rev 2.9.3 (pedido: "claxon en X quitando el freno de ese boton"): X es la bocina (DESVIACION: el PS2
@@ -19322,6 +19663,7 @@ int main(int argc, char **argv)
             }
         }
         mando.nivel = etapa_n;
+        if ((estado == CUENTA || estado == CARRERA) && !pausa && radio_va) radio_mando(RADIO_CRUCETA ? nuevo : radio_palanca(st), pasos / 60.0f);
         {   /* la bocina: suena mientras X en la carrera (no en pausa ni con el piloto); en el modo OutRun la acompanante
                contesta (489A90 del PC: [82F23C] -> voz 0x163) al pulsarla */
             static int ant_x; int on = bocina_x && !pausa && !auto_ && (estado == CUENTA || estado == CARRERA);
@@ -19377,6 +19719,7 @@ int main(int argc, char **argv)
             if (camp_mod_ok && !reintenta) { libera_modelo(&camp_mod); camp_mod_ok = 0; }
             if (c2c_hud && !reintenta) { hudd_cierra(c2c_hud); c2c_hud = NULL; }                       /* COAST 2 COAST */
             if (c2c_hud2 && !reintenta) { hudd_cierra(c2c_hud2); c2c_hud2 = NULL; }
+            if (!reintenta) radio_suelta();
             presta_union(1);                                    /* (en cuanto el curso suelta la union) */
             /* el frontal de recreativa pone sus tablas (~850 KB) en el final del hueco de la union: tras la meta la union
                de la meta sigue alli hasta que curso_al_menu la suelta (unos cuadros); nunca en el monton */
@@ -19414,6 +19757,8 @@ int main(int argc, char **argv)
                 if (ha_hud) { hudd_baja(ha_hud, 0, -1); ha_u_txt = ha_u_mar = -1; }
                 if (c2c_hud) hudd_baja(c2c_hud, 0, -1);
                 if (c2c_hud2) hudd_baja(c2c_hud2, 0, -1);
+                if (reacc_hud) hudd_baja(reacc_hud, 0, -1);
+                radio_suelta();
                 presta_union(1);
                 auto_ = rm == MENU_DEMO;
                 if (!auto_) { manual_ = menu_manual(); pista = menu_pista(); rk_modelo = menu_modelo(); }
@@ -19467,6 +19812,15 @@ int main(int argc, char **argv)
                         c2c_nota_ant = menu_nota_de(rival_mis()->clave, rival_mis()->sub);   /* 4965A0 estado 3: v67E6B4 */
                     }
                     else { if (variante == 6) variante = 1; rival_fuera(); }
+                }
+#ifndef PRUEBA_RIVAL
+#define PRUEBA_RIVAL 0                                          /* prueba: 1 tambien con el piloto */
+#endif
+                if (variante == 1 && (curso_pedido == 0 || curso_pedido == 1) && (!auto_ || PRUEBA_RIVAL)) {   /* (3.9.28) OutRun 2 y OutRun 2 SP: un Ferrari */
+                    static const uint8_t F[6] = { 24, 9, 6, 5, 3, 2 };   /* los de fichero mas pequeno; no el del jugador */
+                    int f = F[rand() % 6];
+                    if (f == (auto_ ? MODELO : menu_coche() >= 0 ? ficha_modelo[menu_coche()] : modelo_jug)) f = F[0] == f ? F[1] : F[0];
+                    if (rival_outrun(f, 1)) rival_fuera();
                 }
                 camp_preparado(auto_);                          /* COAST 2 COAST, campeonatos (variante 5) */
                 {   /* INFARTO / CONTRARRELOJ: el curso del tablero (comun/menu.c, TABLERO.DAT). CONTRARRELOJ: el codigo
@@ -19526,6 +19880,7 @@ int main(int argc, char **argv)
                                     (variante == 2 ? (infarto_preset(preset_curso), infarto_voces()) : variante == 5 ? "VOCESH.DAT" : variante == 6 ? "VOCESC.DAT" : "VOCES.DAT"), hueco_union, cap_union - union_fsp);   /* (sin el final del frontal; C2C 4: el campeonato con VOCESH.DAT tal cual) */
                 if (variante == 2) { infarto_preset(preset_curso); if (infarto_inicia()) { dbglog(DBG_ERROR, "MODO: sin INFARTO.DAT\n"); variante = 1; } }
                 else infarto_libera();                          /* 64 KB de tablas: solo en su modo */
+                reacc_abre();
                 if (voz_ok) { voces_modo(variante == 2); if (variante != 2) sfx_voz_grupo(-1); }
                 pcarga_avance(0.15f);
                 pcarga_pausa();                                 /* (lo que se queda en la VRAM, sin la pantalla: pcarga.c) */
@@ -19580,7 +19935,8 @@ int main(int argc, char **argv)
                 presta_union(0);                                /* el hueco de la union vuelve a la carrera */
                 /* (las tablas del mapa de OUTRUN2SP siguen en el final del hueco de la union, que curso_reinicia no usa;
                    pcarga_suelta las quita antes de la zona del curso) */
-                ar_extra = variante == 2 || variante == 5 ? HA_VRAM_RESERVA : variante == 6 ? c2c_reserva() : 0;  /* (HAHUD.DAT, detras de la zona) */
+                ar_extra = variante == 2 || variante == 5 ? HA_VRAM_RESERVA : variante == 6 ? c2c_reserva() : reacc_hud ? REACC_VRAM : 0;  /* (HAHUD.DAT, detras de la zona) */
+                if (!auto_ || PRUEBA_RIVAL) ar_extra += RADIO_VRAM;
                 curso_reinicia();                               /* la etapa de salida (otra vez, si hacia falta) */
                 bo_inicia();                                    /* sin objetos de union y las cuentas a cero */
                 salida_calcula();
@@ -19612,7 +19968,7 @@ int main(int argc, char **argv)
                 lejos = LEJOS_MAX; entorno_reinicia(); niebla_paso(); niebla_pon();   /* la distancia del original */
                 credito_comprueba();                            /* el credito del port, otra vez (comun/menu.c) */
                 tim_cuadros = tim_zona(cur_nodo, etapa_n); tiempo = tim_cuadros / TIM_HZ; dbglog(DBG_INFO, "TIEMPO: inicial %d cuadros (dificultad %d, etapa %d)\n", tim_cuadros, TIM_DIF, cur_nodo); estado = CUENTA; t_estado = 0; t_cuenta = -60; fac_on = 0; fac_base = 30001; salida_entra(); pausa = 0; crono = 0; pt_inicia(); fin_carrera_empieza(!juego_sp); etapas_empieza(); etapa_entra(cur_nodo); gh_empieza();
-                reintenta = 0;
+                reintenta_ = reintenta; reintenta = 0;
                 if (voz_ok) voces_carrera();
                 jug_escala = 1.0f; c2c_susp = c2c_falla = 0;
                 if (variante == 6) {                            /* C2CHUD.DAT (y el de su tipo): sus tablas en la RAM y sus texturas */
@@ -19624,6 +19980,8 @@ int main(int argc, char **argv)
                     mision_inicia();                            /* 495B90 / 4965A0 */
                     dbglog(DBG_INFO, "C2CHUD: tipo %d, %s; VRAM libre %uK\n", t_, f2_ ? f2_ : "sin fichero del tipo", (unsigned)(pvr_mem_available() >> 10));
                 }
+                if (!auto_ || PRUEBA_RIVAL) radio_abre(reintenta_, pista); else radio_va = radio_ok = 0;
+                if (reacc_hud && c2c_sube(reacc_hud)) dbglog(DBG_ERROR, "REACC: sin RAM o VRAM para sus texturas\n");   /* (detras de la zona) */
                 if (variante == 5) camp_etapa(camp_tipo_nodo(cur_nodo));   /* 0x22ac00 */
                 if (variante == 2 || variante == 5) {
                     if (variante == 2) { infarto_carrera(cur_nodo, curso[cur_nodo].nivel); ha_meta_carga(); }   /* 45E0F0 */
@@ -19850,6 +20208,7 @@ int main(int argc, char **argv)
                     }
                 }
                 traf_paso(1.0f / 60);
+                reacc_paso();
                 efectos_paso(&yo, 1.0f / 60);
 #ifdef PRUEBA_SALIDA_GAS
                 if (sg_paso(estado, gas, (unsigned)(timer_us_gettime64() - sg_t0))) { estado = TITULO; reintenta = 1; continue; }
@@ -20618,6 +20977,8 @@ int main(int argc, char **argv)
                     navi = estado == CUENTA || estado == CARRERA || (estado == META && variante == 1 && t_estado < META_CUADROS - 0x3fc);
                     if (navi) hud_dibuja(&he);
                     if (navi && variante == 6 && estado == CARRERA && !pausa) c2c_dibuja();   /* NAVI_PUB 0x1bd6f4 */
+                    if ((estado == CUENTA || estado == CARRERA) && !pausa) radio_pinta();
+                    if (navi && reacc_modo() && estado == CARRERA && !pausa) reacc_dibuja();   /* corazones y "Rival" */
                     if (navi && variante != 2 && variante != 5 && variante != 6) {
                         for (i = 0; i < PT_MSGS; i++)           /* mensajes de puntos (4BD480) */
                             if (pt_msg[i].edad > 0) hud_puntos_msg(pt_msg[i].pts, pt_msg[i].estilo, (float)pt_msg[i].y, pt_msg[i].alfa);

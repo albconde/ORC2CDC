@@ -9,7 +9,7 @@ K = kos/kernel/arch/dreamcast
 CFLAGS = -std=gnu11 -O2 -g -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -marm -fsigned-char -fno-math-errno -fno-strict-aliasing \
 	-fcommon -D_GNU_SOURCE -DPND -DFPS_OBJETIVO=$(FPS) -Iw/inc -Iw/pnd -Iw/$(S)/comun -Iw/$(K)/hardware/pvr -w $(EXTRA)
 ENGINE = $(addprefix $(S)/demo/,main camara coli meta fin final sp pcarga nombre) \
-	$(addprefix $(S)/comun/,$(MORE) gd musica or2_fisica hud sfx voces video menu vmu robot infarto haobj modo_video sprani fsp rksp rival gho mision campeonato vozmis minijuego)
+	$(addprefix $(S)/comun/,$(MORE) gd musica or2_fisica hud sfx voces video menu vmu robot infarto haobj modo_video sprani fsp rksp rival gho mision campeonato vozmis minijuego radio)
 KOSC = $(K)/hardware/pvr/pvr_prim $(K)/hardware/pvr/pvr_fog $(K)/hardware/pvr/pvr_mem_core $(K)/util/vmu_pkg
 OURS = $(addprefix pnd/,pnd_dev pnd_vr2 host pvr ta snd vmuesc registro pnd_hud film rumble)
 OBJS = $(addprefix $(O)/,$(addsuffix .o,$(ENGINE) $(KOSC) $(OURS)))

@@ -2722,7 +2722,8 @@ Pedido: "audita revisa y corrige" (lista de fallos de la 2.9.2.f). Verificado en
   Las etapas no finales (1..12) acaban en la recta de la union 0 como antes; las metas A..E (meta C por el menu) sin
   cambios.
 - INFARTO, corazones al adelantar: funcionan (prueba con el piloto: peticion de adelantar, +217 y +247 corazones, anillo
-  y corazones volando). En el modo OutRun el original no da corazones.
+  y corazones volando). En el modo OutRun el original no da corazones (desde la 3.9.28 si los hay, DESVIACION pedida por el
+  propietario: "Reacciones de la copiloto y Ferrari rival").
 - (Anadido en la Rev 2.9.4, ver Rankings y records) La Contrarreloj de una etapa no ensena la tabla de etapas en la meta
   (0x19e918 / 0x21cb28) sino 2B0063 "MEJOR TIEMPO:" y el tiempo del fantasma; los records de UN JUGADOR de la 2.9.3
   atribuian a 0x5f8598 / 0x2270a8 la base local y son los rankings en red; los corazones de INFARTO daban la vuelta
@@ -3832,7 +3833,7 @@ Races.bin, variante 5 C2C o 6) y el preset del curso [78024C] (4EEA70). En SLES-
 | Dificultad (opcion de la licencia +E0) | difficulty_of de 44DC70 (PS2 0x1cdc98): 0 en el juego de la consola (43F860 = [780260] = 1, lo pone SUMO_FE 0x237e28); la licencia (+E0) solo en el de OUTRUN2SP (2 en la variante 4) | OK (2026-11-11; antes al reves: la licencia en los modos de la consola) | E (log `MODO:`) |
 | Multijugador | red / LAN (variantes 3, 4) | no se hace (orden del usuario): la pantalla queda como estaba, con la accion bloqueada | - |
 
-**Rival en las etapas.** No hay rival en OUTRUN, INFARTO ni CONTRARRELOJ: los coches de carreras (sucesos 8.. de
+**Rival en las etapas.** (Desde la 3.9.28 hay uno en OUTRUN, DESVIACION: "Reacciones de la copiloto y Ferrari rival".) No hay rival en OUTRUN, INFARTO ni CONTRARRELOJ: los coches de carreras (sucesos 8.. de
 `racer_setup_47cf40`) solo los monta el gestor de misiones de C2C (mission_manager.cpp:136, registro de Races.bin) y
 el de la variante 9 (race_variant_owners.cpp:252); 4F2DF0 solo cuenta adelantamientos de rivales si [8421C0] != 0
 (4B00D0, el de esas misiones).
@@ -9346,7 +9347,7 @@ Evidencia nueva del ELF (desensamblado con capstone; nada del ELF en el reposito
 | OUTRUN2SP DIF. (+E0) | fila de CONFIGURACION (no en carrera) | la misma de OPCIONES, tambien en la ventana | SI (cf_config2) |
 | COCHES FANTASMAS (+E9) | Si / No | No: la CONTRARRELOJ no dibuja el fantasma (sigue grabando y guardando el record); `FANTASMA: oculto (...)` en el registro | SI: gh.sh (A graba ORGH0100) y gh_b.sh (B lo lee de la VMU, `coche de la grabacion ficha 0` y `FANTASMA: oculto`, ninguna linea `dibujado`; captura gB1 sin el fantasma, que con Si va 15 pasos por delante) |
 | Filas en carrera | sin CAMARA ni DIF. (0x2481a8) | igual (4 filas) | SI: cf_pausa_config |
-| CONTROLES: disposicion (+EA) | Config A..K (tabla 0x3F88D8) | DESVIACION (botones de la DC): fuentes 1 / 2 / 3 = A / X / B, 0xD / 0xC = gatillos R / L, 0x17 / 0x18 = la palanca arriba / abajo (la DC no tiene la derecha); marchas 0x2000 / 0x1000 y 0x1000000 / 0x800000 = cruceta arriba / abajo, 2 / 4 / 8 = A / X / B (SUPUESTO: el papel de cada bit del PS2 no se ha seguido hasta el libpad). Config A (de fabrica) deja ademas los gatillos como antes. Sin bocina (X) si la disposicion usa X | menu SI (cf_ctl2: Config C); carrera con Config A (A) y con Config E (ctl.sh, -DPRUEBA_CFG=0x40: con A 0 km/h, con el gatillo R 167 km/h); las demas filas no se han conducido |
+| CONTROLES: disposicion (+EA) | Config A..K (tabla 0x3F88D8) | DESVIACION (botones de la DC): fuentes 1 / 2 / 3 = A / X / B, 0xD / 0xC = gatillos R / L, 0x17 / 0x18 = la palanca arriba / abajo (la DC no tiene la derecha); marchas 0x2000 / 0x1000 y 0x1000000 / 0x800000 = cruceta arriba / abajo (desde la Rev 3.9.29, gatillos R / L, o A / B en Config I y J: ver "Radio en la carrera"), 2 / 4 / 8 = A / X / B (SUPUESTO: el papel de cada bit del PS2 no se ha seguido hasta el libpad). Config A (de fabrica) deja ademas los gatillos como antes. Sin bocina (X) si la disposicion usa X | menu SI (cf_ctl2: Config C); carrera con Config A (A) y con Config E (ctl.sh, -DPRUEBA_CFG=0x40: con A 0 km/h, con el gatillo R 167 km/h); las demas filas no se han conducido |
 | CONTROLES: sensibilidad (+EB) | barra; fila de la direccion 0x3F8800 | 0..7 (4 de fabrica) a or2_volante (antes VEL_DIRECCION = 4 fijo). SIMPLIFICADO: con el medidor de AUDIO (0..7 -> 0..10) y sin los textos Baja / Normal / Alta | menu SI; la direccion con otra fila no se ha medido |
 | CONTROLES: vibracion (+CC) | barra 0..10 | igual que antes | SI |
 | OPCIONES del frontal | (las ventanas las abre la pausa) | dos filas mas, CONFIGURACION y CONTROLES (rotulos 0x2C00EE cuadros 0 y 1), que abren las mismas ventanas con todas las filas. DESVIACION: el sitio | SI: cf_opc_fila3, cf_config, cf_ctl |
@@ -10701,3 +10702,139 @@ Carrera con el tope de 40 (piloto automatico, las mismas etapas), antes -> ahora
 | Clasica 3.9.24 -> 3.9.25 | GHOS, s 20 a 278 | 37,4 -> 39,6 | 4,4 -> 0,5 |
 | RetroCars -> 2.15.74 | PALM, s 17 a 253 | 37,6 -> 39,9 | 4,3 -> 0,0 |
 | RetroCars -> 2.15.74 | GHOS, s 20 a 188 | 39,3 -> 40,0 | 0,7 -> 0,0 |
+
+## Objetos que no cargaban en SANF y NEWY (clasica 3.9.26 y RetroCars 2.15.96, 2026-12-29; DESVIACION)
+
+Queja: "la etapa de San Francisco y New York, tanto en la clasica como en RetroCars, tienen fallos a la hora de cargar
+elementos".
+- Que pasaba (Flycast, `-DDIAG_POPPING -DDIAG_FALTA`): en los primeros ~500 m de SANF (SEG25) faltaban 277 nodos (hasta 60 px
+  de radio) y en los primeros ~200 m de NEWY (SEG30) 298 (hasta 47 px), y otra vez en NEWY s 2110-2500; entraban de golpe.
+- Que NO era: la PVS (vistas desde la carretera con y sin ella, cada 24-36 m, tres posiciones, SEG25 / 30 / 57 / 62: lo unico
+  que cambia es la version lejana de un nodo, que el motor ya sustituye), ni la lectura del disco, ni el tope del TA
+  (934K de 1104K).
+- Causa (`-DDIAG_FXT`): los VERTICES del reparto (REPARTO_VTX 20000): 25114 de 25710 con 38669 pedidos. Los gastaban piezas
+  lejanas llenas de detalle menor que un pixel: el nodo 763 de SEG25 (el puente, a ~900 m) tiene 1203 de sus 2705 triangulos
+  de menos de 1 m2; el 649 de SEG30, 902 de 1034. Son de la clase 0 (enormes en la pantalla) y no se quitan nunca.
+- Arreglo (demo/main.c, DETALLE_ZONAS "SANFNEWY"; tambien en la union que lleva a ellas): las mallas opacas y de recorte cuya
+  esfera mide menos de DETALLE_PX (0,75) px de radio no se envian; el reparto cuenta con DETALLE_VTX (23000) vertices, y el
+  precalentamiento arranca con DETALLE_ALFA (0,60). Las demas etapas no cambian. Los datos del disco tampoco.
+- Medida, "falta" (parte de la pantalla de lo que no entra, % acumulado), RetroCars:
+
+| Tramo | Antes | Ahora |
+|---|---|---|
+| SANF s 16 / 31 / 97 / 205 | 135 / 111 / 72 / 48 | 1,5 / 0 / 0 / 0 |
+| NEWY s 15 / 30 / 97 / 144 | 93 / 95 / 88 / 86 | 1,3 / 0,7 / 0 / 0 |
+| NEWY s 2090-2474 | hasta 37 | 0 |
+| BEAC -> SANF, tras la union | 3,9-8,6 | 0 |
+
+  Clasica 3.9.26, a la salida: SANF 1,5 -> 0 (desde s 37) y NEWY 1,3 -> 0 (desde s 69).
+- Coste (RetroCars, `-DDIAG_MS`, dos emuladores a la vez, mismo recorrido): SANF 37,0 -> 36,6 fps (minimo 29,0 -> 26,7), NEWY
+  38,5 -> 38,2 (30,1 -> 29,5). Todo en Flycast; en la consola no se ha probado. La entrada a NEWY por la bifurcacion no se ha
+  podido recorrer: el piloto automatico se queda dando vueltas en la union de AMAZ.
+
+## Mallas por lotes (clasica 3.9.27, 2026-12-29)
+
+Las tiras de la etapa y del coche son de 5-6 vertices: preparar cada una (cabecera, topes, la llamada) costaba mas que sus vertices.
+- `dibuja_etapa` y `dibuja_indices` (coche y trafico) juntan hasta 32 mallas seguidas que van directas (enteras delante del plano
+  cercano), miran una vez si caben todas en el TA y en el tope de vertices, y `demo/lote_sq.S` las manda a la Store Queue con todo en
+  registros. Mismos vertices, mismo orden, mismas cabeceras al cambiar de textura. Si el lote no cabe entero, malla a malla como
+  antes; las que hay que recortar y el trafico tintado siguen por su camino. `-DLOTE_SQ=0`: lo de antes.
+- `etapa_mallas_vistas` mira la PVS antes de leer la malla y salta de 32 en 32 lo que no se ve.
+- `coche_color`: en curva la luz del coche se rehace cada 4 cuadros; sin `Os` y con las constantes fuera del bucle (2,8 -> 2,1 % del
+  tiempo del SH4 en los primeros 900 cuadros de PALM).
+- La direccion de la SQ sigue hacia delante dentro del lote (como mucho 257 KB, dentro de la ventana de 8 MB del TA) y se deja al
+  salir como la espera `pvr_dr_target`.
+
+Medida (Flycast, piloto automatico, `-DDIAG_MS`, la salida en cada etapa del arbol 0 y el mismo tramo antes y despues; 3.9.26 ->
+3.9.27). "CPU": ms de logica y dibujo por cuadro. "Recorte": `niv`, cuanto acorta el salto la distancia de dibujo:
+
+| Etapa | fps medios | cuadros tarde | CPU, ms | Recorte |
+| --- | --- | --- | --- | --- |
+| LAKE | 39,68 -> 39,83 | 10 -> 2 | 19,98 -> 17,52 | 0,37 -> 0,00 |
+| CLOU | 38,02 -> 38,70 | 96 -> 63 | 22,10 -> 19,70 | 4,23 -> 1,34 |
+| INDU | 39,34 -> 39,83 | 27 -> 1 | 21,49 -> 19,39 | 2,84 -> 0,01 |
+| GHOS | 33,67 -> 34,22 | 28 -> 9 | 27,16 -> 25,45 | 3,55 -> 0,08 |
+| TULI | 39,40 -> 39,72 | 23 -> 6 | 20,83 -> 18,46 | 1,80 -> 0,04 |
+| METR | 37,07 -> 38,31 | 126 -> 71 | 24,36 -> 22,16 | 5,19 -> 2,98 |
+
+En las otras ocho (ALPI, CAST, FORE, DESE, SNOW, RUIN, IMPE, CAPE) los cuadros tarde quedan igual o bajan y la CPU baja 1,6-2,5 ms
+por cuadro. Total de las 14: cuadros tarde 334 -> 158. Cuadro congelado antes y despues: METR igual pixel a pixel; PALM y CAPE, 814
+y 2706 pixeles distintos, ninguno mas de un 3 %. Todo en Flycast: en la consola no se ha probado.
+
+## Reacciones de la copiloto y Ferrari rival (clasica 3.9.28, 2026-12-29)
+
+Pedido por el propietario. Mirado en SLES-53998:
+- **Faltaba y es del original**: al entrar en la union, la copiloto senala segun el conjunto de objetos (0x20363c, tabla 0x40ee30).
+  `reacc_union` (demo/main.c) -> `robot_gesto` (comun/robot.c), en todos los modos menos INFARTO (en red no esta mirado). Los movimientos que no iban en
+  las CHRppaa.DAT, en CHRO.DAT.
+- **DESVIACION, no es del original en el modo OUTRUN**: el corazon y las frases en cada adelantamiento. Alli son de INFARTO; aqui se
+  usan sus graficos (HA_CORAZON) y voces (efecto 0x50 y una frase al azar de 0xC6..0xCA, con 5 s entre frases y nunca encima de otra
+  voz). No dan puntos ni cambian la carrera.
+- **DESVIACION, no es del original en el modo OUTRUN**: el Ferrari con el letrero "Rival". En el original los rivales con letrero son
+  de las carreras de COAST 2 COAST: `rival_outrun` usa la mision 9 de Races.bin (tipo 3) con un solo coche y sin zonas, en los
+  recorridos OutRun 2 y OutRun 2 SP, tanto en OUTRUN como en OUTRUN2SP (no en los de 15 etapas seguidas). Modelo al azar entre seis, nunca el del jugador. Ritmo por distancia:
+  hasta x0,82 si va 50 posiciones por delante y hasta x1,12 si va 25 por detras; sin coche en pantalla y a mas de 45, x0,5. No puntua,
+  no cuenta como adelantamiento y ganarle o perder no cambia el resultado. La fisica del jugador no se toca.
+- No portado: el gesto de derribar 5 objetos (0x202f00 -> 0x60070; esos objetos no existen aqui) y el susto 0x6003D.
+- Datos: `tools/reacciones.py` hace REACC.DAT (31 KB), CHRO.DAT (9 KB) y VOCES.DAT (35 -> 41 muestras, 250 KB en el AICA) con lo que ya
+  lleva un disco de la clasica; 0x22000E y 0x260005 salen de ANIMS.PS2 (ISO). Sin esos ficheros el juego va como la 3.9.27.
+
+Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.27 -> 3.9.28), fps medios y ms de logica y dibujo por cuadro:
+
+| Etapa | fps | CPU, ms |
+| --- | --- | --- |
+| PALM | 39,85 -> 39,69 | 19,25 -> 19,70 |
+| ALPI | 39,83 -> 39,71 | 16,59 -> 17,42 |
+| FORE | 39,82 -> 39,71 | 16,97 -> 17,18 |
+| CLOU | 38,60 -> 38,51 | 20,37 -> 20,66 |
+| INDU | 39,60 -> 39,74 | 19,17 -> 19,16 |
+| GHOS | 39,41 -> 39,58 | 19,99 -> 19,88 |
+| METR | 37,66 -> 37,54 | 23,64 -> 23,94 |
+| IMPE | 39,83 -> 39,88 | 17,82 -> 18,16 |
+| BEAC | 39,87 -> 39,60 | 17,94 -> 18,50 |
+| NIAG | 39,79 -> 39,69 | 17,83 -> 17,90 |
+| LASV | 39,94 -> 39,84 | 20,02 -> 19,58 |
+| PRIN | 39,92 -> 39,95 | 17,16 -> 17,38 |
+
+Probado en Flycast con el piloto: meta y carrera siguiente, OUTRUN2SP, INFARTO y una mision de COAST 2 COAST, sin "Out of memory" ni
+fallos de VRAM. Sin probar en Android ni en la consola.
+
+## Radio en la carrera (clasica 3.9.29, 2026-12-29; DESVIACION pedida)
+
+Pedido del propietario: su dibujo de una autorradio en el HUD para cambiar de cancion mientras se corre. El original no la tiene.
+
+- Cruceta, solo en la cuenta atras y la carrera, sin pausa: arriba / abajo, repertorio (OUTRUN 2, ORIGINAL, REMIX: las tres listas del
+  selector); izquierda / derecha, cancion. El nombre cambia al momento y la musica 0,35 s despues de la ultima pulsacion. Estan todos los
+  temas, tambien los que el selector del menu tiene con candado. En los menus la cruceta sigue igual.
+- La direccion es solo la palanca. Marchas manuales que iban en la cruceta: gatillos R / L en Config A..D y K (en Config A con cambio manual los
+  gatillos dejan de ser pedales: quedan A y B), y A / B en Config I (J, al reves). Con cambio automatico no cambia ningun pedal.
+- `comun/radio.c` (el mismo de RetroCars): panel y letra VQ (28 KB de VRAM, reservados antes de la zona del curso), 212 px de ancho, abajo a la
+  derecha. En INFARTO y los campeonatos (pedido: "tapa mucho la carretera") es invisible hasta tocar la cruceta; entonces sale semitransparente
+  (el panel a 0,6 y las letras enteras) a la izquierda, bajo el mapa, porque abajo a la derecha va el contador de corazones, y se va a los 2 s sin tocarla.
+- Ecualizador: 10 bandas de lo que esta sonando (`musica_niveles`, `comun/musica_niv.h`), leidas del anillo ADPCM en el punto que suena.
+- `musica_cambia` cambia de pista en el hilo lector, sin parar el bucle. El anillo pasa de 1 MB a 992 KB (23 s en vez de 24): sin eso, a la
+  mision 21 de COAST 2 COAST le faltaba RAM para el quinto modelo de rival.
+- El dibujo es del propietario y no va en el repositorio: `tools/radio/radio.png` (en `windows/construye.sh`, RADIO_PNG=ruta). `tools/radio.py`
+  hace RADIO.DAT; sin el fichero, la carrera va sin el dibujo.
+
+Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.28 -> 3.9.29), fps medios y ms de dibujo y logica por cuadro:
+
+| Etapa | fps | CPU, ms |
+| --- | --- | --- |
+| PALM | 39,65 -> 39,67 | 19,49 -> 20,00 |
+| LAKE | 39,86 -> 39,92 | 19,74 -> 20,15 |
+| CAST | 39,89 -> 39,74 | 18,36 -> 18,90 |
+| INDU (desde CAST) | 39,80 -> 39,79 | 20,60 -> 21,63 |
+| INDU | 39,43 -> 39,42 | 19,40 -> 19,88 |
+| TULI | 39,76 -> 39,44 | 18,88 -> 19,72 |
+| CAPE | 39,89 -> 39,82 | 15,71 -> 16,11 |
+
+Probado en Flycast con mando: OutRun, INFARTO, campeonatos, CONTRARRELOJ, OUTRUN2SP y un tipo de mision de cada (0, 1, 2, 3 y 6), pausa,
+REINTENTAR (sigue la cancion de la radio) y marchas manuales. Sin probar en Android ni en la consola.
+
+## Caratula y nombre (clasica 3.9.30, 2026-12-30)
+
+- El disco se llama OUTRUN DC CLASICA (IP.BIN, en ASCII: sin tilde) y lleva en la raiz del track03 `0GDTEX.PVR`, 256x256 ARGB1555 twiddled, del
+  propietario. No va en el repositorio: `windows/construye.sh`, GDTEX=ruta. gdMENU y GDMENU Card Manager la leen del disco.
+- openMenu la busca por numero de producto en su BOX.DAT, no en el disco. El de la clasica es ahora ORC2CDC-C (ORC2CDC-R el de RetroCars): con
+  el mismo numero saldria la misma caratula en las dos. Sin cambios en el motor ni en las partidas guardadas.

@@ -78,5 +78,22 @@ class Gdi(unittest.TestCase):
             self.assertGreater(libre, 0)
 
 
+class Caratula(unittest.TestCase):
+    def test_pon(self):
+        """0GDTEX.PVR llega a la raiz del track03; una que no sea de 256x256 no entra, y sin ella el disco se queda como esta"""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(gdi, 'FIN_GD', gdi.LBA_ALTA + CABEN):
+            D, b, ip = disco(d, 200); o = os.path.join(d, 'c.pvr')
+            self.assertFalse(gdi.pon_caratula(o, D))
+            for lado in (128, 256):
+                with open(o, 'wb') as f: f.write(struct.pack('<4s2I', b'GBIX', 8, 1) + bytes(4) + struct.pack('<4sIIHH', b'PVRT', 131080, 0x100, lado, lado) + bytes(range(256)) * 512)
+                if lado == 128:
+                    with self.assertRaises(SystemExit): gdi.pon_caratula(o, D)
+            self.assertTrue(gdi.pon_caratula(o, D))
+            s = os.path.join(d, 's'); gdi.escribe(s, b, ip, D, informe=lambda *_: None)
+            t = os.path.join(s, 'track03.iso'); e = extension(t, '0GDTEX.PVR')[0]
+            with open(t, 'rb') as f, open(o, 'rb') as g:
+                c = g.read(); f.seek((e - gdi.LBA_ALTA) * SECT); self.assertEqual(f.read(len(c)), c)
+
+
 if __name__ == '__main__':
     unittest.main()

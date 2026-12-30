@@ -1726,6 +1726,12 @@ static void thing_file(const u32 *want, int nw, int number)     /* FINPROP.DAT w
     } }
     o = ordered(&M, at, &T, &blob, &V, &none, 5); put(&o, "XFINPR%02X", number);
 }
+static void pointing(void)                                      /* the girl points at what crosses the sky over a junction (0x40ee30): the converted disc lacks these two (pnd/pnd_react.h) */
+{
+    static const u32 KEY[] = { 0x22000e, 0x260005 }; static const u8 Z[72]; buf H = { 0 }, body = { 0 }, o = { 0 }; int i;
+    for (i = 0; i < N_OF(KEY); i++) movement(KEY[i], &body, &H, 80 + 24 * N_OF(KEY));
+    add(&o, "RBH1", 4); a32(&o, N_OF(KEY)); add(&o, Z, 72); join(&o, &H); join(&o, &body); put(&o, "XCHRO");
+}
 static int by_couple(const void *a, const void *b) { return by_u32(a, b); }
 static void endings(void)
 {
@@ -2046,6 +2052,9 @@ int ps2make_is(const char *image)                               /* whether that 
     if (pread(f, b, 2048, 16 * 2048) == 2048 && !memcmp(b + 1, "CD001", 5) && pread(f, b, 2048, (off_t)r32(b + 158) * 2048) == 2048) ok = memmem(b, 2048, "SLES_539.98", 11) != NULL;
     close(f); return ok;
 }
+/* what later versions of the game ask for besides: a small file of its own, made in a moment, so that a player who has the rest
+   already does not wait for it all again (prepare.sh) */
+int ps2make_more(const char *image, const char *dir) { open_disc(image); endings_start(); pointing(); things_out(dir, "MORE.DAT"); return 0; }
 int ps2make(const char *image, const char *dir, const char *lang, const char *track)
 {
     enum { ROOM = 64 << 20, CARS = 9 }; u8 *const shared = mmap(NULL, ROOM, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); pid_t pid; int state, i, first; size_t at = 0; struct statvfs v;
@@ -2073,8 +2082,9 @@ int ps2make(const char *image, const char *dir, const char *lang, const char *tr
 #ifndef PS2MAKE_IN_GAME                                         /* (pnd/pnd_make.h) */
 int main(int argc, char **argv)
 {
-    if (argc < 3 || argc > 5) { printf("ps2make PS2.iso FOLDER [en|fr|de|it|es [TRACK]]\n"); return 1; }
+    if (argc < 3 || argc > 5) { printf("ps2make PS2.iso FOLDER [en|fr|de|it|es [TRACK] | more]\n"); return 1; }
     if (!ps2make_is(argv[1])) stop("%s is not the European disc of OutRun 2006 Coast 2 Coast (SLES-53998)", argv[1]);
+    if (argc == 4 && !strcmp(argv[3], "more")) return ps2make_more(argv[1], argv[2]);
     return ps2make(argv[1], argv[2], argc > 3 ? argv[3] : "es", argc > 4 ? argv[4] : NULL);
 }
 #endif

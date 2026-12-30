@@ -55,6 +55,7 @@ static const com_t *pend[8];
 static int zona_arma, zona_pend, checkpoint;
 static int vueltas, derr_cuadros, derr_visto, derrapando, com_vuelta, com_l1, com_l2;
 static int reaccion, espera, turno_salto, turno_aterriza, listo;
+static int adel_t, adel_ult = -1;                       /* voces_adelanta: espera y la ultima */
 static int infarto;                                     /* variante 2: sin comentarios del modo OutRun */
 static int acomp = 9;                                   /* la acompanante (work+8 de 489A90): elige la lista de "aire" */
 void voces_modo(int ha) { infarto = ha; }
@@ -108,7 +109,7 @@ void voces_carrera(void)
     cabeza = cola_fin = pend_n = 0;
     zona_arma = zona_pend = checkpoint = 0;
     vueltas = derr_cuadros = derr_visto = derrapando = com_vuelta = com_l1 = com_l2 = 0;
-    reaccion = R_NADA; espera = 0;
+    reaccion = R_NADA; espera = 0; adel_t = 120;
     if (listo) sfx_voz_calla();
 }
 
@@ -129,6 +130,22 @@ void voces_bocina(void)
 {
     if (!listo || infarto) return;
     if (espera <= 0) { sfx_voz(0x163); espera = 90; dbglog(DBG_INFO, "VOCES: bocina, voz 0x163\n"); }
+}
+/* Rev 3.9.28 (pedido: "le faltan reacciones, tanto corazones en los adelantamientos como frases"). DESVIACION: en el modo
+   OutRun el original no dice nada al adelantar; la reaccion es la de la peticion de adelantar del INFARTO (PS2 0x1aab18):
+   el efecto 0x50 en cada coche y una voz de su tabla 0x3efd90. Aqui la voz al azar, sin repetir la ultima, con 5 s de una a
+   otra y solo si no tiene nada que decir (ni reaccion en curso ni comentario en la cola) */
+
+int voces_adelanta(void)
+{
+    static const uint8_t V[5] = { 0xc6, 0xc7, 0xc8, 0xc9, 0xca };
+    int k;
+    if (!listo || infarto) return 0;
+    sfx_voz_se(0x50);
+    if (adel_t > 0 || espera > 0 || reaccion != R_NADA || cola_fin != cabeza) return 0;
+    k = rand() % 5; if (k == adel_ult) k = (k + 1) % 5;
+    adel_ult = k; sfx_voz(V[k]); espera = 90; adel_t = 300;
+    return 1;
 }
 void voces_meta(void) { if (listo) sfx_voz(0x16b); }
 void voces_tiempo_fuera(void) { if (listo) sfx_voz(0x155); }
@@ -183,6 +200,7 @@ void voces_paso(const voces_coche_t *c)
 {
     const com_t *e;
     if (!listo) return;
+    if (adel_t > 0) adel_t--;
     reacciona(c);
     if (infarto) { if (espera > 0) espera--; checkpoint = 0; return; }   /* 488BD0 / 488C90: solo OutRun (y red) */
     /* 488BD0 zona */
