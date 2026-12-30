@@ -1,0 +1,58 @@
+--- a/conv_camp.py
++++ b/conv_camp.py
+@@ -142,6 +142,7 @@
+             for k in (sonido if b == 0xfe else range(b, b + n)):
+                 if k not in usados: usados.append(k)
+     lista = [0x96] + rank + usados
++    cs.INGLES = ['ENGLISHC', 'ENGLISHH', 'ENGLISHJ', 'SPHAM', 'SPRACE']
+     hc = tablas_banco(cs.fichero_paquete(iso, 'SOUND.PS2', '\\SPANISH\\HC.PAK'))[2]
+     en_hc = set(hc[0]) | set(hc[1])
+     bancos = []
+--- a/conv_infarto.py
++++ b/conv_infarto.py
+@@ -280,7 +280,7 @@
+                   os.path.getsize(os.path.join(sal, nom)) >> 10))
+     print('HAMpqq.DAT: %d ficheros' % hechos)
+ 
+-IDIOMA = 4                                              # 0x1f6548: el espanol (SPRACE, FRENCH, GERMAN, ITALIAN, SPANISH)
++IDIOMA = 0 if os.environ.get('OR2_IDIOMA') == 'en' else 4                                              # 0x1f6548: el espanol (SPRACE, FRENCH, GERMAN, ITALIAN, SPANISH)
+ def marcas(u32, par):
+     ta, tb = par(0x1a7c90, 0x1a7c98), par(0x1a7cc0, 0x1a7cc8); assert (ta, tb) == (0x3684d8, 0x3684f0), (hex(ta), hex(tb))
+     a, b = u32(ta + 4 * IDIOMA), u32(tb + 4 * IDIOMA); assert a >> 16 == 0x57 and b >> 16 == 0x57, (hex(a), hex(b))
+@@ -767,7 +767,7 @@
+         o, n = datos_de[pcm]
+         filas.append((struct.pack('<HH4I', i, v, o, n, fr, len(pcm)), mask))
+     off_m = 32; off_t = off_m + 20 * len(filas); off_d = (off_t + 31) & ~31
+-    out = bytearray(b'VOZ1' + struct.pack('<5I', len(filas), off_m, off_t, off_d, off_d + len(blob)) + b'SPANISH\0')
++    out = bytearray(b'VOZ1' + struct.pack('<5I', len(filas), off_m, off_t, off_d, off_d + len(blob)) + (cs.MARCA.encode() or b'SPANISH\0'))
+     out += b''.join(f for f, _ in filas); out += bytes(off_d - len(out)) + blob
+     out += b'VHG1' + struct.pack('<I', len(filas)) + b''.join(struct.pack('<Q', m) for _, m in filas)
+     out += bytes(sum(grupo, [])) + bytes(clase)
+--- a/conv_sonido.py
++++ b/conv_sonido.py
+@@ -90,7 +90,16 @@
+     return h
+ 
+ 
++# OR2_IDIOMA=en: the English voices are not in one folder but in one a mode and girl (the table at 0x3527a0): the races',
++# Heart Attack's, and the three of Coast 2 Coast
++INGLES = ['SPRACE', 'SPHAM', 'ENGLISHJ', 'ENGLISHC', 'ENGLISHH']
++MARCA = 'ENGLISHC' if os.environ.get('OR2_IDIOMA') == 'en' else ''        # the game's own test for English sounds
++
++
+ def fichero_paquete(iso, paquete, nombre):
++    if os.environ.get('OR2_IDIOMA') == 'en' and nombre.startswith('\\SPANISH\\'):
++        hay = {hh for hh, o, s in iso.paquete(paquete)}
++        nombre = next((n for n in ('\\' + d + nombre[8:] for d in INGLES) if hash_nombre(n) in hay), nombre)
+     h = hash_nombre(nombre)
+     for hh, o, s in iso.paquete(paquete):
+         if hh == h:
+@@ -409,7 +418,7 @@
+         blob += datos
+     off_m = 32; off_t = off_m + 20 * len(filas); off_d = (off_t + len(tablas) + 31) & ~31
+     out = bytearray(b'VOZ1' + struct.pack('<5I', len(filas), off_m, off_t, off_d, off_d + len(blob)) +
+-                    idioma.encode()[:8].ljust(8, b'\0'))
++                    (MARCA or idioma).encode()[:8].ljust(8, b'\0'))
+     out += b''.join(filas) + tablas
+     out += bytes(off_d - len(out)) + blob
+     with open(os.path.join(sal, nombre), 'wb') as fh:

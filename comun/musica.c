@@ -21,8 +21,18 @@ static int t_arranca;
 static uint32_t lba0, tam, pos;
 static snd_stream_hnd_t hs = SND_STREAM_INVALID;
 static kthread_t *hilo;
-static int volumen = 255, adpcm;                            /* musica_nivel: el de la opcion de musica */
+static int volumen = 255, adpcm;                            /* (adpcm: 1 Yamaha, 3 el de la PS2) musica_nivel: el de la opcion de musica */
 static mutex_t m_poll = MUTEX_INITIALIZER;                   /* snd_stream_poll desde el bucle o desde el lector */
+#ifdef PND
+void snd_stream_start_ps2(snd_stream_hnd_t h, uint32_t frec);
+static uint8_t trenza[TROZO];                                /* la PS2 alterna 8 KB de cada lado: aqui, un bloque de 16 bytes de cada uno */
+static void trenzar(uint32_t n)
+{
+    uint32_t i;
+    memcpy(trenza, lectura, n);
+    for (i = 0; i < n; i += 16) memcpy(lectura + (i & ~0x3fffu) + 2 * (i & 0x1ff0) + (i >> 13 & 1) * 16, trenza + i, 16);
+}
+#endif
 #ifdef DIAG_SND
 /* prueba (-DDIAG_SND): las ordenes de la musica, el anillo sin datos y los huecos entre llamadas a musica_poll */
 #define DGM(...) dbglog(DBG_INFO, "DIAGMUS %u ms " __VA_ARGS__)
@@ -59,6 +69,9 @@ static void *lector(void *arg)
             if (pos + n > tam) n = (tam - pos + 2047) & ~2047u;
             if (gd_lee(lba0 + pos / 2048, n / 2048, lectura)) { thd_sleep(50); continue; }
             if (pos + n > tam) n = tam - pos;
+#ifdef PND
+            if (adpcm == 3) trenzar(n);
+#endif
             for (i = 0; i < n; ) {                              /* al anillo (puede dar la vuelta) */
                 uint32_t o = (escrito + i) % ANILLO, k = n - i;
                 if (k > ANILLO - o) k = ANILLO - o;
@@ -111,10 +124,15 @@ int musica_pon(int n)
     musica_para();
     una = 0; leida = 0;
     thd_sleep(30);
+#ifdef PND
+    if (pnd_musica(n, &lba0, &tam)) { sprintf(nom, "%02d.ps2", n); adpcm = 3; } else
+#endif
+    {
     sprintf(nom, "MUS%d.ADP", n); adpcm = 1;                     /* ADPCM de Yamaha a 44,1 kHz o, si no, PCM */
     if (gd_busca(nom, &lba0, &tam)) {
         sprintf(nom, "MUS%d.PCM", n); adpcm = 0;
         if (gd_busca(nom, &lba0, &tam)) return -1;
+    }
     }
     dbglog(DBG_INFO, "musica: %s (%u KB)\n", nom, (unsigned)(tam >> 10));
     DGM("pon %s\n", DGT, nom);
@@ -128,6 +146,9 @@ static void empieza(void)
 {
     /* 44,1 kHz como el original: SOUNDCD.IRX (0x1640..0x1650) pone el pitch 0xEB3 (44100 / 48000 x 0x1000) a las
        dos voces del flujo de musica; a 48 kHz sonaba un 8,8 % acelerada */
+#ifdef PND
+    if (adpcm == 3) snd_stream_start_ps2(hs, MUS_FREC); else
+#endif
     if (adpcm) snd_stream_start_adpcm(hs, MUS_FREC, 1);   /* (MUS_FREC: 18000 en el disco de CD-R, con la musica remuestreada) */
     else snd_stream_start(hs, 44100, 1);
     snd_stream_volume(hs, volumen);

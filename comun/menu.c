@@ -122,6 +122,9 @@ static const uint8_t *mnu2; static int n_txt;
 static int f_w, f_h, f_pri, f_n, f_esp, f_ker; static const int8_t *f_met, *f_inter;
 static const uint8_t *t_modelo; static const int16_t *t_desbloq, *t_colbit; static const int8_t *t_colini;
 static uint32_t col_tarjeta = 0x2c3650;
+#ifdef PND
+static int opc_idi[2];                                      /* OPCIONES: the languages chosen there, set when leaving */
+#endif
 static const uint8_t *prg;                                  /* bloque PRG1 de MNU2 (conv_menu.py progreso) */
 
 static const uint8_t *txt(int id, int *n)
@@ -504,7 +507,7 @@ static int vmu_guarda(void)
 /* la entrada de nombre de OUTRUN2SP (demo/nombre.c): la licencia activa (el nombre +0, el coche +0x1C) y el guardado
    (estados 7..0xB: los rankings 0x106288 / 0x1063d8 y la licencia 0x1a67e0 / 0x1a6840, aqui un solo fichero) */
 const uint8_t *menu_licencia(void) { return activa(); }
-int menu_guarda_vmu(void) { return vmu_guarda(); }
+int menu_guarda_vmu(void) { return vmu_guarda(); }   int menu_sin_guardar(void) { return activa() && (activa()[0x3f4] & 2); }
 
 /* ---------------------------------------------------------------- tramos */
 typedef struct { int u; float c; int ini, fin, modo; } anim_t;
@@ -543,6 +546,9 @@ extern int or_programa_lanza(void);                        /* demo/main.c: caden
 static int lic_bit(int b);
 /* el nombre ENTIRETY de la licencia (el truco del editor, 447360): desbloquea OUTRUNNERS */
 static int lic_entirety(const uint8_t *p) { return p && !memcmp(p, "ENTIRETY", 8); }
+#ifdef PND
+int menu_nombre_es(const char *n) { const uint8_t *p = activa(); return p && !memcmp(p, n, strlen(n) + 1); }
+#endif
 /* OUTRUNNERS (DESVIACION pedida): comprado en el Salon o el nombre ENTIRETY de la licencia. Ya no hay define
    provisional: la entrada esta cerrada hasta la compra. */
 static int menu_or_ok(void)
@@ -631,14 +637,25 @@ static void menu_sin_multi(void)
        titulo y la descripcion de OUTRUNNERS son las de MULTIPLAYER redibujadas (tools/menu_rotulo: el sprite de la
        etiqueta 100, el del titulo 110 y el de la descripcion 107 llevan "OUTRUNNERS" y su texto), asi que el sitio 2
        toma ese arte: se anima con el carrusel como las demas opciones. */
+#ifdef PND                                                      /* (four entries: OUTRUNNERS is a Dreamcast program) */
+    for (i = 1; i < N_OPC; i++) {
+        const int last = i == N_OPC - 1;
+        R_(lab[i], last ? -1 : lab[i + 1], 0, 0, -1, 0, 0); R_(des[i], last ? -1 : des[i + 1], 0, !last, -1, 0, 0); R_(tit[i], last ? -1 : tit[i + 1], 0, !last, -1, 0, 0);
+    }
+#else
     R_(lab[1], lab[2], 0, 0, -1, 0, 0);                     /* sitio 1: OUTRUN2SP */
     R_(lab[2], lab[1], 0, 0, -1, 0, 0);                     /* sitio 2: OUTRUNNERS */
     R_(des[1], des[2], 0, 1, -1, 0, 0); R_(tit[1], tit[2], 0, 1, -1, 0, 0);
     R_(des[2], des[1], 0, 1, -1, 0, 0); R_(tit[2], tit[1], 0, 1, -1, 0, 0);
+#endif
     R_(pto, -1, 1, 0, -1, xp - 2, xp + 2);                  /* el punto del sitio 4 */
     R_(sep, -1, 2, 0, lab[N_OPC - 1], 0, 20);               /* el separador delante del rotulo del sitio 4 (7..11 px) */
 #undef R_
+#ifdef PND
+    n_menu = N_OPC - 1;
+#else
     n_menu = N_OPC;
+#endif
     dbglog(DBG_INFO, "menu: menu principal con OUTRUNNERS en el sitio 2 (rotulos %d..%d, separador %d, puntos %d)\n", lab[0], lab[N_OPC - 1], sep, pto);
     return;
 mal:
@@ -1037,6 +1054,9 @@ static void entra(int p, int atras)
         a_sel = a_ed;
         break;
     case P_OPCIONES:
+#ifdef PND
+        opc_idi[0] = pnd_idioma(0); opc_idi[1] = pnd_idioma(1);
+#endif
         e_item = 0; a_barra.u = us[U_OPC_BARRA]; an_tramo(&a_barra, "ENTRA"); a_sel = a_barra;
         break;
     }
@@ -1188,7 +1208,7 @@ static int lic_b(int off, int n)
 #endif
     return v < n ? v : 0;
 }
-int menu_formato(void) { return lic_b(0xe8, 2); }
+int menu_formato(void) { return 0; /* lic_b(0xe8, 2): en la MiSTer, siempre 4:3 */ }
 int menu_fantasmas(void) { return !lic_b(0xe9, 2); }
 int menu_disposicion(void) { return lic_b(0xea, 11); }
 /* +EB: la fila de la velocidad de la direccion (0x1b4154: 0x3F8800 + 0x18 x +EB en la carrera); 4 de fabrica */
@@ -1361,13 +1381,27 @@ static int pz_frontal;                                      /* rama config: vent
 #define OPC_FILA_DY 113
 static void pz_frontal_abre(int config);
 static void pz_frontal_paso(unsigned n);
+#ifdef PND
+#define OPC_PASO (pnd_idiomas() ? 36 : 40)
+#define OPC_FILAS (pnd_idiomas() ? 7 : 5)
+#else
+#define OPC_PASO 40
+#define OPC_FILAS 5
+#endif
 static void opc_control(unsigned n)
 {
     static const int OFF[3] = { 0xd8, 0xdc, 0xe0 }, MAXV[3] = { 3, 2, 5 };
     uint8_t *p = activa(); int v;
     if (pz_frontal) { pz_frontal_paso(n); return; }
     if (n & CONT_DPAD_UP && e_item > 0) { e_item--; an_tramo(&a_barra, "ENTRA"); sfx_menu(SFX_CURSOR); }
-    else if (n & CONT_DPAD_DOWN && e_item < 4) { e_item++; an_tramo(&a_barra, "ENTRA"); sfx_menu(SFX_CURSOR); }
+    else if (n & CONT_DPAD_DOWN && e_item < OPC_FILAS - 1) { e_item++; an_tramo(&a_barra, "ENTRA"); sfx_menu(SFX_CURSOR); }
+#ifdef PND
+    else if (e_item > 4 && n & (CONT_DPAD_LEFT | CONT_DPAD_RIGHT | CONT_A | CONT_START)) {
+        const int d = n & CONT_DPAD_RIGHT ? 1 : n & CONT_DPAD_LEFT ? -1 : 0;
+        for (v = opc_idi[e_item - 5] + d; v >= 0 && v < 5 && !(pnd_idioma_hay(e_item - 5) >> v & 1); v += d) ;
+        if (d && v >= 0 && v < 5) { opc_idi[e_item - 5] = v; sfx_menu(SFX_CURSOR); }
+    }
+#endif
     else if (e_item >= 3 && n & (CONT_A | CONT_START)) {   /* CONFIGURACION / CONTROLES: las ventanas de la pausa */
         if (!p || !cargada[V_PAUSA]) { bloqueado(); return; }
         pz_frontal_abre(e_item == 3); sfx_menu(SFX_ACEPTA);
@@ -1378,6 +1412,9 @@ static void opc_control(unsigned n)
         if (v >= 0 && v < MAXV[e_item]) { p32(p, OFF[e_item], v); p[0x3f4] |= 2; sfx_menu(SFX_CURSOR); }
     } else if (n & CONT_B) {                                /* 4D76F0: se aplican y se guardan al salir */
         if (p && (p[0x3f4] & 2)) vmu_guarda();
+#ifdef PND
+        pnd_idioma_pon(opc_idi[0], opc_idi[1]);
+#endif
         sale(P_MENU, 0);
     }
 }
@@ -1412,6 +1449,9 @@ static void control(unsigned n)
             int c = pant == P_MENU ? opc_menu(c_menu) : c_modo;   /* (la opcion del original) */
             GANCHO(pant, 1, c);
             if (pant == P_MENU) {                           /* SINGLE PLAYER, OUTRUN2SP, OUTRUNNERS, RANKINGS, OPTIONS */
+#ifdef PND
+                const int c_menu_ = c_menu, c_menu = n_menu < N_OPC && c_menu_ >= 2 ? c_menu_ + 1 : c_menu_;
+#endif
                 if (c_menu == 0) { sp_sel = 0; sale(P_MODO, 1); }
                 else if (c_menu == 1) {                     /* OUTRUN2SP (0x23aba0): el frontal de recreativa (fsp.c) */
                     sp_sel = 1; sfx_menu(SFX_ACEPTA); menu_libera_todo();
@@ -1651,6 +1691,21 @@ static int nota_grupo(const uint8_t *p, int g)
     s = s / d - 1;
     return s > -1 ? s : 7;
 }
+#ifdef PND
+int menu_premio(void)                                       /* (licencia +0x11c: las ya vistas) */
+{
+    const uint8_t *p = activa(); int g, n, s = 0, fila = -1;
+    if (!p || !prg) return -1;
+    for (g = 0; g < 7; g++) if ((n = nota_grupo(p, g)) != 7) { s += n + 1; if (n >= 4) fila = g; }
+    if (s / 7 - 1 == 6) fila = 8;
+    return fila >= 0 && !(l32(p, 0x11c) >> fila & 1) ? fila : -1;
+}
+void menu_premio_visto(int fila)
+{
+    uint8_t *p = activa();
+    if (p) { p32(p, 0x11c, l32(p, 0x11c) | 1 << fila); p[0x3f4] |= 2; }
+}
+#endif
 /* 0x1a17e8: porcentaje = suma de los pesos (10, 20, 30, 40, 60, 80, 100; 0 sin nota) de los 7 grupos / 7 */
 static float progreso(const uint8_t *p)
 {
@@ -3321,16 +3376,27 @@ void menu_dibuja(void)
     case P_OPCIONES: {                                      /* 4D60C0: valor de cada opcion con flechas */
         static const int PRI[3] = { 3, 6, 8 }, ROT[3] = { 0x2b, -1, 0x2a };
         const uint8_t *p = activa(); int i; float al = a_ent * a_sal;
-        hudd_dibuja(md, us[U_OPC_BARRA], (int)a_barra.c, 0, -80 + 40 * e_item, al, 3, 0);
+        hudd_dibuja(md, us[U_OPC_BARRA], (int)a_barra.c, 0, -80 + OPC_PASO * e_item, al, 3, 0);
         for (i = 0; i < 3; i++) {
-            int v = p ? l32(p, 0xd8 + 4 * i) : (i == 0 ? 2 : 0); float y = 160 + 40 * i;
+            int v = p ? l32(p, 0xd8 + 4 * i) : (i == 0 ? 2 : 0); float y = 160 + OPC_PASO * i;
             if (ROT[i] >= 0) texto_id(ROT[i], 190, y, 9, al, 4, col_tarjeta);
             texto_c("<", 360, y, 12, al, 4, col_tarjeta); texto_c(">", 520, y, 12, al, 4, col_tarjeta);
             texto_id(PRI[i] + v, 440, y, 12, al, 4, i == e_item ? 0x202020 : col_tarjeta);
         }
+#ifdef PND
+        for (i = 0; i < 2 && pnd_idiomas() && !pz_frontal; i++) {
+            static const char *const ROTULO[5][2] = { { "Text", "Voices" }, { "Textes", "Voix" }, { "Texte", "Stimmen" }, { "Testi", "Voci" }, { "Textos", "Voces" } };
+            static const char *const NOMBRE[5] = { "English", "Francais", "Deutsch", "Italiano", "Espanol" };   /* (the disc's MENU.DAT has not the texts nor the letters) */
+            static const uint8_t ID[5] = { 0xd, 0xe, 0x10, 0xf, 0x11 }; const float y = 160 + OPC_PASO * (5 + i); int k;
+            const uint32_t col = i + 5 == e_item ? 0x202020 : col_tarjeta;
+            texto_c(ROTULO[pnd_idioma(0)][i], 190, y, 9, al, 4, col_tarjeta);
+            texto_c("<", 360, y, 12, al, 4, col_tarjeta); texto_c(">", 520, y, 12, al, 4, col_tarjeta);
+            if (txt(ID[opc_idi[i]], &k), k) texto_id(ID[opc_idi[i]], 440, y, 12, al, 4, col); else texto_c(NOMBRE[opc_idi[i]], 440, y, 12, al, 4, col);
+        }
+#endif
         if (cargada[V_PAUSA]) {                             /* (rama config) CONFIGURACION y CONTROLES: los rotulos de
                                                                la lista de la pausa (0x2C00EE cuadros 0 y 1) */
-            for (i = 0; i < 2; i++) hudd_dibuja(md, us[U_P_FILA], i, OPC_FILA_DX, OPC_FILA_DY + 40 * i, al, 4, 0);
+            for (i = 0; i < 2; i++) hudd_dibuja(md, us[U_P_FILA], i, OPC_FILA_DX, OPC_FILA_DY + OPC_PASO * (3 + i) - 120, al, 4, 0);
             if (pz_frontal) menu_pausa_dibuja();
         }
         break; }
@@ -3422,7 +3488,7 @@ static void pz_pon(const pz_fila_t *f, int v)
 static void pz_config_abre(void)
 {
     int i; pz_nf = 0;
-    for (i = 0; i < 6; i++) if (!pz_carrera || (i != 2 && i != 4)) pz_filas[pz_nf++] = i;
+    for (i = 0; i < 6; i++) if (i != 1 && (!pz_carrera || (i != 2 && i != 4))) pz_filas[pz_nf++] = i;     /* sin FORMATO PANTALLA (1) */
     pz_estado = PZ_CONFIG; pz_cf = 0;
 }
 /* POSICION DE LA PANTALLA: el desplazamiento de la imagen en los registros de la salida de video de la DC (VO_STARTX

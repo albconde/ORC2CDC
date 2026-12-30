@@ -1,0 +1,15 @@
+--- a/conv_union.py
++++ b/conv_union.py
+@@ -755,7 +755,11 @@
+         porclave = {r[0]: r for r in regs}; _, ti, ui, hi, hd = porclave[k]
+         if hi < 0 and hd < 0: return ('META', ti, ui)
+         kt = lambda h: tipo(porclave[h][1]) if h >= 0 else 0x42
+-        idr = u32(E, u32(E, base2 + 4 * ui) + (0x10 if especial else 4))
++        du = u32(E, base2 + 4 * ui)
++        # los cursos del reves de la Contrarreloj empiezan en una etapa final: el +4 de su union es el escenario de la meta, sin
++        # carretera hacia la siguiente. El original (44CF00: special tambien en la Contrarreloj, 48B310) toma ahi el +0x10
++        meta = not cadena(E, u32(E, du + 0x0c)).endswith('coli_BK_PALM_bin')
++        idr = u32(E, du + (0x10 if especial or meta else 4))
+         return ('LRBK' if especial else 'BIF', ti, kt(hi), kt(hd), nombre_recurso(A, idr))
+     fich = {}; colmeta = {}
+     o2 = arbol(A, 0)

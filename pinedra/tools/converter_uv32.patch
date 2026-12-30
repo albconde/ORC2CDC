@@ -1,0 +1,11 @@
+--- a/ps2/vif.py
++++ b/ps2/vif.py
+@@ -79,6 +79,8 @@
+     import numpy as np
+     res=[]
+     for t,a in pk.get('orden',[]):
++        # un V4-32 que no es un GIFtag (un vector con 0x8000 | vertices en su primera palabra) son las UV de la tira en 32 bits
++        if t==0x6c and not (len(a)==1 and int(a.view('<u4')[0,0])>>15==1): t,a=0x64,a.view('<i4')[:,:2]
+         if t==0x6c or not res: res.append({})
+         r=res[-1]
+         if t in r and t not in (0x6c,0x68) and a is not None and r[t] is not None and 0x68 in r \

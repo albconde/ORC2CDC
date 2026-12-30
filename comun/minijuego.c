@@ -52,6 +52,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "minijuego.h"
+#include "campeonato.h"
 #include "haobj.h"
 
 void (*mj_mundo)(float sec, float lat, float dx, float p[3]);
@@ -304,6 +305,9 @@ static void prepara6(int pet, int rnd)
     o0 = Q->cl6 == 3 ? 4 : 3; o1 = Q->cl6 == 5 ? 4 : 5;   /* (las otras dos; con el 5 al reves que 0x2a3bd0: da igual, rand & 1) */
     for (i = 0; i < Q->n6c; i++) Q->c6[i] = (int8_t)(rnd15() < 16384 ? Q->cl6 : rand() & 1 ? o0 : o1);
     if (Q->nb && Q->b[0].n) { Q->b[0].buena = (uint8_t)(rand() % Q->b[0].n); memset(Q->b[0].sim, 0xff, sizeof Q->b[0].sim); }
+#ifdef PND
+    if (!camp_listas())
+#endif
     if (camp_trafpet) {                                 /* 0x1f20e8(+0x10): el trafico con los modelos +0x64 (o 0x104) */
         camp_trafpet_t r; int16_t m64 = (int16_t)u16_(e + 4);
         for (i = 0; i < 7; i++) r.modelo[i] = m64 != -1 ? m64 : 0x104;
@@ -315,17 +319,20 @@ static void prepara6(int pet, int rnd)
    HA_CAMP | indice + 1 | el modelo del juego << 8 | la clase - 2 << 16); 0x22d0a0 cuenta los de la clase pedida */
 int mj_coche(int *sec, int *carril, int *marca)
 {
-    mj_t *const Q = M; const uint8_t *e; int c, mo;
+    mj_t *const Q = M; const uint8_t *e; int c, mo, near_ = 5, far_ = 40;
 #ifdef DIAG_SIN_MJ6
     return 0;                                           /* (medida: el 16/6 sin sus coches) */
 #endif
     if (!M || Q->pet < 0 || Q->sub != 6 || !Q->c6p || Q->nx6 >= Q->n6c || Q->ant < 1 || Q->ant > 4) return 0;
+#ifdef PND
+    near_ = camp_listas() ? 30 : 5; far_ = camp_listas() ? 100 : 40;
+#endif
     for (;;) {
         e = Q->c6p + 4 * Q->nx6;
         *sec = Q->ini6 + (int16_t)u16_(e); *carril = (int8_t)e[2];
-        if (*sec >= Q->js + 5 || ++Q->nx6 >= Q->n6c) break;
+        if (*sec >= Q->js + near_ || ++Q->nx6 >= Q->n6c) break;
     }
-    if (Q->nx6 >= Q->n6c || *sec - Q->js > 40) return 0;
+    if (Q->nx6 >= Q->n6c || *sec - Q->js > far_) return 0;
     c = Q->c6[Q->nx6];
     if (c == Q->cl6) Q->cuenta++;                       /* 0x22d278: +0x7a + 1 */
     mo = c == Q->cl6 ? Q->m3[rand() % 3] : Q->m3[3 + rand() % 7];   /* 0x415500 / 0x415510 (SIMPLIFICADO: al azar, sin 0x415530) */

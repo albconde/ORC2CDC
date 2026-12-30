@@ -20,6 +20,9 @@ typedef struct {
 } hud_estado_t;
 int hud_carga(const char *fich, int modelo);            /* 0 bien; modelo = indice de tacometro (6 = Testarossa) */
 void hud_dibuja(const hud_estado_t *e);                  /* dentro de la lista TR */
+#ifdef PND
+void hud_aviso_en(const char *nombre, int cuadro, float dx, float dy, float s);
+#endif
 void hud_aviso(const char *nombre, int cuadro, float alfa);   /* despues de hud_dibuja */
 /* cifras de la fuente de un uso (p. ej. "CRONO" = estilo 0xA) en (x, y) de la pantalla de 640x480, con el color rgb */
 void hud_cifras(const char *uso, const char *txt, float x, float y, uint32_t rgb);

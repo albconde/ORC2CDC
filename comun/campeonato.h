@@ -31,6 +31,12 @@ typedef struct {
     float xyz[3], fx, fz;   /* (tipos 20 / 21) la posicion del coche (car+0x14) y su direccion en xz                     */
     int   foto;             /* (tipo 24) se pulsa el disparo de la camara en este paso (0x1b4548)                     */
     int   bocina;           /* (tipo 22) el boton de la bocina pisado (0x1b4518)                                      */
+#ifdef PND
+    int   ultima;           /* the last stage of the course (+0x144)                                          */
+    int   sec_union;        /* its section in the junction (car+0x260)                                        */
+    int   derrapando;       /* car+0xD36 > 0                                                                  */
+    float kmh_v;            /* car+0x1C4 as km/h of its model (0x22c3a0)                                      */
+#endif
 } camp_coche_t;
 
 /* al empezar la carrera: fila (46C520: 1 OutRun2 SP, 0 OutRun 2, 2 mixto), forzada (cfg1: se sale de una etapa del
@@ -40,6 +46,10 @@ void camp_libera(void);
 int  camp_activo(void);
 int  camp_tipo(int grupo, int nodo);        /* tipo de la etapa del registro nodo del arbol del grupo (0 SP, 1 OR2, 2 MIX) */
 void camp_etapa(int tipo);                  /* 0x22ac00: la etapa nueva (tipo de su descriptor, 0..59) */
+#ifdef PND
+void camp_meta(void);                       /* 0x22c130: the goal */
+void camp_repite(void);                     /* 0x22c1d0: another lap of a stage started from the map */
+#endif
 void camp_fin_etapa(void);                  /* 0x1cec50 en 0x22c000: etapa terminada (su nota a la licencia) */
 void camp_paso(const camp_coche_t *c);      /* 0x22a048, un paso de logica */
 /* graba la nota de la etapa: tipo de etapa, lista y nota (0..6); 1 si mejora (0x22edd8) */
@@ -71,6 +81,9 @@ int  camp_zona(float *lo, float *hi, int *s0, int *s1);       /* 'CLS1' de CAMP.
 int  camp_rotulo(int *texto, int *marco, int *cuadro);
 uint32_t camp_tinte(void);
 int  camp_filas(int32_t *v);                /* corazones de cada nivel hasta el actual; devuelve el ultimo indice */
+#ifdef PND
+int  camp_notas(uint8_t *g, int *media, int *chica, int *una);   /* the grades (0-6) of the stages so far, how many; their mean, whose championship, 1: a single stage */
+#endif
 int  camp_corazones(void);                  /* el contador (+0x1fe8) */
 int  camp_total(void);                      /* +0x1fe4 */
 /* (tipo 11) las plazas del trafico en cada paso (antes de camp_paso): marca los coches de la peticion (HA_CAMP) y cuenta
@@ -102,4 +115,18 @@ typedef struct { int16_t modelo[7]; int tope, lod; uint32_t marca; } camp_trafpe
 extern void (*camp_trafpet)(const camp_trafpet_t *r);
 /* (tipo 13) el siguiente coche de la comida (como camp_coche14) */
 int  camp_coche13(int *sec, int *carril, int *marca);
+#ifdef PND
+/* The cars the PS2 places by hand in each request (0x22d0a0), from CAMPCARS.DAT (tools/camp_cars.py) in the game's folder.
+   Without that file camp_listas() is 0 and the traffic stays as in the Dreamcast version. */
+typedef struct {
+    int n, follow, mark, truck2;                /* cars to open now (2: a pair); follow: ds sections after the last car ahead */
+    struct { int sec, ds, lane, kind; } c[2];
+} camp_row_t;
+int   camp_listas(void);
+int   camp_row(camp_row_t *r, int room);        /* the next cars of the list to open with room free slots; 0 none */
+int   camp_no_traffic(void);                    /* the request keeps the ordinary traffic off the road (+0x68) */
+int   camp_clear(void);                         /* once: 1 every car fades out (4FB020), 2 the request's cars (4FC310) */
+int   camp_released(void);                      /* 0: the request's cars still wait at their places (+7640) */
+float camp_speed(int slot);                     /* the request's constant speed for that slot (speed record units); 0 none */
+#endif
 #endif

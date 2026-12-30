@@ -61,6 +61,9 @@ static int n_millas, n_preg, n_elige, n_go;             /* cuadros de cada escen
 static hud_dat_t *fm;                                   /* FINC2C.DAT con una mision de COAST 2 COAST */
 static int mis_on, mis_seg;                             /* variante 6; 4959E0 (2B004F) */
 
+#ifdef PND
+void fin_millas(int m) { m_etapa += (uint32_t)m; }     /* 0x1f41c0 */
+#endif
 void fin_carrera_empieza(int consola) { rebufo_e78 = 0; if (consola) millas = m_etapa = 0; }
 void fin_rebufo(int n) { rebufo_e78 += (uint32_t)n; }
 
@@ -105,11 +108,21 @@ void fin_entra(int c, const fin_carrera_t *k)
     f_ram = NULL; f_cap = 0;
     /* 4EF550 (PS2 0x1f3e90) con la variante */
     millas = 0;
+#ifdef PND
+    if (k->record) {                                    /* 0x1f3f2c: 0x62a240 by mode, and three or four times the usual part */
+        millas += k->variante == 9 ? 100 : k->variante == 1 || k->variante == 2 || k->variante == 7 ? 1000 : 0;
+        if (k->variante == 1 || k->variante == 9) millas += (uint32_t)(k->puntos / 1000);
+        else if (k->variante == 2) millas += (uint32_t)(int32_t)((float)k->corazones / 10000.0f / 2.5f);
+    } else
+#endif
     if (k->variante == 1 || k->variante == 9) millas += (uint32_t)(k->puntos / 3000);   /* 0x1f4018: div 0xBB8 */
     else if (k->variante == 2) millas += (uint32_t)(int32_t)((float)k->corazones / 10000.0f / 10.0f);   /* 0x1f4034 */
     else if (k->variante == 6 && k->mis_meta) {          /* 4EF550 con 44FF10: 84B900[496510] - 84B900[495890], >= 0 */
         int d = k->mis_millas_nota - k->mis_millas_ant; if (d > 0) millas += (uint32_t)d; }
     millas += m_etapa;
+#ifdef PND
+    if (k->variante != 5)                               /* 0x1f40a0: not in the championships */
+#endif
     millas += rebufo_e78 / 60 * 5;                      /* 0x1f40b0 (fuera de red) */
     rebufo_e78 = 0;
     como = c; fase = 34; t_fase = 0; t_temp = M34_CUADROS; rodando = 0;
@@ -534,7 +547,7 @@ int fin_activo(void) { return fase >= 0; }
 #define TB_ALTO 38                                      /* 0x1a0770: addiu 0x26 */
 static const char TB_CH[] = "0123456789'\"% ";          /* tools/conv_fin.py TABLA_CH: cuadros de T_CH */
 static struct {
-    hud_dat_t *h; fin_tabla_t d; int on, cnt, sup, panel;
+    hud_dat_t *h; fin_tabla_t d; int on, cnt, sup, panel, suena;    /* suena: la fila que se llena + 1 */
     int u_mejor, quitado;                               /* solo: T_MEJOR (2B0063, [0x577c78]) y el paso 3 (0x114eb0) */
     int u_fila, u_e[15], u_nombre, u_panel, u_b0, u_b1, u_ch, nombre[15], s_b1; float b1_w, b1_h;
     float x, v, w;                                      /* 0x577ce0.. / 0x577cf0..: deslizamiento (x, ancho, v) */
@@ -587,13 +600,17 @@ static void desliza(float destino, float umbral)        /* 0x19fb08 */
     if (TB.v > -1 && TB.v < 1 && TB.x > destino - 1 && TB.x < destino + 1) { TB.x = destino; TB.v = 0; }
 }
 
+static void efecto(int id) { if (sfx_ps2) sfx_ps2(id); }
 void fin_tabla_paso(void)
 {
     if (!TB.on) return;
-    if (TB.d.solo) { TB.cnt++; return; }                /* sin panel ni deslizamiento */
+    if (TB.d.solo) { if (++TB.cnt == 0x47) efecto(0xb0); return; }   /* sin panel ni deslizamiento */
     if (!TB.panel) {
-        TB.cnt++;
-        if (TB.cnt > (TB.sup + 1) * TB_FILA_CUADROS) { TB.panel = 1; hudd_sube_uso(TB.h, TB.u_panel); }
+        int f = ++TB.cnt / TB_FILA_CUADROS;
+        if (f > TB.sup) f = TB.sup;
+        f = f < TB.d.n && TB.cnt < TB_FILA_CUADROS * f + (TB.d.ok[f] ? TB_FILA_CUADROS : (int)(TB_FILA_CUADROS * TB.d.avance)) ? f + 1 : 0;
+        if (f != TB.suena) { if (TB.suena) efecto(0x80ad); if (f) efecto(0xad); TB.suena = f; }   /* 0x1a0904: la barra */
+        if (TB.cnt > (TB.sup + 1) * TB_FILA_CUADROS) { TB.panel = 1; hudd_sube_uso(TB.h, TB.u_panel); efecto(0xb0); }
     } else if (TB.d.variante == 1) desliza(358, 408);  /* 0x19eb38.. */
     else desliza(338, 388);                            /* 0x19ec14.. */
 }
@@ -675,5 +692,6 @@ void fin_tabla_quita(void) { TB.quitado = 1; }     /* 0x19ea24: 0x114eb0(h) */
 void fin_tabla_sale(void)
 {
     if (TB.h) { pvr_wait_ready(); hudd_cierra(TB.h); }
-    TB.h = NULL; TB.on = 0;
+    if (TB.suena) efecto(0x80ad);
+    TB.h = NULL; TB.on = TB.suena = 0;
 }

@@ -1,0 +1,7 @@
+/src
+/kos/
+/inc/
+/obj/
+/build/
+__pycache__/
+!/tools/extras/*.bin

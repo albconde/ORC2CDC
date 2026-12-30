@@ -248,7 +248,10 @@ static inline int sig_pano_es(int32_t nd) { int i; for (i = 0; i < sig_pano_n; i
 static int sig_cup_n; static int32_t sig_cup[SIG_PANO_MAX];
 static inline int sig_cup_es(int32_t nd) { int i; for (i = 0; i < sig_cup_n; i++) if (sig_cup[i] == nd) return 1; return 0; }
 #define SIG_CUP(mo, m) (sig_cup_n && (m)->nodo >= 0 && sig_cup_es((m)->nodo))
-#define DETRAS_PLANO(mo, m) ((DETRAS_X(mo, m) - sig_ent[0]) * sig_ent[2] + (DETRAS_Z(mo, m) - sig_ent[1]) * sig_ent[3] < -DETRAS_MARGEN)
+#define DETRAS_TIRA(mo, m) ((DETRAS_X(mo, m) - sig_ent[0]) * sig_ent[2] + (DETRAS_Z(mo, m) - sig_ent[1]) * sig_ent[3] < -DETRAS_MARGEN)
+/* un nodo de edificio (hasta DETRAS_ENTERO m de radio) con el centro por delante del corte sale entero: tira a tira le faltaba una cara (SEG01 nodo 1102) */
+#define DETRAS_ENTERO 100.0f
+#define DETRAS_PLANO(mo, m) (DETRAS_TIRA(mo, m) && detras_nodo(mo, (m)->nodo))
 #define DETRAS_CRECE(mo, m) (((mo)->nubes && ((mo)->nubes[(uint32_t)((m) - (mo)->mallas) >> 5] >> ((uint32_t)((m) - (mo)->mallas) & 31) & 1)) || ((m)->nodo >= 0 && (uint32_t)(m)->nodo < (mo)->nnodos && (mo)->nodos[(m)->nodo].r > SIG_CUPULA_R))
 #define DETRAS_ENTRADA(mo, m) ((mo) == &sig && ((sig_antes && (DETRAS_PLANO(mo, m) || SIG_PANO(mo, m) || SIG_CUP(mo, m))) || (sig_crece && DETRAS_CRECE(mo, m))))
 #define AGUA_NODO (-258)                                         /* lista 3, grupo 2: el plano del agua (agua_dibuja) */
@@ -277,12 +280,34 @@ typedef struct { float cx, cy, cz, r; uint32_t fl; int32_t cartel; uint32_t rell
    antes: tapados o mas pequenos. Va por la gracia de la PVS si la racha de la tabla es corta. -DPVS_ADELANTO=0: lo de
    antes (sin la mascara ni su RAM) */
 #ifndef PVS_ADELANTO
+#ifdef PND                                                      /* the masks of the next 400 m too, 3 sections apart (no run is
+                                                                   shorter): what the table takes for hidden a little too long
+                                                                   is there long before it shows */
+#define PVS_ADELANTO 0
+#define PVS_MAS 16
+#define PVS_CERCA 256.0f                                        /* (small objects the table shows a part of: whole from here) */
+/* In CAST the table also hides walls and trees that show: there it is left aside for what is near and for the pieces this
+   large on the screen. Not elsewhere: in BEAC it keeps the far, plain buildings from covering the good ones */
+#define PVS_IGNORA_ZONA "CAST"
+#define PVS_CERCA_MALLA 150.0f
+#define PVS_PX 20.0f
+static int pvs_ignora, pvs_solo;                                 /* (pvs_solo: the lists are VISTAS.DAT's, to the pixel) */
+#define PVS_CERCA_TODO pvs_ignora
+#else
 #define PVS_ADELANTO 12
+#endif
 #endif
 #ifndef PVS_ADEL_R
 #define PVS_ADEL_R 60.0f
 #endif
+#ifdef PVS_MAS
+#define PVS_NV (2 + PVS_MAS)                                    /* (and one more, all of them together: PVS_JUNTA) */
+#define PVS_JUNTA 1
+#else
+#define PVS_MAS 0
 #define PVS_NV ((PVS_VENTANA) && (PVS_ADELANTO) ? 3 : 2)        /* mascaras de la ventana */
+#define PVS_JUNTA 0
+#endif
 /* Solo adelanta nodos ENTEROS (los que ninguna de las tres mascaras de siempre deja ver: pvs_solo_adel); a los que ya
    se ven no les anade mallas (medido: en la salida de PALM, parado, la falta del reparto subia de 106 a 139 %). Y el
    nodo adelantado solo ENTRA (nodos_visibles) si el corte por nodos lleva PVS_ADEL_CABE cuadros seguidos sin quitar
@@ -304,12 +329,14 @@ typedef struct {
     tex_t *texs; malla_t *mallas; vert_t *verts; float *ruta;
     uint32_t nmallas, nvert, nruta, paso_ruta, ntex, inicio[5];
     uint8_t ntapas; uint32_t tapa_k[8], tapa_n[8];               /* placas de una cara (tapas_busca): malla y su cuenta */
+    uint32_t prado; int prado_b;                                  /* prado_paso: malla (+ 1), y si esta bajada */
     nodo_t *nodos; float (*carteles)[4][4];                      /* ORD7: nodos y matrices de los carteles (filas) */
     uint32_t nnodos, ncarteles, nsec;                             /* secciones de la tabla de visibilidad del original */
     const uint32_t *sec_ini; const uint16_t *sec_lista, *sec_mapa;   /* lista de nodos por seccion; seccion por punto */
     /* visibilidad precalculada (tools/pvs.py; nsec con el bit 31): por seccion, las mallas que cambian respecto a la
        anterior (XOR), en bytes; la mascara de la seccion aplicada y lo que queda visible de cada nodo (pvs_paso) */
     const uint8_t *pvs_l; uint32_t *pvs_m, *pvs_teo;              /* pvs_teo: por nodo, bytes teoricos y vertices */
+    int pvs_propia, pvs_junto;                                    /* (PND) the lists are VISTAS.DAT's; 1 + which of the junction's is on */
     int32_t pvs_s; uint32_t pvs_i; int pvs_on;                    /* seccion aplicada, punto del ojo, en uso este cuadro */
     const uint8_t *viso;                                          /* con la camara fuera de la etapa: los nodos que dibuja
                                                                      el original (VISO.DAT, pvs_paso) o NULL */
@@ -322,7 +349,7 @@ typedef struct {
                                                                      pvs_dibujo y los cuadros que le quedan (pvs_gra) */
     uint8_t *pvs_gra;
     uint32_t *pvs_dibujo;                                       /* tiras de la ultima seccion visible de cada nodo */
-    uint32_t *pvs_mv; uint16_t *pvs_cv; int32_t pvs_sv[3];                 /* ventana de la PVS (Rev 2.9.5, pvs_ventana): las mascaras
+    uint32_t *pvs_mv; uint16_t *pvs_cv; int32_t pvs_sv[3 + PVS_MAS];                 /* ventana de la PVS (Rev 2.9.5, pvs_ventana): las mascaras
                                                                      de las secciones s - PVS_VENTANA y s + PVS_VENTANA, los
                                                                      bytes teoricos de cada nodo en ellas y sus secciones */
     uint16_t *grp;                                                /* grupos de nodos (tools/grupos_nodos.py: bits 16-31 de
@@ -356,6 +383,11 @@ typedef struct {
     const uint8_t *casc; uint32_t ncasc; float casc_f;           /* agua que corre (casc_paso): sus vertices en
                                                                      CASCADAS.DAT, cuantos y el f ya puesto en sus UV */
 } modelo_t;
+static inline int detras_nodo(const modelo_t *mo, int32_t nd)
+{
+    const nodo_t *d = mo->nodos + nd;
+    return nd < 0 || (uint32_t)nd >= mo->nnodos || d->r >= DETRAS_ENTERO || (d->cx - sig_ent[0]) * sig_ent[2] + (d->cz - sig_ent[1]) * sig_ent[3] < -DETRAS_MARGEN;
+}
 
 static modelo_t coche;                                         /* el del jugador (abajo): no recibe su sombra */
 /* RAM del coche (el COCHEnn.DAT sin texeles y sus colores por vertice, coche.ofs) en un bloque fijo pedido una vez al
@@ -363,8 +395,12 @@ static modelo_t coche;                                         /* el del jugador
    (memalign) tras soltar el anterior: el de su mismo tamano no cabia en el hueco del que se solto (memalign pide algo
    mas) y otras cosas lo ocupaban entre medias (las piezas de MENU.DAT al volver al menu). Asi, volver al frontal de
    OUTRUN2SP (que suelta el coche y lo vuelve a leer) bajaba lo seguido en la cima del monton de 696 a 369 KB */
+#ifdef PND
+#define COCHE_RAM (1280u << 10)                                 /* (los preparados) */
+#else
 #define COCHE_RAM (496u << 10)                                  /* Rev 2.9.1: con el habitaculo +04 el mayor es COCHE13, 474 KB;
                                                                    Rev 2.9.2.a: con GHO1 (fantasma) 484 KB */
+#endif
 static uint8_t *coche_bloque; static uint32_t coche_usado;
 static int en_coche_bloque(const void *p) { return coche_bloque && (const uint8_t *)p >= coche_bloque && (const uint8_t *)p < coche_bloque + COCHE_RAM; }
 static modelo_t chr;                                           /* el piloto y la acompanante (CHR.DAT): tampoco */
@@ -498,6 +534,18 @@ FRIO static uint32_t ruta_cercano(const modelo_t *m, uint32_t st, const ruta_caj
 #define DECOR_DETRAS 3                                          /* edificios tapados por otro de delante: fuera 1 de cada 3 */
 #define DECOR_FAROLA 20
 #define DECOR_PUBLICO 2
+#ifdef PND                                                      /* nothing left out: that was for the console's speed */
+#undef DECOR_VEG_N
+#undef DECOR_REPE
+#undef DECOR_DETRAS
+#undef DECOR_FAROLA
+#undef DECOR_PUBLICO
+#define DECOR_VEG_N 0
+#define DECOR_REPE 0x7FFFFFFF
+#define DECOR_DETRAS 0x7FFFFFFF
+#define DECOR_FAROLA 0x7FFFFFFF
+#define DECOR_PUBLICO 1
+#endif
 FRIO static void decor_reduce(modelo_t *m, const char *nombre)
 {
 #ifndef SIN_DECOR_REDUCE
@@ -741,8 +789,9 @@ FRIO static void tapas_busca(modelo_t *m)
            el camino como si fueran muros", GDEMU). Se ve solo con la camara pasada (al otro lado de su cara) */
         /* (las de cara hacia delante, como antes, con el centro a 20 m de la ruta como mucho; las que miran hacia atras y
            opacas, a 60 m: la pieza 2708 del telon de LASV al reves tiene el centro a 35 m. En las 62 etapas solo entran
-           2708 y 2727 de SEG54: comprobado con la misma cuenta) */
-        if (la0 < -2.0f && la1 > 2.0f && h0 < 1.0f && h1 > 3.0f && ((ft > 0.8f && mejor <= 400.0f) || (ft < -0.8f && k < m->inicio[1]))) {
+           2708 y 2727 de SEG54: comprobado con la misma cuenta. Pinedra: las opacas hacia delante, tambien a 60 m: SEG22 tiene
+           otra placa del telon, la 1776, a 35 m y s 3256, y tapaba la salida del tunel) */
+        if (la0 < -2.0f && la1 > 2.0f && h0 < 1.0f && h1 > 3.0f && ((ft > 0.8f && (mejor <= 400.0f || k < m->inicio[1])) || (ft < -0.8f && k < m->inicio[1]))) {
             m->tapa_k[m->ntapas] = k; m->tapa_n[m->ntapas] = ma->n | (ft < 0 ? 0x80000000u : 0); m->ntapas++;
             dbglog(DBG_INFO, "TAPA: malla %u (nodo %d, textura %d), s %u, de una cara\n", (unsigned)k, (int)ma->nodo, (int)ma->tex, (unsigned)(b * 4));
         }
@@ -761,6 +810,21 @@ static void tapas_paso(modelo_t *m)
         float d = (ojo[0] - v[0].x) * n0 + (ojo[1] - v[0].y) * n1 + (ojo[2] - v[0].z) * n2;
         ma->n = ((m->tapa_n[i] & 0x80000000u) ? d < 0 : d > 0) ? (m->tapa_n[i] & 0x7FFFFFFFu) : 0;
     }
+}
+/* Pinedra: el prado de YOSE a 1 km de la salida se ve por debajo, con un borde volando sobre la roca. Ese borde, 50 m mas
+   abajo hasta que la ruta rodea el monte (entre 1600 y 2250 m no se ve) */
+static void prado_busca(const char *nombre, modelo_t *m)
+{
+    uint32_t k;
+    for (k = 0; !strcmp(nombre, "SEG28.DAT") && k < m->nmallas; k++) {
+        const vert_t *v = m->verts + m->mallas[k].v0;
+        if (m->mallas[k].n == 20 && fabsf(v->x + 204.4f) < 0.1f && fabsf(v->z + 1073.4f) < 0.1f) { m->prado = k + 1; m->prado_b = 0; return; }
+    }
+}
+static void prado_paso(modelo_t *m, uint32_t punto)
+{
+    int j, b = punto < 480; vert_t *v = m->verts + m->mallas[m->prado - 1].v0;
+    if (b != m->prado_b) for (m->prado_b = b, j = 7; j < 20; j += 2) v[j].y += b ? -50.0f : 50.0f;
 }
 /* Agua que corre (docs/PARIDAD.md, "Agua que corre: cascadas de NIAG"; tools/conv_cascadas.py). En el original los
    nodos con la bandera 0x20 mezclan dos cuadros de vertices con f = valores[(base + reloj) % m] (40ECC0; PS2 0x328aa8,
@@ -836,10 +900,70 @@ static void casc_paso(void)
         if (++dg_n == 600) { dbglog(DBG_INFO, "CASC: %u us de media, %u maximo, %u vertices por cuadro\n", (unsigned)(dg_us / 600), (unsigned)dg_max, (unsigned)(dg_v / 600)); dg_n = dg_us = dg_max = dg_v = 0; } }
 #endif
 }
+#ifdef PND
+#include "pnd_uv.h"
+#include "pnd_vis.h"
+#include "pnd_look.h"
+static void bk_blank(modelo_t *m);
+/* The sky's panels come lit one by one, with a step of tone between them (NEWY); the PC version's are smooth: each
+   point takes the mean of the single-colour strips that meet there */
+static void cielo_suaviza(modelo_t *m)
+{
+    uint32_t a = m->inicio[3], b = m->inicio[4], k, i, q, j, nl = 0; uint32_t *uno, *nuevo, nv = 0, t = 0;
+    if (a >= b || b > m->nmallas || b - a > 1024 || !(uno = malloc((b - a) * sizeof *uno))) return;
+    for (k = a; k < b; k++) {
+        const malla_t *ma = m->mallas + k; const vert_t *v = m->verts + ma->v0;
+        if (ma->n < 3 || ma->nodo == -258 || ma->v0 + ma->n > m->nvert) continue;
+        for (i = 1; i < ma->n && v[i].c == v[0].c; i++) {}
+        if (i == ma->n) { uno[nl++] = k; nv += ma->n; }
+    }
+    nuevo = nl > 1 && nv <= 4096 ? malloc(nv * sizeof *nuevo) : NULL;
+    for (k = 0; nuevo && k < nl; k++) {
+        const malla_t *ma = m->mallas + uno[k];
+        for (i = 0; i < ma->n; i++) {
+            const vert_t *v = m->verts + ma->v0 + i; uint32_t cr = 0, cg = 0, cb = 0, n = 0;
+            for (q = 0; q < nl; q++) {
+                const malla_t *mb = m->mallas + uno[q]; const vert_t *w = m->verts + mb->v0;
+                if (mb->tex != ma->tex || mb->nodo != ma->nodo) continue;
+                for (j = 0; j < mb->n; j++)
+                    if (fabsf(w[j].x - v->x) < 1.0f && fabsf(w[j].y - v->y) < 1.0f && fabsf(w[j].z - v->z) < 1.0f) {
+                        cr += w[j].c >> 16 & 255; cg += w[j].c >> 8 & 255; cb += w[j].c & 255; n++; break;
+                    }
+            }
+            nuevo[t++] = n ? (v->c & 0xFF000000u) | (cr + n / 2) / n << 16 | (cg + n / 2) / n << 8 | (cb + n / 2) / n : v->c;
+        }
+    }
+    for (k = t = 0; nuevo && k < nl; k++) {
+        const malla_t *ma = m->mallas + uno[k];
+        for (i = 0; i < ma->n; i++) m->verts[ma->v0 + i].c = nuevo[t++];
+    }
+    free(nuevo); free(uno);
+}
+#endif
 /* (INFARTO 2) por tamano: es carga (al cambiar de etapa o de menu, la manda el GD), no codigo de cada cuadro */
+#ifdef PND
+static int pair_want; static uint8_t *pair_read(const char *name, uint8_t *buf, uint32_t cap, uint32_t *sz);   /* pnd_pair.h */
+#endif
+#ifdef PND
+/* a way that leads nowhere has a sign with nothing on it, 8 x 8 and all transparent (OBJ_BLNK); the converter took one alpha everywhere for
+   an opaque picture: a white square. Its strips are left without area */
+FRIO static void bk_blank(modelo_t *m)
+{
+    uint32_t i, k, t;
+    for (t = 0; t < m->ntex; t++) {
+        const tex_t *const x = m->texs + t; const uint8_t *const d = m->blob + x->off; int plain = x->w == 8 && x->h == 8 && !x->lista && (x->fmt & 0xff) == 1 && x->tam >= 128;
+        for (i = 0; plain && i < 128; i++) plain = d[i] == 0xff;
+        for (i = 0; plain && i < m->nmallas; i++) if (m->mallas[i].tex == (int32_t)t) for (k = 1; k < m->mallas[i].n; k++) memcpy(&m->verts[m->mallas[i].v0 + k], &m->verts[m->mallas[i].v0], 12);
+    }
+}
+#endif
 __attribute__((optimize("Os"))) static int lee_modelo_en(modelo_t *m, const char *nombre, uint8_t *buf, uint32_t cap)
 {
-    uint32_t sz, h[13], i, v7; uint8_t *b = buf ? (gd_carga_en(nombre, buf, cap, &sz) ? NULL : buf) : gd_carga(nombre, &sz), *p;
+    uint32_t sz, h[13], i, v7; uint8_t *b =
+#ifdef PND
+        pair_want ? pair_read(nombre, buf, cap, &sz) :
+#endif
+        buf ? (gd_carga_en(nombre, buf, cap, &sz) ? NULL : buf) : gd_carga(nombre, &sz), *p;
     m->casc = NULL;                                               /* (casc_paso: nada hasta casc_busca) */
     if (!b) return -1;
 #ifdef DIAG_VRAMLOG
@@ -848,7 +972,7 @@ __attribute__((optimize("Os"))) static int lee_modelo_en(modelo_t *m, const char
     v7 = !memcmp(b, "ORD7", 4);                                   /* ORD7: con nodos y visibilidad del original */
     if (!v7 && memcmp(b, "ORD5", 4) && memcmp(b, "ORD6", 4)) { if (!buf) free(b); return -2; }   /* ORD6: VQ */
     memset(h, 0, sizeof h); memcpy(h, b + 4, (v7 ? 13 : 10) * 4);
-    m->nmallas = h[0]; m->nvert = h[1]; m->nruta = h[2]; m->paso_ruta = h[3]; m->ntex = h[4]; m->ntapas = 0;
+    m->nmallas = h[0]; m->nvert = h[1]; m->nruta = h[2]; m->paso_ruta = h[3]; m->ntex = h[4]; m->ntapas = 0; m->prado = 0;
     for (i = 0; i < 5; i++) m->inicio[i] = h[5 + i];
     m->nnodos = h[10]; m->ncarteles = h[11]; m->nsec = h[12] & 0x7FFFFFFFu;
     p = b + (v7 ? 56 : 44);
@@ -860,13 +984,22 @@ __attribute__((optimize("Os"))) static int lee_modelo_en(modelo_t *m, const char
     m->carteles = (float (*)[4][4])p; p += m->ncarteles * 64;
     m->sec_ini = m->nsec ? (const uint32_t *)p : NULL; p += m->nsec ? (m->nsec + 1) * 4 : 0;
     m->pvs_l = NULL; m->pvs_m = m->pvs_teo = NULL; m->pvs_s = -1; m->pvs_i = 0; m->pvs_on = 0;
-    m->pvs_mv = NULL; m->pvs_cv = NULL; m->pvs_sv[0] = m->pvs_sv[1] = m->pvs_sv[2] = -1;
+    m->pvs_mv = NULL; m->pvs_cv = NULL; memset(m->pvs_sv, 0xFF, sizeof m->pvs_sv);
     if (m->nsec && (h[12] >> 31)) {                               /* PVS: listas XOR en bytes (pvs_aplica) */
         m->pvs_l = p; m->sec_lista = NULL; p += m->sec_ini[m->nsec]; p = b + ((p - b + 1) & ~1);
     } else { m->sec_lista = m->nsec ? (const uint16_t *)p : NULL; p += m->nsec ? m->sec_ini[m->nsec] * 2 : 0; }
     m->sec_mapa = m->nsec ? (const uint16_t *)p : NULL; p += m->nsec ? m->nruta * 2 : 0;
     p = b + ((p - b + 3) & ~3);
     if (!v7) for (i = 0; i < m->nmallas; i++) m->mallas[i].nodo = -1;   /* ORD5/6: distancia maxima, sin nodos */
+#ifdef PND
+    if (m == &coche && !look_car[0].t && !look_car[1].t) look_take(0, m->verts, m->nvert, 0);    /* (pair_read has seen to a pair) */
+    if (v7 && m != &coche && m != &chr && !m->relleno_propio) cielo_suaviza(m);
+    m->pvs_junto = 0; m->pvs_propia = m->pvs_l && vis_take(nombre, m);
+    if (m->pvs_propia) dbglog(DBG_INFO, "VISTAS: %s\n", nombre);
+    prado_busca(nombre, m);
+    if (v7 && m != &coche && m != &chr && (i = (uint32_t)uv_mend(nombre, m->mallas, m->verts, m->nmallas, m->nvert)))
+        dbglog(DBG_INFO, "UV: %s: %u triangles had no place on their texture\n", nombre, (unsigned)i);
+#endif
     /* fotogramas de una animacion de nodos (Rev 1.4, DESVIACION, docs/PARIDAD.md): en SEG29 (MAYA) la textura 101 son
        tiras de polvo translucidas en la salida y en la meta, ocho fotogramas de una animacion del original (pilas de 4
        nodos iguales en el mismo sitio y la tira corriendo por la calzada). La demo no anima los nodos de la etapa y los
@@ -1035,11 +1168,14 @@ __attribute__((optimize("Os"))) static int lee_modelo_en(modelo_t *m, const char
 #if PVS_VENTANA
         /* (Rev 2.9.5: los costes de la ventana en 16 bits, en unidades de 32 bytes: la mitad de RAM; con 8 bytes por nodo
            el menu quedaba con 54 KB menos y fallaba una peticion de 217 KB al arrancar) */
-        if ((m->pvs_mv = calloc(1, PVS_NV * (4 * palabras + 2 * m->nnodos)))) m->pvs_cv = (uint16_t *)(m->pvs_mv + PVS_NV * palabras);   /* (rama fx_pvs: + la del adelanto) */
+        if (!m->pvs_propia && (m->pvs_mv = calloc(1, (PVS_NV + PVS_JUNTA) * (4 * palabras + 2 * m->nnodos)))) m->pvs_cv = (uint16_t *)(m->pvs_mv + (PVS_NV + PVS_JUNTA) * palabras);   /* (rama fx_pvs: + la del adelanto) */
 #endif
     }
     casc_busca(m, nombre);                                       /* agua que corre (CASCADAS.DAT) */
     m->blob = b + ((p - b + 31) & ~31); m->datos = b; m->tam = sz;
+#ifdef PND
+    if (v7 && !strncmp(nombre, "BK", 2)) bk_blank(m);
+#endif
     return 0;
 }
 static int lee_modelo(modelo_t *m, const char *nombre) { return lee_modelo_en(m, nombre, NULL, 0); }
@@ -1066,6 +1202,8 @@ static inline int mip_sesgo(int d)
     return d;
 #endif
 }
+static int cerca_mip;   /* calzadas y demas texturas opacas grandes, un nivel mas nitidas a lo lejos: las rayas se borraban (el PS2 no baja
+   de sus ultimos niveles). Lo pone main (version Multilingual) */
 FRIO static void compila_cab(modelo_t *m, uint32_t i, int especular)   /* especular: 1 desplazamiento, 2 ademas sumada */
 {
     pvr_poly_cxt_t cx; tex_t *t = m->texs + i; uint32_t f, fb = t->fmt & 0xff, vq = t->fmt & 0x100, n = ((t->fmt >> 16) & 0xff) + 1;
@@ -1099,7 +1237,14 @@ FRIO static void compila_cab(modelo_t *m, uint32_t i, int especular)   /* especu
         if (t->fmt & 0x800) { cx.depth.comparison = PVR_DEPTHCMP_GEQUAL; if (t->lista == 2) cx.txr.env = PVR_TXRENV_MODULATEALPHA; }
         if ((t->fmt & 0x400) && t->lista == 2) { cx.blend.src = PVR_BLEND_SRCALPHA; cx.blend.dst = PVR_BLEND_ONE; }
         if (t->fmt & 0x200) { cx.txr.mipmap = true; if (t->fmt & 0x0F000000) cx.txr.mipmap_bias = mip_sesgo((t->fmt >> 24) & 15); }
+        if (cerca_mip && (t->fmt & 0x0F000800) == 0x800 && t->lista == 0 && t->w >= 256) cx.txr.mipmap_bias = 2;
         /* 0x1000 / 0x2000: CLAMP del GS en u / v (la sombra plana del coche, tools/conv_coche.py sombra_clamp) */
+#ifdef PND
+        /* the 250 GTO's comes without it: a pale line where the two halves meet */
+        if (m == &coche && !(t->fmt & 0x3000)) {
+            uint32_t k; for (k = 0; k < m->nmallas; k++) if (m->mallas[k].tex == (int32_t)i && m->mallas[k].nodo >= 0 && (m->mallas[k].nodo >> 8 & 0xff) == 12) { t->fmt |= 0x3000; break; }
+        }
+#endif
         if (t->fmt & 0x3000) cx.txr.uv_clamp = ((t->fmt & 0x1000) ? PVR_UVCLAMP_U : 0) | ((t->fmt & 0x2000) ? PVR_UVCLAMP_V : 0);
         pvr_poly_compile(&m->cabs[f][i], &cx);
     }
@@ -1228,7 +1373,9 @@ static int sin_cerca;                                           /* dibuja_indice
 #define COCHE_TRASERO 0
 #endif
 #define NODO_TRASERO 0x20000
-static int sin_trasero;                                         /* dibuja_indices salta las mallas con NODO_TRASERO */
+static int sin_trasero;                                         /* dibuja_indices salta las mallas con estas marcas (NODO_TRASERO) */
+#define NODO_ENTERO 0x40000                                     /* pnd_pair.h: of the whole car, of its light one */
+#define NODO_LIGERO 0x80000
 static int tras_dentro;                                         /* la camara en el cono (con histeresis) */
 #ifdef DIAG_POPPING
 static uint32_t tras_dg_cuadros, tras_dg_dentro, tras_dg_cambios, tras_dg_vtx;   /* medida: por segundo (POPTRAS) */
@@ -1239,7 +1386,7 @@ static uint32_t coche_teo_carrera(const modelo_t *m, int o)
 {
     uint32_t i, c = 0;
     for (i = 0; i < m->nmallas; i++)
-        if (m->mallas[i].n >= 3 && !(m->mallas[i].nodo >= 0 && (m->mallas[i].nodo & NODO_CERCA))) c += ta_teo(m->mallas[i].n > 256 ? 256 : m->mallas[i].n, o);
+        if (m->mallas[i].n >= 3 && !(m->mallas[i].nodo >= 0 && (m->mallas[i].nodo & (NODO_CERCA | NODO_LIGERO)))) c += ta_teo(m->mallas[i].n > 256 ? 256 : m->mallas[i].n, o);
     return c;
 }
 
@@ -1308,8 +1455,14 @@ static void tex_suelta(modelo_t *m)
     cie_n = 0;                                                    /* las direcciones se reutilizan: fuera las del cielo */
 }
 /* libera un modelo: texturas de la memoria de video, cabeceras y datos */
+#ifdef PND
+extern void pvr_strips_read(void);      /* (the filter may still be at the last frame's strips) */
+#endif
 FRIO static void libera_modelo(modelo_t *m)
 {
+#ifdef PND
+    pvr_strips_read();
+#endif
     tex_suelta(m);
     if (m->datos && m->datos == hueco_etapa) col_et.ok = 0;      /* su colision va detras en el hueco */
     if (!en_coche_bloque(m->ofs)) free(m->ofs);
@@ -1332,6 +1485,9 @@ static void compacta_modelo_de(modelo_t *m, int prestado)
     uint8_t *d;
     sdma_espera();                                                /* (P4: el blob puede ser origen de un DMA) */
     if (!m->datos || !m->blob || m->datos == hueco_etapa || (m->datos == hueco_union && !prestado)) return;
+#ifdef PND
+    pvr_strips_read();
+#endif
     if (prestado) { if ((d = memalign(32, m->blob - m->datos))) memcpy(d, m->datos, m->blob - m->datos); }
     else d = realloc(m->datos, m->blob - m->datos);
     if (!d) return;
@@ -1347,9 +1503,9 @@ static void modelo_mueve(modelo_t *m, uint8_t *d)
     m->verts = (vert_t *)((uintptr_t)m->verts + k); m->ruta = (float *)((uintptr_t)m->ruta + k);
     m->nodos = (nodo_t *)((uintptr_t)m->nodos + k); m->carteles = (float (*)[4][4])((uintptr_t)m->carteles + k);
     if (m->nsec) {
-        m->sec_ini = (const uint32_t *)((uintptr_t)m->sec_ini + k);
+        if (!m->pvs_propia) m->sec_ini = (const uint32_t *)((uintptr_t)m->sec_ini + k);
         if (m->sec_lista) m->sec_lista = (const uint16_t *)((uintptr_t)m->sec_lista + k);
-        if (m->pvs_l) m->pvs_l = (const uint8_t *)((uintptr_t)m->pvs_l + k);
+        if (m->pvs_l && !m->pvs_propia) m->pvs_l = (const uint8_t *)((uintptr_t)m->pvs_l + k);
         m->sec_mapa = (const uint16_t *)((uintptr_t)m->sec_mapa + k);
     }
     m->datos = d;
@@ -1390,9 +1546,16 @@ static void ar_suelta(void)
     ar_bloque = NULL; ar_ini = ar_fin = ar_abajo = ar_arriba = 0;
 }
 /* la zona del curso: el mayor bloque de lo libre menos la reserva (pvr_mem no dice cual es el mayor hueco: se busca) */
+#ifdef PND
+static uint32_t ex_vram(void);
+static void ex_out(void);
+#else
+#define ex_vram() 0
+#define ex_out() ((void)0)
+#endif
 static void ar_reserva(void)
 {
-    uint32_t r = CURSO_VRAM_RESERVA + menu_pausa_vram() + ar_extra, lib = pvr_mem_available(), lo = 0, hi, k; pvr_ptr_t p;
+    uint32_t r = CURSO_VRAM_RESERVA + menu_pausa_vram() + ar_extra + ex_vram(), lib = pvr_mem_available(), lo = 0, hi, k; pvr_ptr_t p;
     ar_suelta();
     hi = lib > r ? (lib - r) & ~32767u : 0;
 #ifdef PRUEBA_VRAM_KB
@@ -1534,9 +1697,15 @@ static int ord_tam(const void *a, const void *b) { return (int)ord_texs[*(const 
    carrera va un trozo por cuadro (curso_paso): subir de golpe una etapa (0,5-1,2 MB por las Store Queues) paraba el
    bucle varios cuadros en la consola. El resultado (direcciones, cabeceras, rebajas) es el mismo que de una vez. */
 #define SUBE_BYTES 32768u                                         /* por cuadro en carrera */
+#ifdef PND
+#include "pnd_sky.h"
+#endif
 FRIO static void sube_inicia(modelo_t *m, int lado, const modelo_t *comp)
 {
     uint32_t i, k, n = m->ntex;
+#ifdef PND
+    if (lado == 2) sky_whole(m);
+#endif
     memset(&sub, 0, sizeof sub);
     sub.ord = malloc(n * sizeof *sub.ord);
     for (k = 0; k < 2; k++) sub.cabs[k] = memalign(32, (n + 1) * sizeof(pvr_poly_hdr_t));
@@ -1839,11 +2008,36 @@ static const lamp_e_t *lamp2_de(int seg, uint32_t *n, const uint16_t **tun, uint
     *tun = (const uint16_t *)(lamp_dat + o + 2); *nt = t; *tipos = lamp_dat + o + 2 + 4 * t; *n = ne;
     return (const lamp_e_t *)(lamp_dat + o + 2 + 4 * t + 6 * np);
 }
+#ifdef PND
+static void ex_bind(modelo_t *m, const char *file); static void ex_glass(modelo_t *mo, int car);
+static void env_read(int seg, int which); static void env_next(void);   /* pnd_env.h */
+/* The reversed goals of the time attack: for their first junction the disc has the goal's scenery, with no road. The original
+   (44CF00) has the missions' junction there: here, the same stage's one that leads out on the same side. sign: the first of this
+   file's two textures with the name of the next stage, where the other file's name another one */
+static const struct { int16_t goal, fork, sign; } ta_fork[10] = {
+    { 378, 246, 48 }, { 382, 91, 0 }, { 389, 142, 0 }, { 392, 211, 34 }, { 397, 216, 0 },
+    { 398, 256, 23 }, { 402, 87, 0 }, { 409, 254, 45 }, { 413, 145, 0 }, { 415, 214, 0 } };
+#define TA_NAME 21                                              /* those two in the missions' file */
+static struct { int fork; tex_t t[2]; uint8_t d[2][8192]; } ta_sign;
+#endif
 FRIO static void *carga_hilo(void *p)
 {
     carga_t *c = p;
     c->r = lee_modelo_en(c->m, c->nombre, c->buf, c->cap);
+#ifdef PND
+    if (!c->r && ta_sign.fork && atoi(c->nombre + 2) == ta_sign.fork && c->m->ntex > TA_NAME + 1) {
+        tex_t *t = c->m->texs + TA_NAME; int k;
+        for (k = 0; k < 2 && ta_sign.t[k].tam <= t[k].tam; k++) {
+            uint32_t off = t[k].off;
+            memcpy(c->m->blob + off, ta_sign.d[k], ta_sign.t[k].tam); t[k] = ta_sign.t[k]; t[k].off = off;
+        }
+    }
+#endif
     if (!c->r && !strncmp(c->nombre, "SEG", 3)) { refl_lee(atoi(c->nombre + 3), 1); somb_lee(atoi(c->nombre + 3), 1); }   /* el reflejo y la sombra de la etapa siguiente */
+#ifdef PND
+    if (!c->r && !strncmp(c->nombre, "SEG", 3)) env_read(atoi(c->nombre + 3), 1);
+    if (!c->r) ex_bind(c->m, c->nombre);
+#endif
     if (!c->r && c->con_marco) modelo_coloca(c->m, c->marco);   /* en su sitio del marco de la carrera */
     memset(&c->col, 0, sizeof c->col);
     if (!c->r && c->col_nombre[0]) {                            /* su colision: detras del modelo en su hueco o en col_buf */
@@ -1904,7 +2098,11 @@ static void carga_espera(void) { while (carga.estado == 1) thd_sleep(5); }
 #define CERCA_PS2 0.1f
 #define LEJOS_PS2 4000.0f
 #ifndef LEJOS_MAX
+#ifdef PND
+#define LEJOS_MAX LEJOS_PS2
+#else
 #define LEJOS_MAX 3800.0f                                       /* Rev 2.9.4 (pedido): techo del lejano en toda la demo (2.9.2.c: 3200; 2.9.2.b: 3500; el original 4000) */
+#endif
 #endif
 static float ojo[3], der[3], arr[3], ade[3], fx = 320.0f / 0.75f, cerca = CERCA_PS2, lejos = LEJOS_MAX;
 /* FORMATO PANTALLA 16:9 (rama config; licencia +E8, PS2 0x178554 / 0x17b180): la camara del original pasa la relacion
@@ -2039,6 +2237,18 @@ static uint32_t vtx_et, vtx_et_ult;                      /* los de la etapa */
    antes); si aun asi una tira no cabe, no se envia (ta_corto). */
 #define TA_VB_BYTES (1920 * 1024)                        /* bufer de parametros por cuadro (x2: doble bufer; 1792 hasta
                                                             el plan de recursos de 2026-11-12: docs/PLAN.md) */
+#ifdef PND                                               /* what a frame may hold and its vertices: 1.6 and 2 times the console's, so that */
+#undef TA_VB_BYTES                                       /* what is far away does not wait to be near */
+#define TA_VB_BYTES (3072 * 1024)
+#define VTX_ETAPA_MAX 48000
+/* A frame that corte_nodos has not cut to fit (the countdown, a stage coming in) goes whole: over the limit it lost its last
+   pieces, those of the far buildings. The core has room for four times that */
+#define VTX_SIN_CORTE 80000
+#define TA_SIN_CORTE (2048 * 1024)
+#define REPARTO_VTX 64000                                /* (an estimate, on the high side: it dropped a tower in CAST; corte_nodos decides) */
+#define CORTE_LUEGO_VTX 34000                            /* and what is small fills up to here */
+#define CORTE_LUEGO_CD 32                                /* what is small, up to 256 m (4 log2 m), after what is large, nearest first */
+#endif
 #define TA_MARGEN (64 * 1024)                            /* cabeceras vacias de fin de lista y prudencia */
 #define TA_RESERVA_2D (64 * 1024)                        /* minimo para lo 2D (medido: unos 450 vertices) */
 #define TA_BPV_MIN 56                                    /* bytes por vertice 2D (1,3 x 42,5 medidos en la consola) */
@@ -2073,6 +2283,10 @@ static uint32_t vtx_et, vtx_et_ult;                      /* los de la etapa */
    20000 vertices eran lo que se acababa antes que el TA (19384 / 19400 en corte_nodos) */
 #ifndef VTX_ETAPA_MAX
 #define VTX_ETAPA_MAX 24000
+#endif
+#ifndef VTX_SIN_CORTE
+#define VTX_SIN_CORTE VTX_ETAPA_MAX
+#define TA_SIN_CORTE 0
 #endif
 /* Rev 2.8 (pedido: "mejora el framerate de las vegas"): el tope del TA de la etapa x ta_escala / 256 en las zonas de
    PRESUP_ZONAS (prio_ajusta lo pone): la CPU del cuadro va con lo que se manda (perfil en LASV: dibuja_etapa y el envio
@@ -2405,7 +2619,7 @@ static inline int ta_cabe(uint32_t n)
 /* topes del cuadro, con lo medido en el anterior */
 static void ta_inicia_cuadro(void)
 {
-    uint32_t total = TA_VB_BYTES - TA_MARGEN, r2d = 2 * ta_v2d_ult * ta_bpv, ro = ta_otros_ult + (2 * ta_traf_teo * ta_f >> 8), rmin = ta_min_otros_teo * ta_f >> 8;
+    uint32_t total = TA_VB_BYTES - TA_MARGEN + (cn_activo ? 0 : TA_SIN_CORTE), r2d = 2 * ta_v2d_ult * ta_bpv, ro = ta_otros_ult + (2 * ta_traf_teo * ta_f >> 8), rmin = ta_min_otros_teo * ta_f >> 8;
     uint32_t libre, bo;
     if (r2d < TA_RESERVA_2D) r2d = TA_RESERVA_2D;
     if (ro < rmin) ro = rmin;
@@ -2557,6 +2771,9 @@ static void tri_recortado(const pt_t *p)
 static uint32_t color_fijo;
 static pt_t pw[256];                                     /* depuracion: si no es 0, color de todas las tiras */
 /* 1/w con FSRRA (1/raiz de w*w; w > 0): mucho mas rapida que la division */
+#ifdef PND
+#include "pnd_vtx.h"
+#else
 static inline float inv_w(float w) { float r = w * w; __asm__("fsrra %0" : "+f"(r)); return r; }
 
 /* malla entera delante del plano cercano: cada vertice se transforma y va directo a la PowerVR. Bucle en ensamblador
@@ -2608,11 +2825,15 @@ static inline uintptr_t sq_vtx_fe(const vert_t **pv, uint32_t cnt, uintptr_t a, 
                          : "r0", "r1", "r2", "r3", "r4", "r5", "r7", "fr0", "fr1", "fr2", "fr3", "t", "macl", "memory");
     *pv = v; return a;
 }
+#endif
 /* una malla de n >= 1 vertices v a la PowerVR por la SQ (dibuja_malla_directa): con s (fundido de entrada, fe_pon) el
    color x s / 256 y el desplazamiento o; si no, el de ofs (o 0 sin el) */
 static inline __attribute__((always_inline)) void malla_sq(const vert_t *v, const uint32_t *ofs, uint32_t n, uint32_t s, uint32_t o)
 {
     uintptr_t a = pvr_dr_addr;
+#ifdef PND
+    a = vtx_strip(pnd_xm, (const float *)v, s ? NULL : ofs, n, a, s, s ? o : 0);
+#else
     if (s) {
         if (n > 1) a = sq_vtx_fe(&v, n - 1, a, PVR_CMD_VERTEX, s, o);
         a = sq_vtx_fe(&v, 1, a, PVR_CMD_VERTEX_EOL, s, o);
@@ -2623,9 +2844,11 @@ static inline __attribute__((always_inline)) void malla_sq(const vert_t *v, cons
         if (n > 1) a = sq_vtx(&v, n - 1, a, PVR_CMD_VERTEX);
         a = sq_vtx(&v, 1, a, PVR_CMD_VERTEX_EOL);
     }
+#endif
     pvr_dr_addr = a;
 }
 /* lo mismo desde puntos ya transformados (pt_t: x, y, w, u, v, color, desplazamiento): 1/w, x/w, y/w y a la SQ */
+#ifndef PND
 static inline uintptr_t sq_pt(const pt_t *p, uint32_t cnt, uintptr_t a, uint32_t cmd)
 {
     __asm__ __volatile__("1:\n\t"
@@ -2641,6 +2864,7 @@ static inline uintptr_t sq_pt(const pt_t *p, uint32_t cnt, uintptr_t a, uint32_t
                          : "r0", "r1", "r2", "r3", "r7", "fr0", "fr1", "fr3", "t", "memory");
     return a;
 }
+#endif
 /* una tira de n >= 1 puntos (pw) entera a la PowerVR, sin recorte (como envia uno a uno) */
 static inline void envia_tira(const pt_t *p, uint32_t n)
 {
@@ -3053,10 +3277,16 @@ static __attribute__((noinline)) uint32_t etapa_mallas_vistas(const malla_t *M, 
 #ifdef DIAG_MS
         dg_mallas++;
 #endif
+#ifdef PND
+        {   float x = m->cx, y = m->cy, z = m->cz, w; const float r = m->r; float xc, yc, zr;
+            mat_trans_single3_nodivw(x, y, z, w);
+            if (pvs && !(pvs[k >> 5] & (1u << (k & 31))) && (!pvs_ignora || pvs_solo || (z - r > PVS_CERCA_MALLA && r * fxx < PVS_PX * z))) continue;
+#else
         if (pvs && !(pvs[k >> 5] & (1u << (k & 31)))) continue;
         {   register float x __asm__("fr4") = m->cx, y __asm__("fr5") = m->cy, z __asm__("fr6") = m->cz, w __asm__("fr7") = 1.0f;
             const float r = m->r; float xc, yc, zr;
             __asm__("ftrv xmtrx,fv4\n" : "+f"(x), "+f"(y), "+f"(z), "+f"(w));
+#endif
             if (z + r < cer || z - r > lej) goto fuera;
             xc = fabsf(x - 320.0f * z); yc = fabsf(240.0f * z - y);
             if (xc - 320.0f * z > r * khfx || yc - 240.0f * z > r * kvfx) goto fuera;
@@ -3104,10 +3334,13 @@ static void dibuja_etapa(const modelo_t *mo, int l)
        vuelcan antes de lo que las usa (dibuja_malla) y al final */
     const uint32_t *teo = ta_teo_tab[mo->ofs != NULL], tf = ta_f, cf = color_fijo;
     const vert_t *VV = mo->verts; const uint32_t *OF = mo->ofs;
+#ifdef PND
+    const float *xm_fijo = NULL;
+#endif
     uint32_t dvb = 0, dt = 0, dn = 0, dtri = 0, ve = vtx_env; int32_t r = ta_resto();
     /* (Rev 2.9.9: con corte_nodos, CORTE_VTX_HOLGURA /256 de mas: el tope de vertices es de tiempo de CPU, no cuelga
        nada, y si corte_nodos se queda corto con un nodo nuevo es mejor pasarse un poco que partir un edificio) */
-    const int32_t vres = (int32_t)VTX_ETAPA_MAX + (cn_activo ? (int32_t)(VTX_ETAPA_MAX * CORTE_VTX_HOLGURA / 256) : 0) - (int32_t)vtx_et - (int32_t)vtx_reserva;   /* vtx_et + (vtx_env - vtx_et0) > VTX_ETAPA_MAX */
+    const int32_t vres = (int32_t)(cn_activo ? VTX_ETAPA_MAX + VTX_ETAPA_MAX * CORTE_VTX_HOLGURA / 256 : VTX_SIN_CORTE) - (int32_t)vtx_et - (int32_t)vtx_reserva;   /* vtx_et + (vtx_env - vtx_et0) > VTX_ETAPA_MAX */
 #define ET_VUELCA() do { ta_vb += dvb; if (ta_en_etapa) ta_et += dvb; ta_teo_3d += dt; ta_tiras += dn; tri_enviados += dtri; \
                          vtx_env = ve; dvb = dt = dn = dtri = 0; } while (0)
 #define ET_RECARGA() do { ve = vtx_env; r = ta_resto(); } while (0)
@@ -3201,6 +3434,7 @@ static void dibuja_etapa(const modelo_t *mo, int l)
             if (lmodo) {
                 if (li >= ln) {
                     if (kn >= kb) break;
+                    pvs_solo = mo->pvs_propia;
                     ln = etapa_mallas_vistas(M, kn, kb, pvs_t, cu, lk, &kn); li = 0;
                     if (!ln) break;
                 }
@@ -3313,7 +3547,11 @@ static void dibuja_etapa(const modelo_t *mo, int l)
 #ifdef CON_FUNDIDO_ENTRADA
                     else if (f) { fe_pon(mo, m->tex, f); malla_sq(v, NULL, n, fe_s, fe_o); fe_s = 0; }
 #endif
+#ifdef PND
+                    else { if (!xm_fijo) xm_fijo = pvr_keep_xm(); malla_luego(xm_fijo, v, ofs, n); }
+#else
                     else malla_sq(v, ofs, n, 0, 0);
+#endif
                 }
                 dtri += n - 2; ve += n;
             }
@@ -3403,6 +3641,9 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
         const pvr_poly_hdr_t *const cabs = mo->cabs[0]; const int32_t *const remap = mo->remap;
         const int sc = sin_cerca, st = sin_trasero, sl = solo_lod; const uint32_t tl = traf_luces, ts = tin_s, to = tin_o;
         uint32_t dvb = 0, dt = 0, dn = 0, dtri = 0, ve = 0; int32_t r = (int32_t)ta_lim - (int32_t)ta_vb;
+#ifdef PND
+        const int look = look_on && mo == &coche;
+#endif
 #ifdef DIAG_MS
         dg_ind[0]++;
 #endif
@@ -3411,7 +3652,10 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
             const malla_t *m = M + idx[j]; const uint32_t mn = m->n; const int32_t nd = m->nodo;
             if (mn < 3) continue;
             if (sc && nd >= 0 && (nd & NODO_CERCA)) continue;
-            if (st && nd >= 0 && (nd & NODO_TRASERO)) continue;
+            if (nd >= 0 && (nd & st)) continue;
+#ifdef PND
+            if (look) { uint32_t i_ = 0, a_, b_; if (!look_next(m->v0, mn, &i_, &a_, &b_)) continue; }
+#endif
             if (sl >= 0 && (!((nd >> sl) & 1) || !((tl >> TRAF_GRUPO(nd)) & 1))) continue;
             if (m->tex != ult) {
                 ult = m->tex;
@@ -3426,6 +3670,10 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
                 if ((int32_t)c > r) { ta_corto = 1; continue; }   /* (ta_cabe: no cabe en el cuadro) */
 #endif
                 r -= (int32_t)c; dvb += c; dt += tt; dn++;
+#ifdef PND
+                if (look) { uint32_t i_ = 0, a_, b_; while (look_next(m->v0, mn, &i_, &a_, &b_)) malla_sq(VV + m->v0 + a_, OF ? OF + m->v0 + a_ : NULL, b_ - a_, ts, to); }
+                else
+#endif
                 malla_sq(VV + m->v0, OF ? OF + m->v0 : NULL, mn, ts, to);   /* (ts: el tinte por sq_vtx_fe) */
                 dtri += mn - 2; ve += mn;
             } else { IN_VUELCA(); dibuja_malla(mo, m); r = (int32_t)ta_lim - (int32_t)ta_vb; }
@@ -3443,7 +3691,7 @@ static void dibuja_indices(const modelo_t *mo, int l, const uint16_t *idx, uint3
         const malla_t *m = mo->mallas + idx[j];
         if (m->n < 3) continue;
         if (sin_cerca && m->nodo >= 0 && (m->nodo & NODO_CERCA)) continue;   /* (Rev 2.9.6: el coche en carrera) */
-        if (sin_trasero && m->nodo >= 0 && (m->nodo & NODO_TRASERO)) continue;   /* (Rev 2.9.8 P3: la camara detras) */
+        if (m->nodo >= 0 && (m->nodo & sin_trasero)) continue;   /* (Rev 2.9.8 P3: la camara detras) */
         if (solo_lod >= 0 && (!((m->nodo >> solo_lod) & 1) || !((traf_luces >> TRAF_GRUPO(m->nodo)) & 1))) continue;
         if (m->tex != ult) {
             ult = m->tex;
@@ -3855,7 +4103,11 @@ static struct { int eje, izq, der, usa, nivel; } mando;
 #define VEL_DIRECCION 4                                         /* opcion de velocidad de la direccion (4471A0: 4) */
 /* coche elegido: ficha del menu (COCHEnn.DAT, tools/conv_coche.py) y su modelo (car+0x11) segun COCHES.DAT ('CCH1' y
    un byte por ficha, 0xFF = sin coche); el modelo da la columna de la fisica y el tacometro del HUD */
+#ifdef PND
+#define N_FICHAS 30                                             /* y los preparados (EXTRAS.DAT) */
+#else
 #define N_FICHAS 15
+#endif
 static uint8_t ficha_modelo[N_FICHAS]; static int coche_ficha = -1, coche_malo = -1, modelo_jug = MODELO;
 static int fisica_modelo(int m);
 static or2_choques_t choq;                                      /* choques del original (bloques de PARAM.DAT) */
@@ -4090,7 +4342,12 @@ static int tim_zona(int k, int nivel)
     if (nivel > 14) nivel = 14;
     if (k < 0 || k >= 15) k = 14;                               /* 44DC70: clave fuera de 0..14 -> 0xE */
     t = tim_tab[((TIM_PRESET * 3 + TIM_FILA) * 15 + nivel) * 5 + TIM_DIF];
+#ifdef PND
+    /* 0x1b4a90: the 15-stage courses (presets 2 and 3) skip the per-stage correction */
+    if (tim_kte && TIM_PRESET != 2 && TIM_PRESET != 3) t += tim_kte[k];
+#else
     if (tim_kte) t += tim_kte[k];                               /* un jugador, curso de 5 niveles */
+#endif
     if (TIM_SERIE && nivel != 0) t += 60;
     return t;
 }
@@ -4268,7 +4525,13 @@ static void coche_coloca(coche_t *c)
 #define NCARRIL 6
 /* plazas de trafico: el original abre hasta [registro de aparicion +4] coches (2..12 en el curso; tope 20 = 0x14 de
    4787E0) mas los de los puntos fijos (478B90), en 24 sucesos; 16 plazas cubren el curso (el TA lo reparte ta_cabe) */
+#ifdef PND
+#define NTRAF 23                                                /* as many as the original (the car lists fill them) */
+#define TR_PLAZAS (variante == 5 && camp_listas() ? NTRAF : 16)   /* the ordinary traffic keeps the port's 16 */
+#else
 #define NTRAF 16
+#define TR_PLAZAS NTRAF
+#endif
 #define TR_JUG NTRAF                                            /* el jugador en la lista de coches de la IA */
 static float trs_fin = -1.0f; static int trs_rama;            /* final de la union y rama (tr_carril_tras) */
 /* Campos del original (car work del PC): b08 desplazamiento lateral respecto al centro del carril (m del original:
@@ -4311,7 +4574,11 @@ static uint32_t sup_rueda[4];                                   /* superficie ba
 /* COAST 2 COAST: los modelos de los coches de carreras de la mision (RCmm.DAT, tools/conv_trafico.py --rivales: el
    registro de 4866C0 del modelo 0..29, obj_rc_<coche> con sus 5 LOD) van detras de los del trafico, en las plazas
    NMODTRAF.. (rc_modelos_carga) */
+#ifdef PND
+#define RC_NMOD 18                                              /* (every rival its own: 6 left 12 cars of mission 6-2 with another's) */
+#else
 #define RC_NMOD 6
+#endif
 /* y detras los camiones de OUTRUN2SP (TRAFKn.DAT, solo en sus carreras: camion_carga): CAM_M0 = el modelo 39 (cabeza y
    remolque), + 1 el 40 (la misma cabeza sola: los datos del 39), + 2 el 41 y + 3 el 43 */
 #define CAM_M0 (NMODTRAF + RC_NMOD)
@@ -4540,7 +4807,11 @@ static void traf_nace(trafico_t *t, float s)
    la union el carril es el de 478640 (traf_carril_478640); los puntos fijos de coches
    de carreras (modelos 0..29, funcion 0x55) y de modelos que la demo no tiene (39..43: camiones y autobuses) cuentan
    como abiertos (800D50, usado) sin coche; 43EB60 (sitio ocupado) es la prueba de 25 m de carril_libre. */
+#ifdef PND
+#define TR_CIERRA_ATRAS (variante == 2 && infarto_hud()->tipo == 9 ? 10 : 2)   /* 0x1da074: the pairs */
+#else
 #define TR_CIERRA_ATRAS 2
+#endif
 #define TR_CIERRA_DELANTE 60
 #define TR_APARECE 50
 #define TR_APARECE_UNION 35
@@ -4548,6 +4819,9 @@ static void traf_nace(trafico_t *t, float s)
 #define TR_KMH (0.00461420696f * 60.0f)                         /* km/h del modelo -> m/s de la demo (K5B43A4 x 60) */
 static float s_union, s_sig, s_etapa;                           /* del curso (definidos mas abajo) */
 static int cur_nodo, cur_sig, cur_en_union;
+#ifdef PND
+static int road_open = -1;                                      /* the way that is open where the original closes the other one; -1: both are */
+#endif
 static int seg_jugador(void);                                   /* SEGnn.DAT de la etapa del jugador (-1 sin ella) */
 #define SEG_NEWY 30                                             /* SEG30.DAT: NEWY, el descriptor 0x1a (conv_union) */
 static int traf_ult_pos, traf_lugar_ult = -1, traf_hist[NCARRIL];   /* 800D50, +0x184, 803718 */
@@ -4600,6 +4874,9 @@ static const uint8_t *traf_reg_velocidad(int en_union, int nodo, int pos)
 static int traf_lejos(float s)
 {
     int nodo, pos, u = traf_lugar(s, &nodo, &pos); const uint8_t *r;
+#ifdef PND
+    if (variante == 2) return infarto_hud()->tipo == 14 ? 10 : 8;   /* 0x1f20a8; the 14: 0x1f18e8 */
+#endif
     if (!ntap) return 10;
     r = traf_reg_aparicion(u, nodo, pos);
     return (int8_t)r[4] >= 10 ? 7 : 10;
@@ -4641,6 +4918,9 @@ static int traf_carril_478640(const uint8_t *rec)
     static int cl, al;
     static const uint8_t m64[9] = { 4, 2, 1, 0, 0, 0, 0x20, 0x10, 8 }, m65[9] = { 1, 2, 4, 0, 0, 0, 8, 0x10, 0x20 };
     int l = cl, e, izq = carril_cerca(yo.s, yo.x) < 3;
+#ifdef PND
+    if (road_open >= 0) izq = !road_open;
+#endif
     cl = cl + 1 >= 12 ? 0 : cl + 1; al = (al + 1) & 0xff;
     if (izq) {
         if ((l >= 3 && l <= 5) || (l >= 9 && l <= 11)) l -= 3;
@@ -4693,7 +4973,7 @@ static int traf_fijo(int en_union, int nodo, int pos)
     if (m >= 0) {
         int i, l = f->carril < 0 ? 0 : f->carril >= NCARRIL ? NCARRIL - 1 : f->carril;
         for (i = 0; i < NTRAF && traf[i].carril >= 0; i++) ;
-        if (i >= NTRAF) return 0;                               /* sin suceso libre */
+        if (i >= TR_PLAZAS) return 0;                           /* sin suceso libre */
         if (!carril_libre(NULL, l, s, 25.0f, 25.0f)) return 0;  /* 43EB60 */
         traf_abre(traf + i, s, l, m, f->color, pos); traf_clase_sig();   /* (final comun de 478B90 / 4787E0) */
     } else traf_ult_pos = pos;                                  /* coche de carreras o modelo que no hay: gastado */
@@ -4765,7 +5045,7 @@ static void traf_azar(int en_union, int nodo, int pos, const uint8_t *rec)
     want = (int8_t)rec[4]; if (want < 0) want = 0; if (want > 0x14) want = 0x14;
     if (n >= want) return;
     for (i = 0; i < NTRAF && traf[i].carril >= 0; i++) ;
-    if (i >= NTRAF) return;
+    if (i >= TR_PLAZAS) return;
     fin = (int)(((s_sig >= 0 ? s_sig : longitud) - s_union) / m_pos);
     s = yo.s + (en_union && pos >= 0x78 && pos <= fin - 0xF ? TR_APARECE_UNION : TR_APARECE) * m_pos;
     if (s >= longitud - 20.0f) return;
@@ -4832,6 +5112,9 @@ static void traf_libera(void)
    +C5C 0x40000, ni los que ya se cierran) y 479080 no abre; los coches de la mision (45D470): en su seccion de la
    etapa y su carril, modelo de la clase (main no tiene el 0x2B: ese registro se da por gastado), color del modelo
    (0x26: id % 2; 0x2B: id % 2; el resto id % 3) y la velocidad de la carretera (como los otros, 470240) */
+#ifdef PND
+static int ha_id[NTRAF], ha_fan[NTRAF];
+#endif
 static void traf_infarto(void)
 {
     infarto_coche_nuevo_t n; int i, m, l; float s;
@@ -4849,7 +5132,11 @@ static void traf_infarto(void)
         }
     {   static int antes = 1; int ahora = infarto_mueven();
         if (ahora && !antes)                                    /* 45D830: a la velocidad de la carretera (470240) */
+#ifdef PND
+            for (i = 0; i < NTRAF; i++) if (traf[i].carril >= 0 && traf[i].ha && traf[i].ha != 7) traf[i].c.v = traf[i].v_des;   /* (the escorts have the player's: 0x1ab1d0) */
+#else
             for (i = 0; i < NTRAF; i++) if (traf[i].carril >= 0 && traf[i].ha) traf[i].c.v = traf[i].v_des;
+#endif
         antes = ahora;
     }
     infarto_tramo_1a(seg_jugador() == SEG_NEWY);                /* 0x1b2ca4: 176700 de la clave del jugador */
@@ -4861,10 +5148,13 @@ static void traf_infarto(void)
         infarto_coche_abierto(1); return;
     }
     for (i = 0; i < NTRAF && traf[i].carril >= 0; i++) ;
-    if (i >= NTRAF) { infarto_coche_abierto(0); return; }
+    if (i >= TR_PLAZAS) { infarto_coche_abierto(0); return; }
     l = n.carril < 0 ? 0 : n.carril >= NCARRIL ? NCARRIL - 1 : n.carril;
     traf_abre(traf + i, s, l, m, n.modelo == 0x26 || n.modelo == 0x2b ? n.id % 2 : n.id % 3, traf_ult_pos);
     traf[i].ha = n.clase >= 0 ? 1 + n.clase : 1; traf[i].c.v = 0; traf[i].ha_m = n.fantasma ? HA_FANT : 0;                 /* 45D470: +1C4 = 0, +B58 = +B5C = 0x12 (ha: la clase + 1) */
+#ifdef PND
+    ha_id[i] = n.id; ha_fan[i] = 0;
+#endif
     dbglog(DBG_INFO, "INFARTO: coche de la mision clase %d modelo %d seccion %d carril %d (jugador en %.0f m de la etapa)\n",
            n.clase, n.modelo, n.seccion, l, (double)(yo.s - s_etapa));
     infarto_coche_abierto(1);
@@ -4888,11 +5178,68 @@ static int trafpet_modelo(int def)                              /* el siguiente 
     for (k = 0; k < 7; k++) { int id = tp.modelo[tp_k]; tp_k = (tp_k + 1) % 7; if (id >= 0 && (m = traf_modelo_de(id)) >= 0) return m; }
     return def;
 }
+#ifdef PND
+/* 4FBBB0: the model of a listed car by its kind and slot (0x36bf70; 0x415530 in New York) and its colour */
+static int camp_model(const camp_row_t *r, int kind, int j, int *color)
+{
+    static const uint8_t M[7] = { 0x1e, 0x20, 0x21, 0x22, 0x23, 0x24, 0x26 }, NY[7] = { 0x21, 0x22, 0x25, 0x25, 0x23, 0x25, 0x25 };
+    int id = kind < 2 ? 0x2b : kind == 2 ? 0x1f : seg_jugador() == SEG_NEWY ? NY[j % 7] : M[j % (preset_curso == 1 ? 6 : 7)], m;
+    if ((m = traf_modelo_de(id)) < 0) m = traf_modelo_de(id = M[j % 6]);   /* (the trucks could not be loaded) */
+    *color = id == 0x2b && r->truck2 ? 2 : j % (id == 0x26 || id == 0x2b ? 2 : 3);
+    return m < 0 ? 0 : m;
+}
+static void camp_open(int j, int sec, int lane, int m, int color, int mark)
+{
+    float s = s_etapa + (float)sec * m_pos;
+    if (s >= longitud - 20.0f) return;
+    traf_abre(traf + j, s, lane < 0 ? 0 : lane < NCARRIL ? lane : NCARRIL - 1, m, color, traf_ult_pos);
+    traf[j].ha = 1; traf[j].ha_m = mark;
+    if (!camp_released()) traf[j].c.v = 0;
+}
+/* the cars of the championship requests, from the lists of the PS2 disc (comun/campeonato.h) */
+static void traf_camp(void)
+{
+    static int before = 1;
+    haobj_auto_t v[NTRAF]; camp_row_t r; int i, j[2], k, room, sc, lc, mk, color, m, now = camp_released(), clear = camp_clear();
+    for (i = 0; i < NTRAF; i++) {
+        v[i].pos = traf[i].carril >= 0 ? traf[i].c.pos : NULL; v[i].marca = traf[i].ha_m;
+        v[i].sec = (int)floorf((traf[i].c.s - s_etapa) / m_pos); v[i].golpe = traf[i].b6c && !traf[i].n2f4;
+    }
+    camp_autos(v, NTRAF);
+    for (i = 0; i < NTRAF; i++) {
+        trafico_t *t = traf + i;
+        t->ha_m = v[i].marca;
+        if (t->carril < 0) continue;
+        if (now && !before && t->ha) t->c.v = t->v_des;         /* 4FC240 */
+        if (clear == 1 || (clear && t->ha)) { if (!t->c5c1) { t->b64 = 0x3c; t->c5c1 = 1; } t->b62 = 0; }
+    }
+    before = now;
+    for (;;) {
+        for (i = room = 0; i < NTRAF; i++) if (traf[i].carril < 0) { if (room < 2) j[room] = i; room++; }
+        if (!room) break;
+        if (camp_row(&r, room)) {
+            float last = -1.0f;                                 /* 4FBB30: the farthest car ahead that is not leaving */
+            for (i = 0; r.follow && i < NTRAF; i++)
+                if (traf[i].carril >= 0 && !traf[i].c5c1 && traf[i].b64 <= 0 && traf[i].c.s > yo.s && traf[i].c.s > last) last = traf[i].c.s;
+            for (k = 0; k < r.n; k++) {
+                m = camp_model(&r, r.c[k].kind, j[k], &color);
+                camp_open(j[k], last > 0.0f ? (int)floorf((last - s_etapa) / m_pos) + r.c[k].ds : r.c[k].sec, r.c[k].lane, m, color, r.mark);
+            }
+        } else if (mj_coche(&sc, &lc, &mk)) {
+            m = traf_modelo_de((mk >> 8) & 0xff);
+            camp_open(j[0], sc, lc, m < 0 ? 0 : m, 0, mk);
+        } else break;
+    }
+}
+#endif
 static void traf_aparece(void)
 {
     int nodo, pos, u;
     traf_libera();
     if (variante == 0 || variante == 7 || variante == 8) return;   /* 479080: sin trafico en el Time Attack */
+#ifdef PND
+    if (variante == 5 && camp_listas()) { traf_camp(); if (camp_no_traffic()) return; } else
+#endif
     if (variante == 5) {                                        /* (C2C) los coches de la peticion del tipo 11 */
         haobj_auto_t v[NTRAF]; int i, j, l; uint8_t nuevo[NTRAF];
         for (i = 0; i < NTRAF; i++) { v[i].pos = traf[i].carril >= 0 ? traf[i].c.pos : NULL; v[i].marca = traf[i].ha_m;
@@ -4917,7 +5264,7 @@ static void traf_aparece(void)
                 int mm = (mk >> 8) & 0xff ? traf_modelo_de((mk >> 8) & 0xff) : -1;   /* (c2c9, 16/6: el modelo del juego si lo hay) */
                 vivos++;
                 for (j = 0; j < NTRAF && traf[j].carril >= 0; j++) ;
-                if (j >= NTRAF) break;
+                if (j >= TR_PLAZAS) break;
                 traf_abre(traf + j, s_etapa + (float)sc * m_pos, lc < NCARRIL ? lc : NCARRIL - 1, mm >= 0 ? mm : md, 0, traf_ult_pos); traf[j].ha_m = mk;
                 traf[j].ha = 1;                                 /* (c2c7: a la velocidad de la carretera, como los de la mision del
                                                                    INFARTO; con la del trafico, 35..97 % de la del jugador, no se
@@ -4935,7 +5282,7 @@ static void traf_aparece(void)
                     l = traf[i].carril + 2 < nl ? traf[i].carril + 2 : traf[i].carril >= 2 ? traf[i].carril - 2 : traf[i].carril + 1 < nl ? traf[i].carril + 1 : traf[i].carril - 1;
                     if (l < 0) continue; }
                 for (j = 0; j < NTRAF && traf[j].carril >= 0; j++) ;
-                if (j >= NTRAF) break;
+                if (j >= TR_PLAZAS) break;
                 traf_abre(traf + j, traf[i].c.s, l, traf[i].modelo, traf[i].color, traf_ult_pos);
                 traf[j].ha_m = HA_VISTO | HA_CAMP; traf[j].c.v = traf[i].c.v; traf[j].v_des = traf[i].v_des;
             }
@@ -4953,7 +5300,7 @@ static void traf_aparece(void)
         int i;
         if (yo.s - traf_ult_s >= TR_APARECE_CADA * m_pos && yo.s + TR_APARECE * m_pos < longitud - 20.0f) {
             for (i = 0; i < NTRAF && traf[i].carril >= 0; i++) ;
-            if (i < NTRAF) { traf_nace(traf + i, yo.s + TR_APARECE * m_pos); traf_ult_s = yo.s; }
+            if (i < TR_PLAZAS) { traf_nace(traf + i, yo.s + TR_APARECE * m_pos); traf_ult_s = yo.s; }
         }
         return;
     }
@@ -5344,6 +5691,17 @@ static void vib_paso(int marcha, int freno, float h2dc, int muro)
    corrido en 3 cuadros seguidos (pausa, menus, fin) los motores a 0, como 0x17c284 con el suceso suspendido (un cuadro
    sin paso de logica, por el reloj de 59,94 Hz, no lo para). Sin Jump Pack (PuruPuru) en el mando no hay vibracion:
    en Flycast el slot del puerto A debe llevar "Puru Puru" (emu.cfg: device1.2 = 3; el 1 de ahora es una VMU) */
+#ifdef PND                                                      /* los dos motores, como el DualShock (pnd/rumble.c) */
+extern void pnd_rumble(float grande, float peque);
+static void vib_cuadro(void)
+{
+    static int sin_control;
+    if (vib.vivo) sin_control = 0;
+    else if (++sin_control >= 3) { vib.grande = vib.peque = 0; vib.espera = 0; }
+    vib.vivo = 0;
+    pnd_rumble(vib.grande, vib.peque);
+}
+#else
 static void vib_cuadro(void)
 {
     static maple_device_t *dev; static int enviado, sin_control, sin_puru;
@@ -5374,6 +5732,7 @@ static void vib_cuadro(void)
 #endif
     }
 }
+#endif
 
 /* --- IA del trafico del original (47E780 control -> 47E4A0 drive: 472450 velocidad (con 472320 / 4718D0 / 471680),
    473F30 recuperacion, 47E110 carriles; 47BC00 movimiento: 47B600 punto de mira y 475040 direccion).
@@ -5382,6 +5741,11 @@ static void vib_cuadro(void)
    porcentajes (+0x2A..); la del coche nuevo (+0xC, 100 km/h del modelo en todo el curso) es v_des y el objetivo del
    camino "Plain" de 472450. Unidades del original: m/cuadro (60 por segundo); aqui las velocidades en m/s. */
 #define TR_HUECO 50.0f                                          /* rec2+8: distancia de seguimiento (m) */
+#ifdef PND
+/* Heart Attack: no lane changes in the requests 2, 6 and 11 (PS2 0x1e6904, 0x1e6f98, 0x1e3560) */
+static int ha_tipo(void) { return variante == 2 ? infarto_hud()->tipo : -1; }
+static int ha_quieto(void) { int t = ha_tipo(); return t == 2 || t == 6 || t == 11; }
+#endif
 #define TR_LEJOS traf_lejos_v                                   /* rec2+4 (posiciones): 4F0030, 7 o 10 */
 #define TR_CERCA 1                                              /* rec2+6 */
 #define TR_POS   m_pos                                          /* m por posicion de la carretera (car+0x64) */
@@ -5662,6 +6026,9 @@ static void traf_decide(int e, const uint8_t *rec)
 {
     trafico_t *t = traf + e; int lo, hi, cl, cls = tr_cls(e), nx = tr_det[e], pv = tr_del[e], d, fila, fin, u, r;
     float e18 = 1000.0f, pos, tgt;
+#ifdef PND
+    if (ha_quieto()) return;
+#endif
     d = (int)floorf((t->c.s - yo.s) / TR_POS);
     tr_calzada(e, &lo, &hi);
     if (tr_bloq(rec, t->carril)) {
@@ -5669,6 +6036,13 @@ static void traf_decide(int e, const uint8_t *rec)
         if (t->carril < al) tr_derecha(t, rec); else tr_izquierda(t, rec);
         return;
     }
+#ifdef PND
+    /* 47ADFF: from 30 rows before a junction with one way closed, towards the open one */
+    if (road_open >= 0 && s_union >= 0 && t->c.s > s_union - 30 * m_pos && t->c.s < s_union + 40 * m_pos && (t->carril < 3) == road_open) {
+        if (traf_seguro(e, t->carril + (road_open ? 1 : -1), rec) == 1) { if (road_open) tr_derecha(t, rec); else tr_izquierda(t, rec); }
+        return;
+    }
+#endif
     cl = t->carril;
     fila = tr_fila(t->c.s, &fin, &u);
     if (u) {
@@ -5766,6 +6140,10 @@ static void traf_esquiva(int e)
 static void traf_carriles(int e)
 {
     trafico_t *t = traf + e; float b0 = t->b08; int l0 = t->carril; const uint8_t *rec = tr_rec(t);
+#ifdef PND
+    if (t->b14 > 0 && ha_quieto()) { tr_limpia(t); traf_aparta(e); }
+    else
+#endif
     if (t->b14 > 0) { traf_cambio(t, e, rec); traf_aparta(e); }
     else { traf_decide(e, rec); if (!traf_aparta(e)) traf_esquiva(e); }
     if (l0 != t->carril) return;
@@ -5885,6 +6263,9 @@ static int traf_ve(trafico_t *t, int e, float p, const uint8_t *rec)   /* 471680
 static int traf_aparta_de(int e, int nb, const uint8_t *rec)
 {
     trafico_t *t = traf + e; int lo, hi, bl; float p, a, b;
+#ifdef PND
+    if (ha_quieto()) return 0;
+#endif
     tr_calzada(e, &lo, &hi);
     bl = traf_paso_lado(e, nb, lo, hi);
     p = tr_borde_carril(e, bl);
@@ -5970,6 +6351,9 @@ static int traf_detras(int e, int d, tr_obj_t *o, const uint8_t *rec)
 static void traf_cola(int e, int d, tr_obj_t *o)
 {
     int i, cnt = 0, n = tr_rv ? (int8_t)tr_rv[2] : 0; float mn = TR_MIN[tr_cls(e)] * TR_KMH;
+#ifdef PND
+    if (variante == 2) n = ha_tipo() == 14 ? 2 : 10;
+#endif
     if (n > 0 && d >= TR_CERCA)
         for (i = tr_del[TR_JUG]; i >= 0 && cnt < n && i != e; i = tr_del[i]) cnt++;
     if (tr_rv && cnt < n && yo.v > mn) {
@@ -6066,6 +6450,9 @@ static void traf_cambia_ruta(int fase)
         else { t->c.x = tr_cx(t->c.s, t->carril) + dv[i]; t->gth = 1e9f; coche_coloca(&t->c); traf_pose_ant(t); }
     }
 }
+#ifdef PND
+static int avanza_mundo(coche_t *c, float th0, float av);
+#endif
 static void traf_guia(trafico_t *t, float dt)
 {
     float s0 = t->c.s, x0 = t->c.x, v = t->c.v * dt, sT, xT, ds, dx, D, vs, vx, kg = 1.0f;
@@ -6105,7 +6492,13 @@ static void traf_guia(trafico_t *t, float dt)
         if (l > 1.19209e-07f) { vs *= v / l; vx *= v / l; }
     }
     t->gv[0] = vs; t->gv[1] = vx;
+#ifdef PND
+    {   float a_ = t->c.a, th; ruta_en(s0, (float[3]){ 0 }, &th, NULL, NULL); t->c.a = atan2f(vx, vs);   /* como el jugador */
+        if (!avanza_mundo(&t->c, th, sqrtf(vs * vs + vx * vx))) { t->c.s = s0 + vs; t->c.x = x0 + vx; }
+        t->c.a = a_; }
+#else
     t->c.s = s0 + vs; t->c.x = x0 + vx;
+#endif
     t->vlat = vx / dt;
     {   /* +2E (la carroceria): hacia la muestra siguiente (B, ~1,5 filas mas alla del punto de mira) en lo que tarde en
            llegar a ella (distancia / +1C4, al menos 1 cuadro), tope 0,0698 rad (4 grados) y x 0,8 por cuadro */
@@ -6130,6 +6523,67 @@ static unsigned cuadro_diag_cam;
 #endif
 #ifdef DIAG_C13T
 static unsigned c13t_us[5], c13t_n, c13t_p[4];                             /* medida (c2c9): us por paso de partes del trafico y del gestor */
+#endif
+#ifdef PND
+static int ha_id[NTRAF], ha_fan[NTRAF];                         /* escort: its number (+B74); ghost: its frames (+B70) */
+/* The ghosts (PS2 0x1e73a0): from one side of the road to the other, a lane every 180 frames */
+static void fan_carriles(int e)
+{
+    trafico_t *t = traf + e; const uint8_t *rec = tr_rec(t);
+    if (t->b14 > 0) traf_cambio(t, e, rec);
+    else if (ha_fan[e] % 180 == 0) {
+        if (tr_264(e) >= -4.0f) t->b58 = 0x14;
+        else if (tr_268(e) <= 4.0f) t->b58 = 0x15;
+        if (t->b58 == 0x14) tr_izquierda(t, rec); else tr_derecha(t, rec);
+    }
+    ha_fan[e]++;
+}
+/* The escorts of the request 14 (PS2 0x1e5840, record 0x1f18e8): flat out up to a section of their own, then at 300,
+   more when they fall behind the player. Without its curve table (0x40bb38): the PS2 compares it in other units and it never limits */
+static float esc_objetivo(int e, int d, int *f0, int *f1, float *rate, int *fase)
+{
+    static const uint16_t S[16][2] = { { 0, 0 }, { 0, 10 }, { 5, 15 }, { 50, 80 }, { 70, 140 }, { 100, 180 }, { 138, 240 }, { 200, 320 },
+        { 10, 20 }, { 20, 30 }, { 20, 40 }, { 50, 80 }, { 60, 120 }, { 80, 180 }, { 100, 190 }, { 130, 240 } };   /* 0x40baf8 */
+    trafico_t *t = traf + e; int ph = 2, a, p, en14 = ha_tipo() == 14;
+    float v = t->c.v, mx = en14 ? 520.0f * TR_KMH : 0.0f, o, lat = fabsf(tr_268(e) - tr_268(TR_JUG));
+    if (en14) {
+        uint16_t n = (uint16_t)((int)floorf((t->c.s - s_etapa) / m_pos) - infarto_marca());
+        ph = n <= S[ha_id[e] & 15][0] ? 2 : n <= S[ha_id[e] & 15][1] ? 1 : 0;
+    }
+    *fase = ph; *f0 = *f1 = 0; *rate = 1.0f; t->freno = 0;
+    if (t->b6c && t->b60 <= 0) { o = 0; *f1 = 1; }
+    else if (fis_ok && fis.t_choque > 0.0f) { o = v > mx ? v : mx; *rate = 0.5f; }
+    else if (ph > 0) o = v > mx ? v : mx;
+    else {
+        float dj = tr_delante(TR_JUG, e), w = 0.95f * yo.v;
+        o = 300.0f * TR_KMH;
+        if ((a = tr_del[e]) >= 0) {                             /* 0x1e5058: the two ahead */
+            if (tr_delante(e, a) < TR_HUECO && tr_v(a) < v && tr_v(a) < o) o = tr_v(a);
+            if ((p = tr_del[a]) >= 0 && tr_delante(a, p) < TR_HUECO && tr_v(p) < tr_v(a) && tr_v(p) < o) o = tr_v(p);
+        }
+        if (dj < -50.0f) o *= 1.2f;
+        else if (dj < -4.0f && w < v && lat < 4.0f) o *= w / 60.0f;
+    }
+    if (o < 100.0f * TR_KMH) o = 100.0f * TR_KMH;
+    if (d >= 0 && d < 10 && ph == 0) {
+        if (o < v) {
+            if (lat < 4.0f && d < 4) { *f1 = 1; *f0 = 0; *rate *= 0.05f; }
+            else { *rate *= (float)d / 3.0f; if (*rate > 1.0f) *rate = 1.0f; }
+        } else if (yo.v > 0.6f) {
+            *rate *= 1.5f - v / yo.v;
+            if (*rate > 1.0f) *rate = 1.0f;
+            if (*rate < 0.25f) *rate = 0.25f;
+        }
+    }
+    return o;
+}
+static void esc_acelera(trafico_t *t, float rate, float obj, int f0, int f1, int fase)   /* 0x1e43a8 with the table 0x40ba78 */
+{
+    float s = t->c.v / 60.0f, o = obj / 60.0f;
+    if (o > s) { s += (o > s * 1.2f || f0 ? 0.15919f : 0.01154f) * rate; if (s > o) s = o; }
+    else { s -= ((s * 0.8f > o && !f1) || f0 ? 0.05537f : fase ? 0.02076f : 0.01384f) * rate; if (s < o) s = o; }
+    t->c.v = s * 60.0f;
+}
 #endif
 static void traf_paso(float dt)
 {
@@ -6156,6 +6610,9 @@ static void traf_paso(float dt)
     tr_enlaza();                                                /* 479420 */
     for (i = 0; i < NTRAF; i++) {
         trafico_t *t = traf + i; float obj, rate; int d, f0 = 0, f1 = 0;
+#ifdef PND
+        float fixed = 0.0f;
+#endif
         if (t->carril < 0) continue;                            /* plaza libre */
         traf_lejos_v = traf_lejos(t->c.s);
         traf_pose_ant(t);                                       /* 4755C0 */
@@ -6167,18 +6624,49 @@ static void traf_paso(float dt)
             t->c.v = 0;
             goto coloca;
         }
+#ifdef PND
+        if (t->ha && camp_listas()) {                           /* 47E6C0 and 473460: waiting, or at the request's speed */
+            if (!camp_released()) { t->c.v = 0; goto coloca; }
+            if (!t->b6c) fixed = camp_speed(i) * TR_KMH;
+        }
+        if (variante == 2) {                                    /* 0x1e8424: the pairs 280, the trucks 300; the ghosts 0x3f955555 m a frame */
+            int q = ha_tipo();
+            if (q == 9 || q == 22) { fixed = (q == 9 ? 280.0f : 300.0f) * TR_KMH; if (t->b6c) traf_recupera(t, i); }
+            else if (q == 20 && !t->b6c) { fixed = 70.0f; fan_carriles(i); }
+        }
+        if (fixed > 0.0f) { t->c.v = fixed; t->freno = 0; }
+        else {
+        int esc = variante == 2 && t->ha == 7, ph = 0;
+#endif
         /* 47E4A0: 472450 (objetivo, ritmo y 472320 / 4718D0, que pueden tocar la velocidad y empezar un cambio de
            carril), 472090; golpeado: 473F30; si no, carriles (47E110) */
 #ifdef DIAG_C13T
         uint64_t tp0_ = timer_us_gettime64(), tp1_;
 #endif
         d = (int)floorf((t->c.s - yo.s) / TR_POS);
+#ifdef PND
+        if (esc) obj = esc_objetivo(i, d, &f0, &f1, &rate, &ph); else
+#endif
         obj = t->rc ? rc_objetivo(i, d, &f0, &f1, &rate) : traf_objetivo(i, d, &f0, &f1, &rate);   /* 47A7C0 / 472450 */
-        if (t->ha) { obj = t->v_des; f0 = 0; f1 = 1; rate = 0.05f; }   /* INFARTO: la velocidad de la carretera (45D830);
+#ifdef PND
+        if (rival_mis() && !t->rc) obj *= rival_mis()->perfil[6];   /* 0x1e4ef0: +0x18, 0.95 */
+#endif
+#ifdef PND
+        if (t->ha && variante != 2 && !camp_listas())
+#else
+        if (t->ha)
+#endif
+        { obj = t->v_des; f0 = 0; f1 = 1; rate = 0.05f; }   /* INFARTO: la velocidad de la carretera (45D830);
                                                                         SIMPLIFICADO: sin el camino Lead de 472450 */
+#ifdef PND
+        if (esc) esc_acelera(t, rate, obj, f0, f1, ph); else
+#endif
         if (t->rc) rc_acelera(t, rate, obj, f0, f1); else traf_acelera(t, rate, obj, f0, f1);
         if (t->b6c) traf_recupera(t, i);
         else traf_carriles(i);
+#ifdef PND
+        }
+#endif
         if (t->golpe >= 0) {                                    /* 4A2400: la animacion del golpe (16..19) y luego +2F8 */
             t->t_golpe += 0.0166112948f; t->n2f4++;             /* +2F4: cuadros del estado (4A2400) */
             if (!or2_pose(&choq, t->golpe, t->t_golpe, t->lado, t->c.pose_t, t->c.pose_r)) {
@@ -6204,6 +6692,11 @@ static void traf_paso(float dt)
             }
             if (traf_otra_rama(t)) { traf_aparca(t); continue; }
         }
+#ifdef PND
+        if (t->ha == 7 && ha_tipo() == 14) {                    /* 0x1d9ffc: the escorts (class 6) stay, however far */
+            if (t->c.s > longitud - 20.0f) { traf_aparca(t); continue; }
+        } else
+#endif
         if (t->rc || t->ha == 7) {                              /* 477F60 con +4 0x20 y 80FB14: -15 / 0x46 (INFARTO 3: y los
                                                                    escoltas del tipo 14, clase 6 = coches de carreras, PROBABLE) */
             int dd = (int)floorf((t->c.s - yo.s) / TR_POS);
@@ -6355,6 +6848,29 @@ static int muro_original(coche_t *c, float th, float *nx, float *ny, float *pen)
     return 1;
 }
 #define DERIVA_MAX 1.276f                                       /* 0x3400 = 73 grados */
+#ifdef PND
+/* el coche avanza por el mundo, como el original, y de ahi salen su s y su x: sumado sobre la linea del centro, su paso
+   cambiaba en cada quiebro de esa linea, mas cuanto mas lejos de ella. 0: sin solucion (el lado de dentro de un quiebro) */
+static int avanza_mundo(coche_t *c, float th0, float av)
+{
+    float h = th0 + c->a, s = c->s + av * cosf(c->a), x = c->x + av * sinf(c->a), p[3], th, P[2]; int k;
+    ruta_en(c->s, p, &th, NULL, NULL);
+    P[0] = p[0] + c->x * cosf(th) + av * sinf(h); P[1] = p[2] + c->x * sinf(th) - av * cosf(h);
+    for (k = 0; k < 8; k++) {
+        float ct, st, ex, ez, et, en, f, m; int i;
+        ruta_en(s, p, &th, NULL, NULL); ct = cosf(th); st = sinf(th);
+        ex = P[0] - p[0] - x * ct; ez = P[1] - p[2] - x * st; et = ex * st - ez * ct; en = ex * ct + ez * st;
+        if (fabsf(et) + fabsf(en) < 0.002f) {
+            if (fabsf(s - c->s) > 4.0f * fabsf(av) + 0.1f) return 0;
+            c->s = s; c->x = x; return 1;
+        }
+        ruta_punto(s, &i, &f);
+        m = 1.0f - x * (rumbo[i + 1] - rumbo[i]) / PASO; if (m < 0.25f) m = 0.25f;
+        s += et / m; x += en;
+    }
+    return 0;
+}
+#endif
 static void coche_paso(coche_t *c, float giro, float gas, float freno, float dt)
 {
     float p[3], th0, th1, iz, de, g, yaw, lim, sesgo, obj, x0; int f;
@@ -6449,8 +6965,15 @@ static void coche_paso(coche_t *c, float giro, float gas, float freno, float dt)
 #if SALIDA_GAS
         if (fis.retenido) c->derrape = c->t_derrape = 0;       /* el freno en la cuenta atras no es un derrape (humo, voces) */
 #endif
+#ifdef PND
+        /* (1/60,2 s por paso, el del original: a 1/60 la carretera iba un 0,33 % mas deprisa) */
+        if (!avanza_mundo(c, th0, c->v * dt * (60 / TIM_HZ) * jug_escala))
+#endif
+        {
         c->s += c->v * cosf(c->a) * dt * jug_escala;           /* (x car+0xDBC: ActionForce2, las misiones 1 / 6) */
-        c->x += c->v * sinf(c->a) * dt * jug_escala + fis.corr_lat;   /* + la correccion lateral del rebote */
+        c->x += c->v * sinf(c->a) * dt * jug_escala;
+        }
+        c->x += fis.corr_lat;                                   /* + la correccion lateral del rebote */
         fis.corr_lat = 0;
         if (fis.recolocar) { fis.recolocar = 0; grua_on = 0; c->s = grua_s; c->x = grua_x; c->y_ok = 0; suelo_g_ok = 0; }   /* fin de la grua */
         ruta_en(c->s, p, &th1, &iz, &de);
@@ -6674,6 +7197,15 @@ static void camara_paso(int boton, int salida, int agotado)
         memcpy(sal_cam, meta.ojo, 12); memcpy(sal_cam + 3, meta.mira, 12); sal_cam[6] = meta.balanceo; sal_cam[7] = meta.fov;
         e.guion = sal_cam;
     }
+#ifdef PND
+    {   /* at a stop the physics' heading swings to and fro each step, and drawn at 60 a second the buildings shimmer: the
+           mean of two steps. The world's origin may have moved between them: then none */
+        static float ant[12]; float *q[4] = { e.pos, e.fw, e.up, e.vel }, t; int i, j, quieto = fis_ok && fis.kmh < 1;
+        for (i = 0; i < 3; i++) if (fabsf(e.pos[i] - ant[i]) > 0.1f) quieto = 0;
+        for (i = 0; i < 4; i++) for (j = 0; j < 3; j++) { t = q[i][j]; if (quieto) q[i][j] = (t + ant[3 * i + j]) * 0.5f; ant[3 * i + j] = t; }
+        memcpy(e.normal, e.up, 12);
+    }
+#endif
     cam_paso(&cam, &cam_tab, &e);
 #ifdef PRUEBA_CAM_FIJA
     {   /* prueba: camara fija en el mundo (PV_X, PV_Y, PV_Z y la direccion PV_DX, PV_DZ), para repetir una captura */
@@ -7680,22 +8212,88 @@ void __wrap_pvr_scene_finish(void)                              /* todos los cua
     pres_campo = 0;
     __real_pvr_scene_finish();
 }
+#ifdef PND
+/* The starting grid, with its public, is the heaviest place of all: from the countdown to 150 m on the driver may get a frame
+   further ahead (pvr.c) and looks less often at what was hidden (ta.c) */
+static void pnd_salida(int cuenta, int carrera)
+{
+    extern int pnd_start; static float s0;
+    if (cuenta) s0 = yo.s;
+    pnd_start = cuenta || (carrera && yo.s >= s0 && yo.s < s0 + 150.0f);
+}
+/* The opening scene looks at the car: the public's texture copies, asked for only when the camera came to the grid, were late
+   and it changed its look before one's eyes */
+static void pnd_grada(int f)
+{
+    extern void ta_want(const uint32_t *h, int small);
+    static struct { uint16_t tex, small; } l[512]; static uint32_t n;
+    uint32_t i, k;
+    if (f == 2) {                                               /* what is seen from behind the car on the grid, and at what size */
+        uint8_t dada[1024] = { 0 }; float p[3], q[3], th, dx, dz, g;
+        ruta_en(yo.s, p, &th, NULL, NULL); ruta_en(yo.s + 4.0f, q, &th, NULL, NULL);
+        dx = q[0] - p[0]; dz = q[2] - p[2]; g = 1 / sqrtf(dx * dx + dz * dz + 1e-6f); dx *= g; dz *= g;
+        p[0] -= dx * 6; p[1] += 2; p[2] -= dz * 6;
+        for (i = n = 0; etapa.cabs[0] && i < etapa.inicio[3] && i < etapa.nmallas; i++) {
+            const malla_t *m = etapa.mallas + i; const vert_t *v = etapa.verts + m->v0;
+            float a[3][4], px = 0, tx = 0, x = m->cx - p[0], y = m->cy - p[1], z = m->cz - p[2], w = x * dx + z * dz; int c;
+            if (m->tex < 0 || (uint32_t)m->tex >= etapa.ntex || m->tex >= 1024 || dada[m->tex] == 3 || m->n < 3 || w < -m->r || x * x + y * y + z * z > 450.0f * 450.0f) continue;
+            for (k = 0; k < m->n; k++) {
+                x = v[k].x - p[0]; y = v[k].y - p[1]; z = v[k].z - p[2]; w = x * dx + z * dz;
+                memmove(a, a + 1, sizeof a[0] * 2);
+                g = 427 / fmaxf(w, .5f); a[2][0] = (z * dx - x * dz) * g; a[2][1] = y * g; a[2][2] = v[k].u; a[2][3] = v[k].v;
+                if (k < 2 || w < .5f || fabsf(a[2][0]) > 420 || fabsf(a[2][1]) > 300) continue;
+                px += fabsf((a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) - (a[2][0] - a[0][0]) * (a[1][1] - a[0][1]));
+                tx += fabsf((a[1][2] - a[0][2]) * (a[2][3] - a[0][3]) - (a[2][2] - a[0][2]) * (a[1][3] - a[0][3]));
+            }
+            if (px <= 0) continue;
+            g = tx * etapa.texs[m->tex].w * etapa.texs[m->tex].h / px; c = (g > 1.7f) << 1 | (g < 3.0f);     /* (ta.c's limit, 2, with room) */
+            for (k = 0; k < 2; k++) if ((c & ~dada[m->tex]) >> k & 1 && n < 512) { l[n].tex = m->tex; l[n++].small = k; }
+            dada[m->tex] |= c;
+        }
+    }
+    if (f == 2 || f == 40 || f == 80 || f == 110) for (i = 0; i < n; i++) if (l[i].tex < etapa.ntex) ta_want((const uint32_t *)&etapa.cabs[0][l[i].tex], l[i].small);
+#ifdef PRUEBA_AUTO
+    if (f == 2) printf("GRADA: %u copies wanted\n", (unsigned)n);
+#endif
+}
+#endif
+#ifdef PND
+static uint32_t pres_ritmo;                                     /* the field this frame began at */
+#endif
 /* espera el campo del cuadro siguiente (en carrera) y deja apuntado el de su presentacion */
 static void pres_espera(int carrera)
 {
     uint32_t g; int f;
+#ifdef PND                                                      /* at 60 too: the adaptive distance needs its times */
+    { extern int pnd_paced; pnd_paced = carrera; }
+    if (!carrera) { lim_on = 0; return; }
+#else
     if (FPS_OBJETIVO >= pres_hz || !carrera) { lim_on = 0; return; }
+#endif
     if (!lim_on) { lim_on = 1; lim_base = vbl_n; lim_k = 0; }
     static uint64_t t_sale;
     uint64_t t0 = timer_us_gettime64();
     pres_trab = t_sale ? (int32_t)(t0 - t_sale) : 0;            /* el trabajo del cuadro anterior (Rev 2.9.4) */
     g = lim_base + (lim_k * pres_hz + FPS_OBJETIVO - 1) / FPS_OBJETIVO;
+#ifdef PND                                                      /* a field late for some frames is not going to be won back: a step of two now, not one of three later */
+    {   static int late, most = 4;
+#ifdef PRUEBA_AUTO
+        static int asked; if (!asked++ && getenv("PND_LATE")) most = atoi(getenv("PND_LATE"));
+        if (pres_trab > 80000) { printf("STOP: %d ms, s %.0f\n", (int)(pres_trab / 1000), (double)yo.s); fflush(stdout); }
+#endif
+        late = (int32_t)(vbl_n - g) == 1 ? late + 1 : 0;
+        if (late >= most) { lim_base = g = vbl_n; lim_k = 0; pres_tarde++; late = 0; }
+    }
+#endif
     if ((int32_t)(vbl_n - g) > 1) { lim_base = g = vbl_n; lim_k = 0; pres_tarde++; }   /* tarde: la cuenta, desde aqui */
     f = irq_disable();
     while ((int32_t)(vbl_n - g) < 0) genwait_wait((void *)&vbl_n, "pres_espera", 100);
     irq_restore(f);
     t_sale = timer_us_gettime64();
     pres_campo = g + PRES_LAT;
+#ifdef PND
+    pres_ritmo = g;
+#endif
     if (++lim_k == FPS_OBJETIVO) { lim_base += pres_hz; lim_k = 0; }   /* FPS_OBJETIVO cuadros = pres_hz campos */
 }
 static int t_cuenta = 9999, t_ext = 9999, t_bif;
@@ -7816,7 +8414,11 @@ static void presta_union(int si)
 }
 /* el frontal de recreativa de OUTRUN2SP (comun/fsp.c): sus tablas (la animacion del banco 0x2E) en el final del hueco
    de la union mientras dura (el monton del menu no tiene ~800 KB seguidos); lo demas sigue prestado como antes */
+#ifdef PND
+#define FSP_RESTO (1200u << 10)         /* (COCHE04.DAT son 604 KB: con 600 no salia en el frontal) */
+#else
 #define FSP_RESTO (600u << 10)          /* lo que queda del hueco al frontal: su coche 3D (hasta 424 KB) y los prestamos */
+#endif
 static void *hueco_fsp(uint32_t tam)
 {
     if (!tam) { union_fsp = 0; if (union_prestable()) presta_union(1); return NULL; }
@@ -8064,10 +8666,17 @@ static int ta_codigo;                                            /* (definida ma
 static int rk_modelo;                                            /* Rev 2.9.4: menu_modelo() al empezar la carrera */
 static int ta_opcion_b;                                          /* (definida mas abajo) */
 static uint32_t l32_lic(const uint8_t *l, int o) { uint32_t v; memcpy(&v, l + o, 4); return v; }
+#ifdef PND
+static int rk_millas;                                            /* 0x1f3e80: the PS2 gives them to the SECOND place (0x1a23c0: row 0
+                                                                    is still better), and to the first of a single stage (0x1a2e34) */
+#endif
 FRIO static void rk_un_jugador(int meta, int piloto)
 {
     const uint8_t *l = menu_licencia(); uint8_t rec[16]; uint32_t r0, r8, ms = meta ? (uint32_t)cuadros_ms(crono) : 0;
     int v, p = preset_curso & 3, c, ruta = 0, k, cambio = manual_ & 1, pos;
+#ifdef PND
+    rk_millas = 0;
+#endif
     if (!l || piloto || juego_sp) return;
     if (variante == 1 || variante == 2) {
         if (variante == 2 && p > 1) return;                     /* (Rev 2.9.4) */
@@ -8079,6 +8688,9 @@ FRIO static void rk_un_jugador(int meta, int piloto)
     } else if (variante == 7 && meta && ms && !ta_opcion_b && rkta_indice(ta_codigo) >= 0) {   /* Rev 2.9.4: RKTA */
         char nm[5]; for (k = 0; k < 4; k++) nm[k] = (char)l[k]; nm[4] = 0;
         pos = rkta_inserta(ta_codigo, ms, rk_modelo, cambio, (int)(l32_lic(l, 0x1c) & 0x1f), nm);
+#ifdef PND
+        rk_millas = pos == (ta_codigo < 0x3c ? 0 : 1);
+#endif
         if (pos >= 0) menu_marca_cambios();
         dbglog(DBG_INFO, "RANKING: contrarreloj codigo 0x%02x: %u ms, puesto %d (RKTA)\n", ta_codigo, (unsigned)ms, pos + 1);
         return;
@@ -8091,6 +8703,9 @@ FRIO static void rk_un_jugador(int meta, int piloto)
     for (k = 0; k < 4 && l[k]; k++) rec[11 + k] = l[k];           /* strncpy(rec + 0xB, licencia, 4) */
     if (v == 0 && !ms) return;
     pos = rkuj_inserta(rec, v, p, c, cambio, 0);
+#ifdef PND
+    rk_millas = pos == 1;
+#endif
     if (pos >= 0) menu_marca_cambios();                           /* (Rev 2.9.4) */
     dbglog(DBG_INFO, "RANKING: un jugador variante %d preset %d meta %c ruta %x: %d puntos, %u ms, puesto %d\n",
            v, p, 'A' + c, ruta, puntos, (unsigned)ms, pos + 1);
@@ -8105,6 +8720,28 @@ FRIO static void ta_meta_final(void)                            /* (c2c9: FRIO, 
     memcpy(curso[0].bk, e.bk, sizeof e.bk); memcpy(curso[0].rama, e.rama, sizeof e.rama);
     curso[0].trans_pos = e.trans_pos; curso[0].trans_seg = e.trans_seg; curso[0].trans_m = e.trans_m;
 }
+#ifdef PND
+static int curso_pedido;                                        /* (below) */
+static int camp_una, curso_una;                                 /* championship started from the map: its node + 1; the one curso[] has */
+/* 0x175d44 and the PC's 46C500: that stage alone. Its junction is the one of the single stage of the time attack (0x3693b0):
+   the right road is the goal and the left one the same stage again. A stage that is a goal of its tree stays so */
+FRIO static void camp_bifurca(void)
+{
+    uint32_t sz, o, n; uint8_t *b; etapa_t *q = curso + camp_una - 1, e; int c, m, ok = 0;
+    curso_una = camp_una;
+    if (camp_una > ncurso || (q->izq < 0 && q->der < 0) || !(b = gd_carga("CURSOTA.DAT", &sz))) return;
+    for (m = 0; m < 2 && !ok; m++)                              /* PALM and BEAC have another road there: by name */
+        for (c = 200; c < 200 + 0x3c && !ok; c++) {
+            if (curso_busca(b, sz, c, &o, &n)) continue;
+            memcpy(&e, b + o, sizeof e);
+            ok = m ? !memcmp(e.zona, q->zona, 4) : e.seg == q->seg;
+        }
+    free(b);
+    if (!ok) { dbglog(DBG_ERROR, "CAMP: %.4s has no single stage junction\n", q->zona); return; }
+    q->f_bk = e.f_bk; q->f_col = e.f_col; q->izq = q->der = (int8_t)(camp_una - 1);
+    dbglog(DBG_INFO, "CAMP: %.4s alone, junction BK%02d\n", q->zona, q->f_bk);
+}
+#endif
 FRIO static int curso_lee_id(int id)
 {
     uint32_t sz, o, n; int r; uint8_t *b = gd_carga(CURSO_FICH(id), &sz);
@@ -8112,6 +8749,24 @@ FRIO static int curso_lee_id(int id)
     if ((r = curso_busca(b, sz, id, &o, &n))) { free(b); return r; }
     memcpy(curso, b + o, n * sizeof(etapa_t)); ncurso = n; curso_id = id; free(b);
     if (id >= 200 && id < 200 + 0x3c) ta_meta_final();           /* (Rev 2.9.3) */
+#ifdef PND
+    curso_una = 0;
+    if (camp_una && id == curso_pedido) camp_bifurca();
+    ta_sign.fork = 0;
+    if (id >= 270 && id < 280 && curso[0].f_bk == ta_fork[id - 270].goal && curso[0].f_col == -1) {
+        modelo_t g; char nm[16]; int k = 0, s = ta_fork[id - 270].sign;
+        memset(&g, 0, sizeof g); sprintf(nm, "BK%d.DAT", curso[0].f_bk);
+        if (s && !lee_modelo_en(&g, nm, NULL, 0)) {
+            for (; k < 2 && (uint32_t)(s + k) < g.ntex && g.texs[s + k].tam <= sizeof ta_sign.d[k]; k++) {
+                ta_sign.t[k] = g.texs[s + k]; memcpy(ta_sign.d[k], g.blob + ta_sign.t[k].off, ta_sign.t[k].tam);
+            }
+            libera_modelo(&g);
+        }
+        curso[0].f_bk = ta_fork[id - 270].fork; curso[0].f_col = -2;
+        if (k == 2) ta_sign.fork = curso[0].f_bk;
+        dbglog(DBG_INFO, "CURSO: %.4s: junction BK%d instead of %d%s\n", curso[0].zona, curso[0].f_bk, ta_fork[id - 270].goal, k == 2 ? ", with its signs" : "");
+    }
+#endif
     {   uint8_t seg[CURSO_MAX]; int k;                          /* las tablas de aparicion del trafico de sus etapas */
         for (k = 0; k < ncurso && k < CURSO_MAX; k++) seg[k] = curso[k].seg;
         traf_tap_arbol(seg, ncurso); }
@@ -8244,6 +8899,10 @@ FRIO static int curso_lee_etapa(int k)
     sprintf(n, "SEG%02d.DAT", curso[k].seg);
     meta_hueco_fuera();
     r = lee_modelo_en(&etapa, n, hueco_etapa, cap_etapa);
+#ifdef PND
+    if (!r) ex_bind(&etapa, n);
+    env_read(r ? -1 : curso[k].seg, 0); env_read(-1, 1);
+#endif
     etapa_nodo = r ? -1 : k; etapa_movida = 0;
     refl_lee(r ? -1 : curso[k].seg, 0); refl_pend = 1;
     somb_lee(r ? -1 : curso[k].seg, 0); somb_lee(-1, 1);       /* la sombra horneada (Rev 3.9.12) */
@@ -8315,7 +8974,11 @@ FRIO static void curso_reinicia(void)
 {
     int k;
     meta_s0 = -1;                                               /* (el tope de la meta sin escena: de esta carrera) */
+#ifdef PND
+    if (curso_pedido != curso_id || camp_una != curso_una) {
+#else
     if (curso_pedido != curso_id) {                             /* otro arbol: sus indices son otros */
+#endif
         if (curso_lee_id(curso_pedido)) { dbglog(DBG_ERROR, "CURSO: sin el arbol %d\n", curso_pedido); curso_pedido = 0; if (curso_lee_id(0)) curso_error("No se pudo leer el curso"); }
         etapa_nodo = -1;
         dbglog(DBG_INFO, "CURSO: arbol %d, %d etapas, salida %.4s\n", curso_id, ncurso, curso[0].zona);
@@ -8353,6 +9016,9 @@ FRIO static void curso_reinicia(void)
     ar_reserva();                                               /* la zona del curso: lo libre tras el HUD y el coche */
     sube_tramo(&etapa, 1, NULL);
     if (ruta_pon(&etapa)) curso_error("Sin memoria para la ruta");
+#ifdef PND
+    road_open = -1;
+#endif
     cielo = &etapa; cur_nodo = k; cur_sig = -1; etapa_n = curso[k].nivel; cur_rama = -1; cur_en_union = 0;
     if (curso[k].m_pos > 1.0f) m_pos = curso[k].m_pos;
     memset(rama_nivel, 2, sizeof rama_nivel); fin_nivel = fin_lado = -1; fin_razon = -1;
@@ -8373,6 +9039,9 @@ static float dist_centro(const modelo_t *m, uint32_t i, const float *p)
 static void modelo_desplaza(modelo_t *m, float dx, float dz)
 {
     uint32_t k, i;
+#ifdef PND
+    pvr_strips_read();
+#endif
     for (k = 0; k < m->nmallas; k++) {
         malla_t *ma = m->mallas + k; vert_t *v = m->verts + ma->v0;
         if (k >= m->inicio[3] && k < m->inicio[4] && ma->nodo != AGUA_NODO) continue;
@@ -8408,6 +9077,9 @@ static void curso_recentra(float dx, float dz)
 }
 /* una vez por paso de logica en carrera: cargas, eleccion de rama, liberaciones y cambio de etapa; devuelve los
    sucesos CUR_* */
+#ifdef PND
+static int road_shut(const etapa_t *s); static void road_close(int side);
+#endif
 static int tiene_hijos(const etapa_t *e) { return e->izq >= 0 || e->der >= 0; }   /* no es la meta */
 static int tr_bifurca(void) { return cur_nodo >= 0 && tiene_hijos(curso + cur_nodo); }   /* la union es una bifurcacion */
 /* sitio de BKD.DAT (la ruta de la rama derecha, 105 KB): lo que sobra del hueco de la etapa detras de su SEGnn.DAT y
@@ -8521,15 +9193,26 @@ static int curso_paso(void)
     PK("pide union");
     if (s_union >= 0 && !cur_en_union && yo.s >= s_union) { cur_en_union = 1; ev |= CUR_UNION; }
     if (s_meta >= 0 && yo.s >= s_meta) { s_meta = -1; ev |= CUR_META; }
+#ifdef PND
+    if (s_decide >= 0 && cur_rama < 0 && (road_open = road_shut(e)) >= 0) road_close(road_open);
+    if (s_decide >= 0 && cur_rama < 0 && (road_open >= 0 || yo.s >= s_decide)) {
+        if (road_open < 0) {
+#else
     if (s_decide >= 0 && cur_rama < 0 && yo.s >= s_decide) {   /* la rama: el centro mas cercano al coche */
+        {
+#endif
         uint32_t k = j_union + (uint32_t)((yo.s - s_union) / PASO);
         cur_rama = dist_centro(&uni_der, k, yo.pos) < dist_centro(&uni, k, yo.pos);
+        }
 #ifdef PRUEBA_RAMA_FIJA
         cur_rama = PRUEBA_RAMA_FIJA;                            /* prueba: esa rama (1: la derecha, sin hijo en las misiones) */
 #endif
 #ifdef PRUEBA_RAMAS
         cur_rama = (PRUEBA_RAMAS >> curso[cur_nodo].nivel) & 1; /* prueba: la rama del nivel (bit n: 1 la derecha), p. ej. 0xA:
                                                                    BEAC SANF SEQU LASV PRIN del arbol 1 (Rev 3.9.12, correccion 3) */
+#endif
+#ifdef PND
+        if (road_open >= 0) cur_rama = road_open;
 #endif
         if (cur_rama) {                                         /* la derecha: su ruta en lugar de la izquierda */
             float p[3], th;
@@ -8542,9 +9225,20 @@ static int curso_paso(void)
         }
         libera_modelo(&uni_der);
         cur_sig = cur_rama ? e->der : e->izq;
+#ifdef PND
+        /* C2C missions and the time attack's courses: the original closes a branch with no child with arrows (451350 /
+           451140); here its exit, which has its frame, leads on to the other child's stage instead of the same one again */
+        if ((variante == 6 || variante == 7) && cur_sig < 0 && (cur_rama ? e->izq : e->der) >= 0) {
+            cur_sig = cur_rama ? e->izq : e->der;
+            dbglog(DBG_INFO, "CURSO: rama %d sin hijo: sigue a la etapa de la otra\n", cur_rama);
+        }
+#endif
         /* rama sin hijo (-1, en las misiones): el registro no cambia (next_area de race_area_control_44e590: si
            [rec + rama * 4 + 0x24] es -1 se queda el mismo) y se vuelve a cargar su etapa */
         if (cur_sig < 0) cur_sig = cur_nodo;
+#ifdef PND
+        if (road_open < 0)                                      /* (its texts are of the moment the roads part) */
+#endif
         ev |= CUR_RAMA;
 #if defined(PRUEBA_RAMA_FIJA) && (defined(PRUEBA_SALTO) || defined(PRUEBA_RAMA_COLOCA))
         {   /* prueba (orden.sh): el coche a un carril de la rama fijada (el piloto, que va por los carriles del asfalto mas
@@ -8588,11 +9282,17 @@ static int curso_paso(void)
         etapa = sig; memset(&sig, 0, sizeof sig); etapa_nodo = cur_sig; cielo = &etapa; etapa_movida = 1;
         { uint8_t *t_ = refl_reg[0]; refl_reg[0] = refl_reg[1]; refl_reg[1] = t_; refl_hay[0] = refl_hay[1]; refl_hay[1] = 0; refl_pend = 1; }
         somb_cambia();                                          /* la sombra horneada de la nueva (Rev 3.9.12) */
+#ifdef PND
+        env_next();
+#endif
         gh_cambia_etapa(cur_nodo, s_union, cur_rama);          /* el fantasma: la union de la anterior sigue en la ruta */
         cur_nodo = cur_sig; cur_sig = -1; memcpy(marco_et, marco_sig, sizeof marco_et);
         etapa_n = curso[cur_nodo].nivel; s_etapa = s_sig; s_suelta = s_sig + UNION_LIBERA;
         if (curso[cur_nodo].m_pos > 1.0f) m_pos = curso[cur_nodo].m_pos;
         s_union = s_decide = s_sig = -1; cur_rama = -1; cur_en_union = 0;
+#ifdef PND
+        road_open = -1;
+#endif
         ev |= CUR_SIGUIENTE;
     }
     PK("siguiente");
@@ -8613,6 +9313,7 @@ static void curso_fuera(const char *por)
     camion_suelta_ram(); camion_suelta_vram();                  /* los camiones de OUTRUN2SP */
     bo_quita();                                                 /* objetos de la union: su RAM y su VRAM */
     tex_suelta(&etapa); ar_suelta();
+    ex_out();                                                   /* (si se quedan, la zona siguiente sale menor y otras texturas la parten) */
     meta_suelta();                                              /* META.DAT: su RAM, para el menu */
     somb_suelta();                                              /* la sombra horneada (Rev 3.9.12): su RAM, para el menu */
     dbglog(DBG_INFO, "VRAM: el curso fuera (%s), libre %uK\n", por, (unsigned)(pvr_mem_available() >> 10));
@@ -9003,8 +9704,19 @@ static void c2c_etiquetas(hud_dat_t *h, int tipo)
         if (tipo == 2 || tipo == 3 || tipo == 6) { if ((u = hudd_uso(h, "C2C_ETQR")) >= 0) hudd_dibuja(h, u, 0, (float)x, (float)(y - 12), A, 20, 0); continue; }
         if (r->puesto < 3) { if ((u = hudd_uso(h, L[r->puesto])) >= 0) hudd_dibuja(h, u, 0, (float)x, (float)(y - 12), A, 20, 0); continue; }
         A *= 224.0f / 255.0f;
+#ifdef PND
+        {                                                       /* 0x1c4600: from the tenth on, two figures; the suffix as its language has it */
+            static const int8_t DU[10] = { 0, 4, 0, 0, 0, 0, 0, 2 }, DD[10] = { 0, 2 }; const int p = r->puesto + 1, uni = p % 10, dec = p / 10, alto = pnd_idioma(0) > 2;
+            if ((u = hudd_uso(h, "C2C_LD")) >= 0) {
+                if (dec) hudd_dibuja(h, u, dec % 10, (float)(x - 36 + DU[uni] + DD[dec % 10]), (float)(y - 0x18), A, 20, 0);
+                hudd_dibuja(h, u, uni, (float)(x - (dec ? 18 : 0x1a) + DU[uni]), (float)(y - 0x18), A, 20, 0);
+            }
+            if ((u = hudd_uso(h, "C2C_LS")) >= 0) hudd_dibuja(h, u, pnd_sufijo(p), (float)(x - (dec ? 0 : 8) + (alto ? 2 : 0)), (float)(y - (alto ? 0x1c : 0x18) + 1), A, 20, 0);
+        }
+#else
         if ((u = hudd_uso(h, "C2C_LD")) >= 0) hudd_dibuja(h, u, (r->puesto + 1) % 10, (float)(x - 0x1a), (float)(y - 0x18), A, 20, 0);
         if ((u = hudd_uso(h, "C2C_LS")) >= 0) hudd_dibuja(h, u, 3, (float)(x - 8 + 2), (float)(y - 0x1c + 1), A, 20, 0);
+#endif
         if ((u = hudd_uso(h, "C2C_LF")) >= 0) hudd_dibuja(h, u, 0, (float)(x - 12), (float)y, A, 20, 0);
     }
 }
@@ -9063,7 +9775,11 @@ FRIO static void camp_bancos_(int n, const uint8_t *t, const uint8_t *b, int f, 
     else for (; n > 0; n--) r[n - 1] = -1;
 }
 static void camp_se_(int id) { if (voz_ok) sfx_voz_se(id); }
+#ifdef PND
+static void camp_millas_(int m) { fin_millas(m); }              /* shown and stored at the end, 0x1f41c0 */
+#else
 static void camp_millas_(int m) { menu_suma_millas((uint32_t)m); }
+#endif
 static void camp_obj_(int cl, int tipo, float sec, float lat, float esc);
 static void camp_mundo_(float sec, float lat, float dx, float p[3]);
 static void camp_chica_(int que, uint32_t v);
@@ -9090,12 +9806,18 @@ FRIO static void camp_preparado(int auto_)
 #endif
 #endif
     camp_libera(); nodo_salida = PRUEBA_NODO; camp_g = -1;
+#ifdef PND
+    camp_una = 0;
+#endif
     if (variante != 5) return;
     g = cf == 1 ? 0 : cf == 0 ? 1 : 2;                          /* grupo 4 SP, 5 OutRun 2, 6 mixto */
     if (cn < 0 || cf < 0 || camp_puede(g) || camp_inicia(g, cf, cn > 0, cl, 0)) {
         dbglog(DBG_ERROR, "CAMP: el campeonato %d no se puede correr (nodo %d): el modo OutRun\n", g, cn); variante = 1; camp_libera(); return;
     }
     camp_g = g; curso_pedido = CAMP_ARBOL(g); nodo_salida = cn > 0 ? cn - 1 : 0;
+#ifdef PND
+    camp_una = cn;
+#endif
     if (g == 0) preset_curso = 0;                               /* el curso de OutRun 2 SP: el preset 0 (PROBABLE) */
     camp_graba = menu_nota_camp; camp_voz = camp_voz_; camp_se = camp_se_; camp_millas = camp_millas_; camp_obj = camp_obj_; camp_chica = camp_chica_; camp_golpe = camp_golpe_; camp_bancos = camp_bancos_; camp_trafpet = trafpet_pon; camp_punto = ha_punto; mj_mundo = camp_mundo_; camp_marco = camp_marco_;
     dbglog(DBG_INFO, "CAMP: campeonato %d, arbol %d, salida nodo %d, casilla %d\n", g, curso_pedido, nodo_salida, cl);
@@ -9269,6 +9991,11 @@ FRIO static void camp_paso_jug(int toca)
     c.rebufo = fis_ok ? fis.rebufo : 0.0f; c.rebufo_ang = fis_ok ? (int)(fabsf(fis.beta) * 10430.3779f) : 0;
     memcpy(c.xyz, yo.pos, sizeof c.xyz); c.fx = yo.fw[0]; c.fz = yo.fw[2];
     {   static int x_ant; c.foto = bocina_x && !x_ant; x_ant = bocina_x; }   /* (tipos 24 / 22: el boton de la bocina, X; */
+#ifdef PND
+    c.ultima = camp_una || (curso[cur_nodo].izq < 0 && curso[cur_nodo].der < 0);
+    c.sec_union = cur_en_union ? (int)floorf((yo.s - s_union) / m_pos) : 0;
+    c.derrapando = fis_ok && fis.d36 > 0; c.kmh_v = fis_ok ? fis.vel_mf * 216.720001f * fpar.hud : yo.v * 3.6f;
+#endif
     c.bocina = bocina_x;                                        /* 0x1b4548 / 0x1b4518 con 0x10 / 8 en los dos: PROBABLE) */
 #ifdef PRUEBA_C22
     c.bocina = camp_bocina22();                                 /* prueba: la bocina en cada ventana */
@@ -9474,8 +10201,14 @@ static int bo_elige(void)
     if (bo_c80 || bo_c84) return (int)bo_var[3];
     return (int)bo_var[4];                                      /* 7D30A4 < 600 o el nivel del registro (0): el dragon */
 }
+#ifdef PND
+static void ex_fly(int set);
+#else
+#define ex_fly(set) ((void)0)
+#endif
 static void bo_quita(void)
 {
+    ex_fly(-1);
     if (bo_estado == 2) carga_espera();
     if (carga.m == &bo_mod) carga.estado = 0;
     libera_modelo(&bo_mod); free(bo_idx); bo_idx = NULL; bo_ini = NULL; bo_estado = 0; bo_sel = -1;
@@ -9554,6 +10287,7 @@ static void bo_paso(int ev)
         dbglog(DBG_INFO, "BO: salen %d objetos del conjunto %d en s %.0f\n", c->n, bo_sel, (double)yo.s);
     }
     lado = cur_rama;                                            /* 1 derecha: reflejado en x (local[0] = -1) */
+    ex_fly(bo_sel);                                             /* 0x35a540 + 0x18: sus sonidos */
     {
         float dx = yo.pos[0] - marco_un[0], dz = yo.pos[2] - marco_un[2], cs = cosf(marco_un[3]), sn = sinf(marco_un[3]);
         float ux = dx * cs - dz * sn;                           /* el coche en el marco de la union (inverso de 7D3190) */
@@ -10175,6 +10909,7 @@ static int pvs_grande_on;
 #ifndef PVS_GRACIA
 #define PVS_GRACIA 240
 #endif
+static void pvs_recuerda(modelo_t *mo);
 static void pvs_aplica(modelo_t *mo, int s)                     /* XOR de la lista de la seccion s */
 {
     const uint8_t *p = mo->pvs_l + mo->sec_ini[s], *f = mo->pvs_l + mo->sec_ini[s + 1];
@@ -10228,14 +10963,40 @@ static int pvs_ventana(modelo_t *mo)                            /* mueve las dos
     int k, cambia = 0; uint32_t pal = (mo->nmallas + 31) / 32;
     if (!mo->pvs_mv || mo->pvs_s < 0) return 0;
     for (k = 0; k < PVS_NV; k++) {
-        int32_t t = mo->pvs_s + (k == 2 ? PVS_ADELANTO : k ? PVS_VENTANA : -PVS_VENTANA);
+        int32_t t = mo->pvs_s + (PVS_JUNTA && k > 1 ? PVS_VENTANA * k : k == 2 ? PVS_ADELANTO : k ? PVS_VENTANA : -PVS_VENTANA);
         uint32_t *mk = mo->pvs_mv + k * pal; uint16_t *cv = mo->pvs_cv + k * mo->nnodos;
         t = t < 0 ? 0 : t >= (int32_t)mo->nsec ? (int32_t)mo->nsec - 1 : t;
         if (mo->pvs_sv[k] != t) cambia = 1;
-        while (mo->pvs_sv[k] < t) pvs_aplica_v(mo, ++mo->pvs_sv[k], mk, cv, k == 2);
-        while (mo->pvs_sv[k] > t) pvs_aplica_v(mo, mo->pvs_sv[k]--, mk, cv, k == 2);
+#if PVS_JUNTA
+        if (k && abs(mo->pvs_sv[k - 1] - t) < abs(mo->pvs_sv[k] - t)) {   /* (la primera vez, desde la de antes: las 18 desde el principio paraban la carrera 0,1 s) */
+            memcpy(mk, mk - pal, 4 * pal); memcpy(cv, cv - mo->nnodos, 2 * mo->nnodos); mo->pvs_sv[k] = mo->pvs_sv[k - 1];
+        }
+#endif
+        while (mo->pvs_sv[k] < t) pvs_aplica_v(mo, ++mo->pvs_sv[k], mk, cv, !PVS_JUNTA && k == 2);
+        while (mo->pvs_sv[k] > t) pvs_aplica_v(mo, mo->pvs_sv[k]--, mk, cv, !PVS_JUNTA && k == 2);
     }
+#if PVS_JUNTA
+    if (cambia) {                                               /* all their meshes, and each node's greatest cost */
+        uint32_t *um = mo->pvs_mv + PVS_NV * pal, q; uint16_t *uc = mo->pvs_cv + PVS_NV * mo->nnodos;
+        memcpy(um, mo->pvs_mv, 4 * pal); memcpy(uc, mo->pvs_cv, 2 * mo->nnodos);
+        for (k = 1; k < PVS_NV; k++) {
+            const uint32_t *mk = mo->pvs_mv + k * pal; const uint16_t *cv = mo->pvs_cv + k * mo->nnodos;
+            for (q = 0; q < pal; q++) um[q] |= mk[q];
+            for (q = 0; q < mo->nnodos; q++) if (cv[q] > uc[q]) uc[q] = cv[q];
+        }
+    }
+#endif
     return cambia;
+}
+/* The next stage from the junction has its own lists, whole, after the sections': the one of that part (from 1; 0: none), with nothing else applied */
+static void pvs_union(modelo_t *mo, int on)
+{
+    if (!mo->pvs_propia || mo->pvs_junto == on) return;
+    if (mo->pvs_junto) pvs_aplica(mo, mo->nsec + mo->pvs_junto - 1);
+    else while (mo->pvs_s >= 0) pvs_aplica(mo, mo->pvs_s--);
+    if (on) pvs_aplica(mo, mo->nsec + on - 1);
+    mo->pvs_s = on ? 0 : -1; mo->pvs_junto = on;
+    if (on) pvs_recuerda(mo);
 }
 /* Rev 2.9.9.c (SIG_PANO_R): los telones de la entrada de la etapa siguiente (ver DETRAS_ENTRADA), una vez por etapa */
 static void sig_pano_busca(const modelo_t *mo)
@@ -10265,16 +11026,20 @@ static void sig_pano_busca(const modelo_t *mo)
 }
 static inline int pvs_solo_adel(const modelo_t *mo, uint32_t i)   /* al nodo solo lo deja ver la mascara del adelanto */
 {
-    return PVS_NV > 2 && mo->pvs_cv && !mo->pvs_teo[2 * i] && !mo->pvs_cv[i] && !mo->pvs_cv[mo->nnodos + i];
+    return PVS_ADELANTO && mo->pvs_cv && !mo->pvs_teo[2 * i] && !mo->pvs_cv[i] && !mo->pvs_cv[mo->nnodos + i];
 }
 static inline uint32_t pvs_coste(const modelo_t *mo, uint32_t i)   /* bytes teoricos del nodo en la ventana */
 {
     uint32_t c = mo->pvs_teo[2 * i];
     if (mo->pvs_cv) {
+#if PVS_JUNTA
+        uint32_t a = (uint32_t)mo->pvs_cv[PVS_NV * mo->nnodos + i] << 5, b = 0;
+#else
         uint32_t a = (uint32_t)mo->pvs_cv[i] << 5, b = (uint32_t)mo->pvs_cv[mo->nnodos + i] << 5;
+#endif
         if (a > c) c = a;
         if (b > c) c = b;
-#if PVS_NV > 2
+#if PVS_ADELANTO
         if (!c) c = (uint32_t)mo->pvs_cv[2 * mo->nnodos + i] << 5;   /* (rama fx_pvs: la del adelanto, solo si no se ve) */
 #endif
     }
@@ -10298,7 +11063,7 @@ static void pvs_copia(modelo_t *mo, uint32_t k, uint32_t fin, int adel)   /* pvs
         uint32_t w = k >> 5, sig = (w + 1) << 5;
         uint32_t hasta = fin < sig ? fin : sig;
         uint32_t bits = (~0u << (k & 31)) & (~0u >> (31 - ((hasta - 1) & 31)));
-        uint32_t m = P[w] | (V ? V[w] | V[pal + w] | (adel ? V[(PVS_NV - 1) * pal + w] : 0) : 0);
+        uint32_t m = P[w] | (V ? PVS_JUNTA ? V[PVS_NV * pal + w] : V[w] | V[pal + w] | (adel ? V[(PVS_NV - 1) * pal + w] : 0) : 0);
 #ifdef DIAG_POPPING
         {   uint32_t cb = (D[w] ^ m) & bits;                    /* mallas que se encienden o apagan al dibujar */
             while (cb && !precalentando && pop_ra) {
@@ -10355,7 +11120,7 @@ viejo:
                     uint32_t w = k >> 5, sig = (w + 1) << 5;
                     uint32_t hasta = fin < sig ? fin : sig;
                     uint32_t bits = (~0u << (k & 31)) & (~0u >> (31 - ((hasta - 1) & 31)));
-                    uint32_t m = mo->pvs_m[w] | (mo->pvs_mv ? mo->pvs_mv[w] | mo->pvs_mv[pal + w] | (pvs_solo_adel(mo, padre) ? mo->pvs_mv[(PVS_NV - 1) * pal + w] : 0) : 0);   /* (con la ventana) */
+                    uint32_t m = mo->pvs_m[w] | (mo->pvs_mv ? PVS_JUNTA ? mo->pvs_mv[PVS_NV * pal + w] : mo->pvs_mv[w] | mo->pvs_mv[pal + w] | (pvs_solo_adel(mo, padre) ? mo->pvs_mv[(PVS_NV - 1) * pal + w] : 0) : 0);   /* (con la ventana) */
 #ifdef DIAG_POPPING
                     {   uint32_t cb = (mo->pvs_dibujo[w] ^ m) & bits;   /* mallas que se encienden o apagan al dibujar */
                         while (cb && !precalentando && pop_ra && pop_ra[padre] == PR_DIB) {
@@ -10388,6 +11153,7 @@ static void pvs_paso(modelo_t *mo)
     for (i = a; i <= b; i++) if ((e = dist2_ruta(mo, i, ojo)) < d) { d = e; k = i; }
     if (d > 50.0f * 50.0f) for (i = 0; i < mo->nruta; i++) if ((e = dist2_ruta(mo, i, ojo)) < d) { d = e; k = i; }
     mo->pvs_i = k;
+    if (mo->prado) prado_paso(mo, k);
     r = mo->ruta + mo->paso_ruta * k;                           /* el ojo dentro de lo muestreado */
     r0 = mo->ruta + mo->paso_ruta * (k ? k - 1 : 0); r1 = mo->ruta + mo->paso_ruta * (k + 1 < mo->nruta ? k + 1 : k);
     t[0] = r1[0] - r0[0]; t[1] = r1[2] - r0[2]; l = sqrtf(t[0] * t[0] + t[1] * t[1]);
@@ -10404,6 +11170,7 @@ static void pvs_paso(modelo_t *mo)
                entrada (y < 0) y sin mirar el desvio lateral: la carretera de la union no sigue la ruta prolongada y fuera
                de PVS_LADO no habia PVS y se dibujaba la etapa entera. -DPVS_ANTES_VISO: lo de antes */
             s = 0; sig_antes = 1; sig_ent[0] = r[0]; sig_ent[1] = r[2]; sig_ent[2] = t[0] / l; sig_ent[3] = t[1] / l;
+            pvs_union(mo, 1 + vis_part(hypotf(ojo[0] - r[0], ojo[2] - r[2])));
             if (mo->pvs_s != (int32_t)s) {
                 while (mo->pvs_s < (int32_t)s) pvs_aplica(mo, ++mo->pvs_s);
                 while (mo->pvs_s > (int32_t)s) pvs_aplica(mo, mo->pvs_s--);
@@ -10429,6 +11196,7 @@ static void pvs_paso(modelo_t *mo)
     li = CON_SUP ? r[C_LIM] : r[3]; ld = CON_SUP ? r[C_LIM + 1] : r[4];
     if (x < -li - PVS_LADO || x > ld + PVS_LADO || ojo[1] > altura_punto(r, x) + PVS_ALTO) return;
     s = mo->sec_mapa[k] < mo->nsec ? mo->sec_mapa[k] : mo->nsec - 1;
+    pvs_union(mo, 0);
     if (mo->pvs_s != (int32_t)s) {
         while (mo->pvs_s < (int32_t)s) pvs_aplica(mo, ++mo->pvs_s);
         while (mo->pvs_s > (int32_t)s) pvs_aplica(mo, mo->pvs_s--);
@@ -10708,7 +11476,7 @@ static void nodos_visibles(modelo_t *mo)
         } else if (pvs_on_ && mo->pvs_ent && PVS_GRANDE(d, zv)) {
             mo->pvs_ent[i >> 5] |= 1u << (i & 31);            /* (Rev 2.8: estructura grande, entera) */
             c_teo = d->relleno[0]; c_v = d->relleno[1] >> 12;
-        } else if (pvs_on_ && mo->pvs_ent && zv < PVS_CERCA && d->r < PVS_CERCA_R && (PVS_CERCA_TODO || pvs_coste(mo, i))) {
+        } else if (pvs_on_ && mo->pvs_ent && !mo->pvs_propia && zv < PVS_CERCA && d->r < PVS_CERCA_R && (PVS_CERCA_TODO || pvs_coste(mo, i))) {
             /* PVS conservadora cerca de la camara (Rev 1.4): la tabla da por tapadas tiras, y nodos enteros, que a
                corta distancia si se ven (NEWY: del anclaje del puente quedaba la celosia de arriba sin sus muros;
                tools/pvs.py mira desde el centro de la calzada y lo que los tapaba puede no dibujarse por el tope del
@@ -10721,7 +11489,7 @@ static void nodos_visibles(modelo_t *mo)
             if (mo->pvs_cv) {                                   /* (Rev 2.9.5: con la ventana, el mayor; los vertices en
                                                                    proporcion) */
                 uint32_t cw = pvs_coste(mo, i);
-#if PVS_NV > 2
+#if PVS_ADELANTO
                 /* (rama fx_pvs: solo lo ve la mascara del adelanto; entra si el TA va holgado: PVS_ADEL_CABE) */
                 if (cw && !ya && !c_teo && !mo->pvs_cv[i] && !mo->pvs_cv[mo->nnodos + i]) {   /* (el TA va justo: no entra) */
                     if (pvs_adel_cabe < PVS_ADEL_CABE || pvs_adel_resto < PVS_ADEL_F * cw) { POPR(i, PR_PVS); continue; }
@@ -10771,7 +11539,7 @@ static void nodos_visibles(modelo_t *mo)
         }
         if (mo->pvs_gra) {                                    /* gracia de la PVS: lo que le queda al nodo (ip) */
             if (gracia) { if (mo->pvs_gra[ip]) mo->pvs_gra[ip]--; }
-            else if (c_teo) { mo->pvs_gra[ip] = PVS_GRACIA; mo->pvs_ult[ip] = c_teo; }
+            else if (c_teo) { mo->pvs_gra[ip] = mo->pvs_propia ? 0 : PVS_GRACIA; mo->pvs_ult[ip] = c_teo; }
         }
         VIS[i >> 5] |= 1u << (i & 31); POPR(i, PR_DIB);
 #ifdef DIAG_SIGV
@@ -10937,11 +11705,12 @@ static void lej_cambia(int32_t st, int32_t sv)
     }
 }
 #endif
+static inline int pvs_exacta(const modelo_t *mo) { return mo->pvs_propia && mo->pvs_on; }   /* (nothing of it is left out for lack of room: what it hides would show) */
 /* quita de mo->vis los nodos de las clases que no caben */
 static void nodos_quita(modelo_t *mo)
 {
     uint32_t w, i;
-    if (!mo->vis) return;
+    if (!mo->vis || pvs_exacta(mo)) return;
     for (w = 0; w < (mo->nnodos + 31) / 32; w++) {
         uint32_t b = mo->vis[w];
         while (b) {
@@ -11287,6 +12056,11 @@ static inline int cn_grande(const nodo_t *d)                   /* radio en la pa
     float dx = d->cx - ojo[0], dy = d->cy - ojo[1], dz = d->cz - ojo[2], zv = dx * ade[0] + dy * ade[1] + dz * ade[2];
     return (d->fl >> 16) || zv <= d->r || d->r * fx >= CORTE_GRANDE_PX * zv;
 }
+#ifdef PND
+#define CN_LUEGO (CORTE_LUEGO_CD - CORTE_CERCA_CD)
+static uint32_t cn_lc[CN_LUEGO][NB_PRIO], cn_lv[CN_LUEGO][NB_PRIO];   /* the small ones by distance and class */
+static int cn_cut_d;
+#endif
 static int cn_cut_g;                                            /* el corte de lo grande (el de lo pequeno: cut) */
 static inline int cn_clave(const nodo_t *d)
 {
@@ -11315,6 +12089,9 @@ static void corte_nodos(void)
     {   float a = prio_alfa * 1.1f; alfa_n = a >= 1.0f ? 256 : a <= 0.25f ? 64 : (uint32_t)(a * 256.0f); }
     memset(cn_c, 0, sizeof cn_c); memset(cn_v, 0, sizeof cn_v); memset(cn_cp, 0, sizeof cn_cp); memset(cn_vp, 0, sizeof cn_vp);
     memset(cn_cg, 0, sizeof cn_cg); memset(cn_vg, 0, sizeof cn_vg);
+#ifdef PND
+    memset(cn_lc, 0, sizeof cn_lc); memset(cn_lv, 0, sizeof cn_lv);
+#endif
     /* el coste de cada nodo visible: el que tuvo al enviarlo en el cuadro anterior (dibuja_etapa, cn_ult: sus mallas de
        las tres listas tras la PVS por malla y la vista) si se dibujo; si no, el teorico de lo que la PVS deja ver por
        ta_f (y por el factor de lo que no va por la directa si esta cerca) */
@@ -11340,9 +12117,14 @@ static void corte_nodos(void)
                 }
                 cu[i] = 0; cvu[i] = 0;                          /* (dibuja_etapa lo vuelve a contar en este cuadro) */
                 cl = d->relleno[1] & 4095u;
-                if ((cl >> 6) <= CORTE_CERCA_CD) { cn_cp[cl & 63] += cc; cn_vp[cl & 63] += cv; }
+                if ((cl >> 6) <= CORTE_CERCA_CD || pvs_exacta(mo)) { cn_cp[cl & 63] += cc; cn_vp[cl & 63] += cv; }
                 else if (cn_grande(d)) { cn_cg[cl & 63] += cc; cn_vg[cl & 63] += cv; }
-                else { cn_c[cl & 63] += cc; cn_v[cl & 63] += cv; }
+                else {
+                    cn_c[cl & 63] += cc; cn_v[cl & 63] += cv;
+#ifdef PND
+                    if ((cl >> 6) <= CORTE_LUEGO_CD) { uint32_t q_ = (cl >> 6) - CORTE_CERCA_CD - 1; cn_lc[q_][cl & 63] += cc; cn_lv[q_][cl & 63] += cv; }
+#endif
+                }
             }
         }
     }
@@ -11381,6 +12163,14 @@ static void corte_nodos(void)
             acum += gc; v += gv; cn_cut_g = c;
         }
         /* (rama fx_pvs, PVS_ADELANTO: lo que sobra del tope de lo pequeno; nada con menos de 1/8 de sus vertices libres) */
+#ifdef PND
+        for (cn_cut_d = CORTE_CERCA_CD; cn_cut_d < CORTE_LUEGO_CD; cn_cut_d++) {
+            uint32_t lc = 0, lv = 0; int q = cn_cut_d - CORTE_CERCA_CD;
+            for (c = cut + 1; c < NB_PRIO; c++) { lc += cn_lc[q][c]; lv += cn_lv[q][c]; }
+            if (acum + lc > tope || v + lv > (CORTE_LUEGO_VTX < vtope ? CORTE_LUEGO_VTX : vtope)) break;
+            acum += lc; v += lv;
+        }
+#endif
         adel_hueco = peq && tope_p > acum && v + vtope_p / 8 <= vtope_p ? tope_p - acum : 0;
     }
 #ifdef DIAG_POPPING
@@ -11410,12 +12200,15 @@ static void corte_nodos(void)
 #ifdef DIAG_POPPING
         pop_slot_t *ps = geo_visible(mo) ? pop_slot(mo) : NULL;
 #endif
-        if (!geo_visible(mo) || !mo->tr || !mo->vis) continue;
+        if (!geo_visible(mo) || !mo->tr || !mo->vis || pvs_exacta(mo)) continue;
         for (w = 0; w < (mo->nnodos + 31) / 32; w++) {
             uint32_t b = mo->vis[w];
             while (b) {
                 uint32_t i = w * 32 + (uint32_t)__builtin_ctz(b); int k = cn_clave(mo->nodos + i);
                 b &= b - 1;
+#ifdef PND
+                if ((int)((mo->nodos[i].relleno[1] & 4095u) >> 6) <= cn_cut_d && !cn_modo && !cn_grande(mo->nodos + i)) continue;
+#endif
                 if (k <= cut || (k <= cn_cut_g && (cn_grande(mo->nodos + i) || (cn_modo && ((mo->nodos[i].relleno[1] & 4095u) >> 6) <= CORTE_CERCA_CD)))) continue;
                 mo->vis[w] &= ~(1u << (i & 31));
 #ifdef DIAG_POPPING
@@ -11465,6 +12258,9 @@ static void nodos_visibles_todos(void)
     diag_pvs_v = 0;
 #endif
     uni_mascara = uni_regs();                                   /* (44E290) */
+#ifdef PND
+    pvs_ignora = cur_nodo >= 0 && cur_nodo < ncurso && !memcmp(PVS_IGNORA_ZONA, curso[cur_nodo].zona, 4);   /* (here: the countdown's list is made before the race) */
+#endif
 #ifdef DIAG_SIGV
     dg_sig_r = 0; dg_sig_n = -1; dg_sig_c = 0;
 #endif
@@ -12167,7 +12963,9 @@ static const pvr_poly_hdr_t *cielo_cab(const modelo_t *mo, int i, int niebla, in
     pvr_poly_cxt_t cx; const tex_t *t = mo->texs + i; int k;
     uint32_t fb = t->fmt & 0xff, vq = t->fmt & 0x100, n = ((t->fmt >> 16) & 0xff) + 1;
     pvr_ptr_t dir = vq ? (pvr_ptr_t)((uintptr_t)mo->tv[i] - (2048 - 8 * n)) : mo->tv[i];
-    uintptr_t clave = (uintptr_t)dir | (uintptr_t)niebla | (uintptr_t)l << 1;   /* dir: multiplo de 8 */
+    /* su sitio, no dir: la de un libro reducido apunta 2048 - 8 n antes de el, donde puede estar otra (BEAC: el degradado del
+       fundido salia con la textura del reflejo, a franjas) */
+    uintptr_t clave = (uintptr_t)mo->tv[i] | (uintptr_t)niebla | (uintptr_t)l << 1;
     for (k = 0; k < cie_n; k++) if (cie_clave[k] == clave) return cie_cab + k;
     if (cie_n == 16) cie_n = 0;                                 /* pocas texturas de cielo: se reaprovecha */
     k = cie_n++;
@@ -13195,9 +13993,10 @@ static void sol_prepara(void)
    car+B0 el paquete fijo de 0x106a98 (16 tiras de 8 vertices en el suelo del coche, de 1,3 m a 80 m por delante; FAROS.DAT,
    tools/conv_faros.py) con la textura 9 de spr_etc_xst, el color (0x50, 0x50, 0x48, 0x80) del GS y la mezcla aditiva
    (ALPHA 0x48: Cs As + Cd), ZTST ALWAYS y sin escribir z (0x106960). DIFERENCIA: aqui la prueba de z es GEQUAL con la
-   profundidad un 1 % mas cerca (la matriz x 0,99: la misma imagen en pantalla): el PS2 la dibuja antes que el coche, que
+   profundidad un 8 % mas cerca (la matriz x 0,92: la misma imagen en pantalla; con 0,99 la calzada tapaba trozos en
+   lomos y curvas): el PS2 la dibuja antes que el coche, que
    la tapa al dibujarse despues; en la lista transparente de la PowerVR con ALWAYS saldria encima del coche. Lo que
-   suba la carretera por delante del plano del coche mas de ese 1 % la tapa (el PS2 no). Con la niebla de la tabla (el
+   suba la carretera por delante del plano del coche mas de ese 8 % la tapa (el PS2 no). Con la niebla de la tabla (el
    original la deja encendida: 0x169ce0(0, 2, 1)) */
 static modelo_t faros_m; static pvr_poly_hdr_t faros_cab; static int faros_ok;
 static void focos_carga(const tex_t *t, const uint8_t *d, pvr_ptr_t dir);
@@ -13293,7 +14092,7 @@ static void faros_dibuja(matrix_t *mc, uint32_t ban, int choque)
 #ifdef DIAG_SIN_FAROS
     return;                                                     /* medida: sin la luz del suelo */
 #endif
-    memset(K, 0, sizeof K); K[0][0] = K[1][1] = K[2][2] = K[3][3] = 0.99f;
+    memset(K, 0, sizeof K); K[0][0] = K[1][1] = K[2][2] = K[3][3] = 0.92f;
 #ifdef FAROS_PLANO
     mat_load(&vista); mat_apply(mc); mat_apply(&K);             /* prueba: las tiras planas de antes (revision 45) */
     pvr_prim(&faros_cab, sizeof faros_cab);
@@ -13788,6 +14587,9 @@ static void sol_dibuja(void)
     if (ring > 0.999f) ring = 0.999f;
     spread = lw * facing * 0.4f; size *= 0.4f;
     flare *= vis; bright *= vis; ring *= vis;
+#ifdef PND     /* New York: the spots, the rings and the veil, faint and as large as the screen, are what the core has no time for */
+    if (!strncmp(curso[cur_nodo].zona, "NEWY", 4)) { mat_load(&vista); return; }
+#endif
     {   static const struct { int r; float a, t; int k; } F[] = {   /* objeto, posicion en el eje, tamano, alfa */
             { 0x0e, -1.7f, 0.18f, 0 }, { 3, -0.52f, 0.15f, 0 }, { 4, -0.47f, 0.15f, 0 }, { 5, -0.15f, 0.15f, 0 },
             { 7, 0.12f, 0.1f, 1 }, { 8, 0.16f, 0.09f, 0 }, { 0x0a, 0.17f, 0.06f, 0 }, { 9, 0.18f, 0.11f, 0 },
@@ -14008,9 +14810,9 @@ FRIO static void etapa_precalienta(void)
         memset(etapa.pvs_m, 0, (etapa.nmallas + 31) / 32 * 4);
         if (etapa.pvs_teo) memset(etapa.pvs_teo, 0, (2 * etapa.nnodos + 1) * 4);
         if (etapa.pvs_ult) memset(etapa.pvs_ult, 0, etapa.nnodos * 5 + (etapa.nmallas + 31) / 32 * 4);
-        if (etapa.pvs_mv) memset(etapa.pvs_mv, 0, PVS_NV * (4 * ((etapa.nmallas + 31) / 32) + 2 * etapa.nnodos));
-        etapa.pvs_sv[0] = etapa.pvs_sv[1] = etapa.pvs_sv[2] = -1;
-        etapa.pvs_s = -1; etapa.pvs_i = 0; etapa.pvs_on = 0;
+        if (etapa.pvs_mv) memset(etapa.pvs_mv, 0, (PVS_NV + PVS_JUNTA) * (4 * ((etapa.nmallas + 31) / 32) + 2 * etapa.nnodos));
+        memset(etapa.pvs_sv, 0xFF, sizeof etapa.pvs_sv);
+        etapa.pvs_s = -1; etapa.pvs_i = 0; etapa.pvs_on = 0; etapa.pvs_junto = 0;
     }
     prio_d = ND_PRIO - 1; prio_p = NB_PRIO - 1; prio_esp_d = prio_esp_p = 0; prio_alfa = PRECALIENTA_ALFA;
     lej_presion = 0; lej_pres_dg = 1e9f;                    /* (Rev 3.9.9.s: de cero) */
@@ -14072,7 +14874,7 @@ static unsigned coches_lee(void)
 {
     uint32_t sz, i; unsigned m = 0; uint8_t *b = gd_carga("COCHES.DAT", &sz);
     memset(ficha_modelo, 0xFF, sizeof ficha_modelo);
-    if (b && sz >= 4 + N_FICHAS && !memcmp(b, "CCH1", 4)) memcpy(ficha_modelo, b + 4, N_FICHAS);
+    if (b && sz >= 4 + 15 && !memcmp(b, "CCH1", 4)) memcpy(ficha_modelo, b + 4, 15);
     free(b);
     for (i = 0; i < N_FICHAS; i++) if (ficha_modelo[i] < 30) m |= 1u << i;
     return m;
@@ -14158,6 +14960,11 @@ static uint32_t cex_mul(uint32_t c, uint32_t luz)
 /* luz del coche en carrera (coche_luz): la del entorno 2 del original (scn_env_sun lista 2; 40D840(2) en 46BD30) en
    el marco del modelo; cex_luz_on = 0: la luz de tools/conv_coche.py (menu) */
 static float cex_L[3], cex_lv[12]; static int cex_luz_on;
+#ifdef PND
+static int env_on;                                              /* pnd_env.h: 1 the car reflects as on the PS2, 2 its paint all the time */
+#else
+#define env_on 0
+#endif
 FRIO static void coche_color(int c)                             /* (c2c9: FRIO, solo al cambiar la luz o el color) */
 {
     uint32_t k, i;
@@ -14175,7 +14982,7 @@ FRIO static void coche_color(int c)                             /* (c2c9: FRIO, 
                 }
                 col = 0xFF000000u | (uint32_t)(((p >> 16) & 255) * lr[0]) << 16 | (uint32_t)(((p >> 8) & 255) * lr[1]) << 8 | (uint32_t)((p & 255) * lr[2]);
             } else col = cex_mul(p, q >> 24);
-            if (e->tipo <= 2) col = cex_mul(col, (uint32_t)(255.0f * CARRO_BRILLO));   /* la pintura (1 y 2; no los cristales) */
+            if (e->tipo <= 2 && !env_on) col = cex_mul(col, (uint32_t)(255.0f * CARRO_BRILLO));   /* la pintura (1 y 2; no los cristales) */
 #ifdef LUCES_COCHE
             if (cex_luz_on && luz_bin && e->tipo >= LUZ_TIPO0 && refl_pos) {   /* Rev 3.9.6: el lado del sol (luz_aplica lo quita en la sombra) */
                 const float dl = luz_dl[luz_bin[2 * luz_tot + refl_pos[k] + i]];
@@ -14492,7 +15299,11 @@ static void refl_mezcla(const uint16_t *A, float aa, const uint16_t *B, float ab
     refl_env_luz = lum < REFL_LUZ_MIN ? REFL_LUZ_MIN : lum > 1 ? 1 : lum;
 }
 static int refl_turno;                                          /* cuadro par: la textura; impar: los vertices */
+#ifdef PND
+static inline float refl_rsq(float x) { return 1.0f / sqrtf(x); }
+#else
 static inline float refl_rsq(float x) { __asm__("fsrra %0" : "+f"(x)); return x; }   /* 1 / raiz (FSRRA) */
+#endif
 /* la textura de este cuadro: el mapa propio del coche visto desde la camara (su brillo de siempre: u = 0,5 + 0,5 N.der,
    v = 0,5 - 0,5 N.arr con N la normal que refleja hacia cada texel, N ~ R - I) por la luz del entorno (menos bajo techo)
    mas el entorno (refl_env); en una de las dos texturas que se alternan */
@@ -14666,6 +15477,10 @@ FRIO static void coche_cab_cex(void)
 #endif
 static int ent_listo; static uint8_t ent_igual[NPZ];            /* (coche_entorno) UV del reflejo puestos en este coche; piezas que no los rehacen */
 #endif
+#ifdef PND
+#include "pnd_env.h"
+#include "pnd_pair.h"
+#endif
 FRIO static void coche_cex(int c)
 {
 #ifndef SIN_ENTORNO_RAPIDO
@@ -14687,6 +15502,9 @@ FRIO static void coche_cex(int c)
     } else if (!(coche.ofs = calloc(coche.nvert, sizeof(uint32_t)))) { free(cex_n0); cex_n0 = NULL; return; }
     cex_n = w[3]; cex_ngrp = w[5];
     coche_cab_cex();
+#ifdef PND
+    env_car();
+#endif
     coche_color(c);
     coche_luces(0, 0, 0);                                       /* pilotos sin luces ni freno */
 #ifdef PRUEBA_FRENO_LOAD
@@ -15820,6 +16638,9 @@ static void luz_aplica(const matrix_t mc)
             q = luz_por(o0[i], f);
             if (la[b]) { const uint32_t c = lt[j]; if (c) q = luz_suma(q, j != b * LUZ_NCL ? c : luz_mul(c, ((uint32_t)up[p0 + i] * up[p0 + i]) >> 8)); }   /* el brillo de los emisores (lo que mira arriba, por vertice y al cuadrado: mas en lo horizontal, como un reflejo) */
             if (e->tipo == 1) v[i].c = (v[i].c & 0xFF000000u) | (q & 0xFFFFFFu);   /* (sin entorno: el color del vertice) */
+#ifdef PND
+            else if (env_on) ofs[i] = q;                        /* (its shine: env_verts) */
+#endif
             else { ofs[i] = q; v[i].c = luz_mul(c0, f > 256 ? 256 : f); }
         }
     }
@@ -16033,12 +16854,29 @@ static void coche_dibuja(int l, matrix_t *mc, int interior)
     int p;
     if (!ani.ok) { if (interior) return; mat_load(&vista); mat_apply(mc); dibuja_rango(&coche, l, coche.inicio[l], coche.inicio[l + 1], 0, 0, 0); return; }
     indices_delante = modelo_delante(&coche, (const float (*)[4])*mc);
+#ifdef PND
+    const int trasero = sin_trasero; sin_trasero |= pair_off;
+    look_on = 0;
+    if (!interior && look_use && (look_car[0].t || look_car[1].t) && fx <= 700.0f) {        /* (nearer than the lists' pictures, thinner things would show) */
+        const float (*const C)[4] = (const float (*)[4])*mc, (*const A)[4] = (const float (*)[4])ani_m[0]; float w[3], q[3], e[3];
+        for (p = 0; p < 3; p++) w[p] = ojo[p] - C[3][p];
+        for (p = 0; p < 3; p++) q[p] = w[0] * C[p][0] + w[1] * C[p][1] + w[2] * C[p][2] - A[3][p];
+        for (p = 0; p < 3; p++) e[p] = q[0] * A[p][0] + q[1] * A[p][1] + q[2] * A[p][2];
+        look_from(e);
+    }
+#endif
     for (p = 0; p < NPZ; p++) {
         uint32_t a = ani.ini[l][p], b = ani.ini[l][p + 1];
         if (b <= a || (interior ? p != PZ_INTERIOR && p != PZ_FAROS : p == PZ_INTERIOR)) continue;
-        mat_load(&vista); mat_apply(mc); mat_apply(&ani_m[p]);
+        mat_load(&vista); mat_apply(mc);
+        if (interior && p == PZ_FAROS) {                        /* 46AE70 con vm = 2: en el marco del habitaculo, sin car+F0 */
+            matrix_t f __attribute__((aligned(32))); m_id(f); m_tras(f, ani.pz[p][0], ani.pz[p][1], ani.pz[p][2]); m_rx(f, ani.roof); mat_apply(&f);
+        } else mat_apply(&ani_m[p]);
         dibuja_indices(&coche, l, ani.idx + a, b - a);
     }
+#ifdef PND
+    sin_trasero = trasero; look_on = 0;
+#endif
     indices_delante = 0;
 }
 /* ---------------------------------------------------------------- el piloto y la acompanante (comun/robot.c)
@@ -16055,7 +16893,11 @@ static int chr_ok;
 /* tablas fijas (nada de memoria nueva despues de la ruta: la ruta crece por arriba del monton) */
 #define CHR_PZ 192                                              /* piezas (CHR0505.DAT: 96; FINCHR2C.DAT del final: 177) */
 #define CHR_MT 320                                              /* matrices de las piezas (CHR0517.DAT: 194; FINCHR2C.DAT: 307) */
+#ifdef PND
+#define CHR_MAT 24                                              /* (20 with the American girl, in the endings) */
+#else
 #define CHR_MAT 16                                              /* materiales distintos (3) */
+#endif
 static matrix_t chr_S[CHR_MT] __attribute__((aligned(32)));    /* por pieza y matriz: vista x coche x asiento x paleta */
 static int32_t chr_L[CHR_MT][3];                                /* la luz en el marco de cada una (x 256) */
 static uint16_t chr_m0[CHR_PZ];                                 /* primera matriz de cada pieza */
@@ -16213,7 +17055,11 @@ FRIO static int robot_carga(int pil, int aco)
 }
 /* matrices de cada pieza y tablas de color del cuadro (una vez, antes de las listas) */
 /* el final de recreativa: las piezas de objeto de rob_disp (cara, ojos y manos) que lleva puestas cada robot */
+#ifdef PND
+#define FIN_MORF 160                                            /* (las caras tienen hasta 138 mallas) */
+#else
 #define FIN_MORF 48
+#endif
 static uint16_t (*fin_morf)[FIN_MORF];                          /* (pieza, numero de malla en la pieza) -> malla del modelo (en
                                                                    el hueco de la etapa, con la pareja del final) */
 static int fin_pieza_activa(const robot_ctx_t *rx, const rpieza_t *pz)
@@ -16523,11 +17369,17 @@ static void robot_dibuja(robot_ctx_t *rx, int l)
 typedef struct { int ok, np; float radio, r[NTRUEDA][5]; uint16_t *idx, ini[3][NPZ_MAX + 1]; } tani_t;
 static tani_t tani[NMODT];
 static float traf_giro[NTRAF];                                  /* -car+40 (rad) de cada coche de trafico */
+#ifdef PND
+static void tre_make(int m);
+#endif
 FRIO static void traf_ani_lee(int m)
 {
     const uint32_t *w = (const uint32_t *)mtraf[m].ruta, *q;
     tani_t *a = tani + m;
     free(a->idx); memset(a, 0, sizeof *a);
+#ifdef PND
+    tre_make(m);
+#endif
     if (!w || mtraf[m].paso_ruta != 1 || mtraf[m].nruta < 3 || (memcmp(w, "TCX1", 4) && memcmp(w, "TCX9", 4))) return;
     q = w + 3 + (memcmp(w, "TCX9", 4) ? 3 : 9) * w[2];        /* (TCX9: los coches de carreras, 8 colores) */
     if (q + 3 + 5 * NTRUEDA > w + mtraf[m].nruta || memcmp(q, "TAN1", 4) || q[1] != NTRUEDA) return;
@@ -16593,6 +17445,9 @@ FRIO static void rc_modelos_carga(uint8_t *buf, uint32_t cap)
         compacta_modelo_de(mo, buf != NULL);
         if (mo->datos == buf) { dbglog(DBG_ERROR, "RIVAL: sin RAM para %s\n", nom); libera_modelo(mo); break; }
         rc_mod_id[k] = m; rc_nmod++;
+#ifdef PND
+        ex_glass(mo, m);
+#endif
         {   uint32_t j; float lo = 0, hi = 0;
             for (j = 0; j < mo->nmallas; j++) if (mo->mallas[j].nodo > 0) traf_con_lod[NMODTRAF + k] = 1;
             for (j = 0; j < mo->nvert; j++) { float z = mo->verts[j].z; if (z < lo) lo = z; if (z > hi) hi = z; }
@@ -16902,6 +17757,9 @@ static void traf_anima_paso(float dt)
         if (traf_giro[i] < -(float)M_PI) traf_giro[i] += 2 * (float)M_PI;
     }
 }
+#ifdef PND
+#include "pnd_traf.h"
+#endif
 /* un coche de trafico en la lista l con la matriz mt (ya con solo_lod puesto): carroceria y ruedas */
 static void traf_dibuja(int i, int l, matrix_t *mt)
 {
@@ -17016,6 +17874,11 @@ static void sombra_dibuja(matrix_t mc)
     if (!nsvol || cur_nodo < 0) return;
     sombra_luz(d);
     for (k = 0; k < 3; k++) L[k] = d[0] * mc[k][0] + d[1] * mc[k][1] + d[2] * mc[k][2];   /* al marco del coche */
+#ifdef PND     /* each point's only to a little below the road's plane: the core pays for a volume's hidden part, the PowerVR did not */
+    float up[3], h0 = 0, fall = -(d[0] * yo.up[0] + d[1] * yo.up[1] + d[2] * yo.up[2]);
+    for (k = 0; k < 3; k++) { up[k] = yo.up[0] * mc[k][0] + yo.up[1] * mc[k][1] + yo.up[2] * mc[k][2]; h0 += yo.up[k] * (mc[3][k] - yo.pos[k]); }
+    fall = fall > 0.05f && h0 > -0.5f && h0 < 20 ? 1 / fall : 0;       /* (a scene's car elsewhere: as long as the original's) */
+#endif
     for (j = 0; j < nsvol; j++) {
         const svol_t *sv = svol + j; uint32_t i, n = 0;
         for (i = 0; i < sv->ne && n + 2 <= SOMBRA_TRI; i++) {
@@ -17035,6 +17898,9 @@ static void sombra_dibuja(matrix_t mc)
             memcpy(P[0], sv->v + 3 * ia, 12); memcpy(P[1], sv->v + 3 * ib, 12);
             for (q = 0; q < 2; q++) {                           /* extremo lejano: a - l = a + 25 d */
                 float x = P[q][0], y = P[q][1], z = P[q][2], w, x2, y2, z2, w2, s = SOMBRA_EXT;
+#ifdef PND
+                if (fall > 0) { const float h = x * up[0] + y * up[1] + z * up[2] + h0; s = h > 0 ? (1.2f * h + 0.5f) * fall : 0.5f * fall; if (s > SOMBRA_EXT) s = SOMBRA_EXT; }
+#endif
                 mat_trans_single3_nodivw(x, y, z, w);
                 if (w < cerca + 0.05f) return;                  /* la camara en el coche: sin sombra */
                 x2 = P[q][0] + s * L[0]; y2 = P[q][1] + s * L[1]; z2 = P[q][2] + s * L[2];
@@ -17097,11 +17963,23 @@ static void coche_suelta(void)
    completo COCHEnn.DAT: los dos a la vez no caben en el bloque del coche (COCHE_RAM). coche_pide_ligero lo pone el
    arranque de la carrera y lo quita el menu; sin COCHEnnL.DAT (datos de antes) se queda el completo (coche_sin_ligero) */
 static int coche_ligero, coche_pide_ligero; static uint32_t coche_sin_ligero;
+#ifdef PND
+static int pnd_full_car(void);                               /* pnd_extra.h */
+#else
+#define pnd_full_car() 0
+#endif
 FRIO static int coche_carga(int k)
 {
-    char nom[16]; int r, prest = union_prestable(), lig = coche_pide_ligero && ficha_modelo[k] < 30 && !((coche_sin_ligero >> k) & 1);
+    char nom[16]; int r, prest = union_prestable(), lig = coche_pide_ligero && !pnd_full_car() && ficha_modelo[k] < 30 && !((coche_sin_ligero >> k) & 1);
     uint32_t ct = 0, c, i;
+#ifdef PND
+    static int par; const int quiere = coche_pide_ligero && pnd_full_car() && ficha_modelo[k] < 30;
+    if (k == coche_ficha && coche.tv && par != quiere) coche_ficha = -1;
+#endif
     if (k == coche_ficha && coche.tv && coche_ligero == lig) return 0;
+#ifdef PND
+    par = pair_want = quiere; pair_off = 0; look_forget();
+#endif
     libera_modelo(&coche); coche_ficha = -1; cex_n = 0; nsvol = 0; ani.ok = 0;
     if (ficha_modelo[k] < 30) sprintf(nom, lig ? "COCHE%02dL.DAT" : "COCHE%02d.DAT", k); else strcpy(nom, "COCHE.DAT");
     musica_pausa_lectura(1);                                    /* el GD para el coche (la musica tira del anillo) */
@@ -17111,6 +17989,9 @@ FRIO static int coche_carga(int k)
         r = prest ? lee_modelo_en(&coche, nom, hueco_union, cap_union - union_fsp) : lee_modelo(&coche, nom);
     }
     musica_pausa_lectura(0);
+#ifdef PND
+    pair_want = 0;
+#endif
     coche_ligero = lig;
     if (r) { dbglog(DBG_ERROR, "coche: no se pudo leer %s (%d)\n", nom, r); return r; }
     if ((r = sube_modelo(&coche))) {                            /* sin VRAM: fuera la cache del menu y otra vez */
@@ -17240,6 +18121,9 @@ FRIO static void fin_empieza(int como)
 {
     fin_carrera_t c;
     c.variante = variante; c.puntos = puntos; c.corazones = variante == 2 ? infarto_disp() : 0;
+#ifdef PND
+    c.record = rk_millas; rk_millas = 0;
+#endif
     c.mis_meta = c.mis_tipo = c.mis_nota = c.mis_superada = 0; c.mis_ant = 7; c.mis_millas_nota = c.mis_millas_ant = 0;
     if (variante == 6 && rival_mis()) {                         /* COAST 2 COAST: 4EF550 y el modo 35 de la mision */
         const rival_mision_t *mi = rival_mis();
@@ -17310,7 +18194,11 @@ FRIO static void tabla_entra(void)
    - Uno por curso (codigo del tablero + preset), en la RAM y en la VMU (fichero ORGHppcc, cc = codigo, pp = preset),
      guardado en un hilo al llegar a la meta si mejora el tiempo del que habia. */
 #define GH_PASO 8                                               /* pasos de logica entre muestras (7,5 por segundo) */
+#ifdef PND
+#define GH_MAX 10000                                            /* (22 min 13 s: the courses of 15 stages, which have the PS2's ghosts too) */
+#else
 #define GH_MAX 2400                                             /* muestras (5 min 20 s) */
+#endif
 typedef struct { uint8_t nodo, fl; uint16_t d; int16_t x, a, der, v; } gh_m_t;   /* fl: bit 0 union, bits 1..2 rama + 1 */
 typedef struct { char marca[4]; uint16_t ver, clave; uint32_t n, total_ms, modelo; } gh_cab_t;
 static gh_m_t *gh_rec, *gh_rep;                                 /* (C2C 4) la grabacion y el fantasma: en el monton solo en la */
@@ -18005,6 +18893,9 @@ static void meta_camara(void)
 static uint8_t *or_buf;                                     /* la imagen, reservada al arrancar (en el menu no hay 1 MB seguido) */                            /* la imagen mide 1.006.028 B; 1 MB y 64 KB de margen */
 int or_programa_lanza(void)
 {
+#ifdef PND
+    return -1;                                                  /* (no such program here: before the stages' memory is let go) */
+#endif
     static uint8_t *img;
     uint32_t tam = 0; int r; char s[64];
     /* los huecos fijos de la etapa y de la union parten el monton y no dejan ni 800 KB seguidos: se sueltan aqui (si
@@ -18064,6 +18955,11 @@ static void lb_prueba(void)
            malos, (double)emax_v, (double)emax_f, (double)emax_m);
 }
 #endif
+#ifdef PND
+#include "pnd_extra.h"
+#include "pnd_sfx.h"
+//#include "pnd_make.h"      /* EXTRAS.DAT y los otros dos, de la ISO de PS2 al arrancar: ahora los hace el instalador */
+#endif
 int main(int argc, char **argv)
 {
     /* bufer de parametros de TA_VB_BYTES (x2); opacos con bloques de 32 (el suelo cercano toca muchas teselas) y 4
@@ -18081,11 +18977,18 @@ int main(int argc, char **argv)
     int64_t reloj = 0; uint64_t gd_us_ant = 0; int tras_carga = 0; uint32_t nuevo_pend = 0; float lejos_obj = lejos;
     uint64_t c_log = 0, t_log = 0, t_ini = timer_ms_gettime64(); float ms_log = 0, t_carga = 0;
     (void)argc; (void)argv;
+#ifdef PND
+    ex_start();
+#endif
     registro_inicia();                                          /* la consola serie, sin esperas en carrera */
     ta_teo_tab_pon();
 
     /* 1: datos del disco a la RAM (la pantalla de texto aun sin PowerVR) */
     menu_precarga();                                            /* las tablas de MENU.DAT antes que nada (huecos) */
+#ifdef PND
+    cerca_mip = getenv("PND_ROAD") ? atoi(getenv("PND_ROAD")) : !access("EXTRAS.DAT", R_OK);
+    sky_start();
+#endif
     sfx_inicia();                   /* y los efectos (SFX.DAT se lee entero de paso, ~470 KB): luego no cabia en NTSC */
     elige_video();
     vid_set_mode(modo_video, PM_RGB565);
@@ -18230,6 +19133,9 @@ int main(int argc, char **argv)
        monton ("Out of memory" al arrancar) y al empezar la carrera tampoco hay 113 KB seguidos; se lee al subir la
        union de la meta (curso_paso) y se suelta de vuelta al menu (curso_al_menu) */
     texto_arriba("", NULL, NULL); texto_centro("");
+#ifdef PND
+//    mk_prepare();             /* pnd_make.h */
+#endif
     /* VMU: icono del fichero de guardado y LCD de los mandos (VMU.DAT); el logo en la LCD desde ya (pelicula y titulo) */
     if (!vmu_inicia()) { vmu_lcd_logo(); vmu_lcd_paso(); }
     /* menus del original (MENU.DAT): usan la VRAM del HUD de carrera, que se baja mientras tanto */
@@ -18248,6 +19154,9 @@ int main(int argc, char **argv)
     }
 #if !defined(PRUEBA_AUTO) && !defined(PRUEBA_JUGADOR) && !defined(PRUEBA_SALON_COMPRAS)   /* las pruebas automaticas van directas */
 #ifndef PRUEBA_SIN_VIDEO
+#ifdef PND
+    if (!getenv("PND_AGAIN"))                                   /* (another language: straight to the title) */
+#endif
     if (video_titulo) video_titulo();                           /* gancho: pelicula de inicio antes del titulo */
 #endif
 #endif
@@ -18259,6 +19168,12 @@ int main(int argc, char **argv)
     t0 = timer_ms_gettime64();
 
     for (;;) {
+#ifdef PND
+        pnd_salida(estado == CUENTA, estado == CARRERA);
+        ex_step(estado == TITULO, estado == CUENTA, pausa);
+        gr_picture(fin_on || juego_sp ? 0 : estado == META ? 1 : estado == AGOTADO ? 2 : 0, (int)t_estado);
+        fk_step(estado == CARRERA);
+#endif
         pres_espera(estado != TITULO);                          /* en carrera: el campo de este cuadro (FPS_OBJETIVO) */
 #ifndef SIN_SALTO
         {   /* salto progresivo adaptativo (Rev 2.9.4, ver SALTO_*): el nivel por el trabajo de cada cuadro */
@@ -18325,9 +19240,27 @@ int main(int argc, char **argv)
             { uint64_t g = gd_us_juego(); if (reloj) reloj += (int64_t)(g - gd_us_ant) * 60; gd_us_ant = g; }
             if (!reloj || reloj > ahora) reloj = ahora;
             if (tras_carga) { tras_carga--; reloj = ahora - PERIODO_60; }   /* recien cargada la carrera: un paso */
+#ifdef PND
+            /* as the original: in a race a step for each of the fields the pace is kept by (pres_espera), which are the screen's */
+            {   static uint32_t g0, n; static int64_t t0; static uint64_t gd0; static int known, no; const uint32_t went = pres_ritmo - g0;
+#ifdef PRUEBA_AUTO
+                static int how = -1; if (how < 0) how = no = getenv("PND_STEP") && !atoi(getenv("PND_STEP"));
+#endif
+                if (lim_on && known && !no && !tras_carga && gd0 == gd_us_ant) {
+                    reloj = ahora - went * PERIODO_60; n += went;
+                    if (n >= 600) {                             /* (a screen that is not of 60: the clock) */
+                        const int64_t c = (ahora - t0) / PERIODO_60; no = c * 100 > n * 103LL || c * 103 < n * 100LL; n = 0; t0 = ahora;
+                    }
+                } else n = 0, t0 = ahora;
+                known = lim_on; g0 = pres_ritmo; gd0 = gd_us_ant;
+            }
+#endif
             d = ahora - reloj;
             pasos = d > 0 ? (int)((d + PERIODO_60 / 2) / PERIODO_60) : 0;
             if (pasos > PASOS_MAX) { pasos = 1; reloj = ahora - PERIODO_60; }
+#if defined(PND) && defined(PRUEBA_AUTO)
+            { extern void pnd_stepped(int) __attribute__((weak)); if (pnd_stepped) pnd_stepped(pasos); }
+#endif
             reloj += pasos * PERIODO_60; if (pasos > 1) saltos += pasos - 1;
             if (!pasos) { nuevo_pend |= nuevo; nuevo = 0; } else { nuevo |= nuevo_pend; nuevo_pend = 0; }
 #ifdef DIAG_SALIDA                                              /* medida: cada cuadro dibujado de la escena de la salida */
@@ -18586,7 +19519,11 @@ int main(int argc, char **argv)
                 if (sfx_ok && !voz_ok && union_prestable())            /* (Rev 2.9.9.b) no cupo al arrancar */
                     voz_ok = !voces_inicia_en(hueco_union, cap_union - union_fsp);
                 if (voz_ok && union_prestable())
-                    sfx_voces_juego(variante == 2 ? (infarto_preset(preset_curso), infarto_voces()) : variante == 5 ? "VOCESH.DAT" : variante == 6 ? "VOCESC.DAT" : "VOCES.DAT", hueco_union, cap_union - union_fsp);   /* (sin el final del frontal; C2C 4: el campeonato con VOCESH.DAT tal cual) */
+                    sfx_voces_juego(
+#ifdef PND
+                                    pnd_voces
+#endif
+                                    (variante == 2 ? (infarto_preset(preset_curso), infarto_voces()) : variante == 5 ? "VOCESH.DAT" : variante == 6 ? "VOCESC.DAT" : "VOCES.DAT"), hueco_union, cap_union - union_fsp);   /* (sin el final del frontal; C2C 4: el campeonato con VOCESH.DAT tal cual) */
                 if (variante == 2) { infarto_preset(preset_curso); if (infarto_inicia()) { dbglog(DBG_ERROR, "MODO: sin INFARTO.DAT\n"); variante = 1; } }
                 else infarto_libera();                          /* 64 KB de tablas: solo en su modo */
                 if (voz_ok) { voces_modo(variante == 2); if (variante != 2) sfx_voz_grupo(-1); }
@@ -18628,7 +19565,12 @@ int main(int argc, char **argv)
                    antes hud_ok = 0 y la carrera y las siguientes sin HUD) */
                 if (hud_ok && hud_sube_tex()) dbglog(DBG_ERROR, "HUD: sin RAM o VRAM para sus texturas (se suben al dibujarlas)\n");
                 /* los camiones de OUTRUN2SP (TRAFKn.DAT): detras del HUD, con la pantalla de carga en pausa, antes de la zona */
-                if (juego_sp && union_prestable()) camion_carga(hueco_union, cap_union - union_fsp);
+#ifdef PND
+                if ((juego_sp || camp_listas() || (variante == 2 && preset_curso != 1)) && union_prestable())   /* (the trucks of the requests' lists; Heart Attack 24) */
+#else
+                if (juego_sp && union_prestable())
+#endif
+                camion_carga(hueco_union, cap_union - union_fsp);
                 if (rival_mis()) {                              /* 47CF40 y los modelos de sus coches (RCmm.DAT) */
                     rival_prepara();
                     rc_modelos_carga(union_prestable() ? hueco_union : NULL, cap_union - union_fsp);
@@ -18735,6 +19677,9 @@ int main(int argc, char **argv)
                cuadros. La escena 2C000A (GO en su cuadro 240) empieza a los 60 de GAME, asi su GO cae en el 60. */
             if (sal_on) {                                       /* la escena de la salida (SALIDA.DAT) */
                 int f = salida_juego_paso();
+#ifdef PND
+                if (etapa.cabs[0]) pnd_grada(f);
+#endif
                 if (f == 120 && voz_ok) voces_salida();         /* GAME (temporizador 180): su init dice 0x82 */
                 if (f >= 240) { estado = CARRERA; t_estado = 0; }   /* temporizador 60: el coche sale */
             } else {
@@ -19031,6 +19976,13 @@ int main(int argc, char **argv)
                         ev = (ev & ~CUR_SIGUIENTE) | CUR_META;
                         dbglog(DBG_INFO, "CURSO: Contrarreloj de una etapa (codigo %d): GOAL al pasar el stage clear\n", ta_codigo);
                     }
+#ifdef PND
+                    /* 0x1ce748: the goal of a stage started from the map, past position 150 of the right road (with the road
+                       beyond it already read) */
+                    if (camp_una && cur_rama == 1 && s_sig >= 0 && s_union >= 0 && yo.s >= s_union + 151 * m_pos) {
+                        ev |= CUR_META; dbglog(DBG_INFO, "CAMP: goal of the stage alone\n");
+                    }
+#endif
                     if (ev & CUR_SIGUIENTE) {
                         texto_centro(zona_nombre(cur_nodo)); t_estado = 0;
                         /* el recorte por CPU (lejos) era de la geometria de la etapa que se deja: la nueva vuelve a la
@@ -19043,12 +19995,24 @@ int main(int argc, char **argv)
                         {   float t = salto_lejos(salto_q);
                             if (t > lejos_obj) t = lejos_obj;
                             if (lejos < t) lejos = t; }
+#ifdef PND
+                        /* 0x1cef54: the C2C missions add a fixed time, not the table's */
+                        int amp = variante == 6 ? 0xf3c : tim_zona(cur_nodo, curso[cur_nodo].nivel);
+                        if (ex_on && amp > 0 && menu_nombre_es("SINVER")) amp += (int)(20 * TIM_HZ);   /* un truco de este port */
+#else
                         int amp = tim_zona(cur_nodo, curso[cur_nodo].nivel);
+#endif
                         etapa_acaba(curso[cur_nodo].nivel - 1); etapa_entra(cur_nodo);   /* 44FF20: stage clear */
+#ifdef PND
+                        if (camp_una) tim_cuadros = 0;          /* 0x1cef74: the time of the stage, not added */
+#endif
                         pt_bonus_etapa(); tim_cuadros += amp; tiempo = tim_cuadros / TIM_HZ; t_ext = 0;
                         dbglog(DBG_INFO, "TIEMPO: punto de control +%d cuadros (dificultad %d, etapa %d)\n", amp, TIM_DIF, cur_nodo);
                         if (voz_ok) voces_checkpoint();         /* EXTEND TIME: efecto 0x4d y voz 0x16c */
                         if (variante == 2) { infarto_etapa(cur_nodo, curso[cur_nodo].nivel); ha_meta_carga(); }   /* stage clear */
+#ifdef PND
+                        if (variante == 5 && camp_una) { camp_fin_etapa(); camp_repite(); camp_etapa(camp_tipo_nodo(cur_nodo)); } else
+#endif
                         if (variante == 5) { camp_fin_etapa(); camp_etapa(camp_tipo_nodo(cur_nodo)); }   /* 0x1cec50, 0x22ac00 */
 #ifdef DIAG_VRAMLOG
                         vl_marca("checkpoint etapa %d", cur_nodo);
@@ -19090,6 +20054,9 @@ int main(int argc, char **argv)
                         estado = META; t_estado = 0; pt_bonus_etapa(); texto_centro("GOAL!"); meta_s0 = yo.s; meta_dec = -1;
                         if (variante == 2) infarto_meta();      /* 44FF10 */
                         if (variante == 5) camp_fin_etapa();
+#ifdef PND
+                        if (variante == 5) camp_meta();
+#endif
                         if (voz_ok) voces_meta();
                         meta_entra();                           /* modo 19: la escena de la meta (demo/meta.c) */
                         dbglog(DBG_INFO, "CURSO: GOAL en %.4s (s %.0f), VRAM libre %uK (zona %uK), %u texturas rebajadas\n", curso[cur_nodo].zona,
@@ -19132,6 +20099,9 @@ int main(int argc, char **argv)
 #else
 #define TABLA_AUTO 0
 #endif
+#ifdef PND
+            if (estado == META && gr.last) fin_t = gr.last;     /* what the grade takes */
+#endif
             if (estado == META && (variante == 1 || variante == 7) && !juego_sp && (!auto_ || TABLA_AUTO)) {   /* GAD 0x19e6d0 */
                 int solo_ = tabla_solo();               /* Rev 2.9.4: 0x19e918 (paso 0 en el primer paso del GAD) */
                 if (!tabla_on && !tabla_hecha && !fin_on && t_estado >= (solo_ ? 0u : (uint32_t)(META_CUADROS - 0x3fc)))
@@ -19169,6 +20139,9 @@ int main(int argc, char **argv)
             if (estado != FIN) pt_msg_paso();
             if (!fin_on && FIN_ATRACCION && ((nuevo & CONT_START) || t_estado > (uint32_t)fin_t)) {   /* demo de atraccion: al menu */
                 meta_sale(); lejos_obj = lejos = LEJOS_MAX;
+#ifdef PND
+                gr_end();
+#endif
                 estado = TITULO; auto_ = 0; nuevo = 0; texto_centro(""); hud_baja_tex(); menu_entra(manual_, pista, NPISTAS);
             } else if (!fin_on && juego_sp && (fin24 || t_estado > (uint32_t)fin_t)) {
                 int a25 = 1, como = fin24 ? fin24_como : estado == META ? FIN_META : FIN_TIEMPO;
@@ -19210,20 +20183,34 @@ int main(int argc, char **argv)
                            rival_puesto() + 1, rival_total(), mision_nota(), c2c_nota_ant);
                 }
                 if (tabla_on) { fin_tabla_sale(); tabla_on = 0; }   /* salida del modo 19: la tabla de la meta fuera */
+#ifdef PND
+                gr_end();
+#endif
                 rk_un_jugador(estado == META, auto_);                  /* Rev 2.9.3: los records de UN JUGADOR */
                 fin_empieza(estado == META ? FIN_META : FIN_TIEMPO); fin_on = 1;   /* 33 (sin red) -> 34 / 20 -> 34 */
             }
             if (fin_on) {                                       /* modos 34 / 35 / 27 (demo/fin.c) */
+#ifdef PND
+                int rf = pz.on ? pz_step(nuevo) : fin_paso(nuevo);
+#else
                 int rf = fin_paso(nuevo);
+#endif
                 nuevo = 0;
                 if (rf != FIN_SIGUE) { fin_on = 0; meta_sale(); lejos_obj = lejos = LEJOS_MAX; texto_centro(""); }
                 if (rf == FIN_SIGUIENTE) {                      /* 495A60: con 495B80 y la nota >= +0x24 (4) la subclave
                                                                    siguiente si existe; despues el modo 30 */
                     int mi_ = menu_mision(), sg = mi_ >= 0 ? rival_siguiente(mi_) : -1;
                     if (sg >= 0 && rival_mis() && menu_nota_de(rival_mis()->clave, rival_mis()->sub) >= 4) menu_elige_mision(sg);
+#ifdef PND
+                    rf = sg < 0 ? FIN_MENU : FIN_REINTENTA;     /* the last of its key: to the map, not the same mission again */
+#else
                     rf = FIN_REINTENTA;
+#endif
                 }
                 if (rf == FIN_REINTENTA) { estado = TITULO; mundo_fuera = 0; reintenta = 1; meta_suelta(); }   /* modo 30: la salida con lo elegido */
+#ifdef PND
+                else if (rf == FIN_MENU && pz_start()) { }      /* 36, and then 28 */
+#endif
                 else if (rf == FIN_MENU) {                      /* 28 */
                     estado = TITULO; mundo_fuera = 0; hud_baja_tex(); camp_libera(); gh_suelta(); menu_entra(manual_, pista, NPISTAS);
                     /* 49AF90 estado 3: sin la consola (43F860 = 0) y sin [65994C] vuelve al frontal de recreativa (modo 10) */
@@ -19371,6 +20358,9 @@ int main(int argc, char **argv)
         if (fin24) pon_vista(final_vista()->ojo, final_vista()->mira, final_vista()->balanceo);
         else pon_vista(ojo_, mira, estado != TITULO && cam_ok ? cam.balanceo : 0.0f);
         pon_coche(&yo, mod_coche);
+#ifdef PND
+        pair_step(estado == CARRERA && !fin24 && !sal_espera);
+#endif
         coche_trasero_paso(estado == CARRERA);                  /* (Rev 2.9.8 P3) la camara en el cono trasero */
 #ifdef DIAG_SALIDA
         if (sal_on && (sal_f < 3 || sal_f % 20 < 2) && sal_f <= 125) {
@@ -19392,7 +20382,12 @@ int main(int argc, char **argv)
         if (cex_n) coche_luces(ani.ban, estado != TITULO && (meta_pas ? meta.freno != 0 : fis_ok ? fis.freno_op != 0 : yo.freno_ant > 0.0f), estado != TITULO && ani.caliente);   /* car+38 != 0 (con la fisica del original coche_paso no toca freno_ant: los pilotos del freno no se encendian nunca) */
 #endif
 #ifdef LUCES_COCHE
-        if (cex_n) { int r_ = refl_elige(estado != TITULO); if (r_) { coche_reflejo(mod_coche, r_); ENT_OTRO(); } else { coche_entorno(mod_coche); luz_aplica(mod_coche); } }
+        if (cex_n) { int r_ = refl_elige(estado != TITULO); if (r_) { coche_reflejo(mod_coche, r_); ENT_OTRO(); } else {
+#ifdef PND
+            if (env_frame(mod_coche, estado != TITULO)) env_verts(mod_coche); else
+#endif
+            coche_entorno(mod_coche);
+            luz_aplica(mod_coche); } }
 #else
         if (cex_n) { int r_ = refl_elige(estado != TITULO); if (r_) { coche_reflejo(mod_coche, r_); ENT_OTRO(); } else coche_entorno(mod_coche); }
 #endif
@@ -19472,7 +20467,7 @@ int main(int argc, char **argv)
                     }
                     if (res > tope_g / 100 * RESERVA_MAX) res = tope_g / 100 * RESERVA_MAX;
                     if (resv > VTX_ETAPA_MAX / 100 * RESERVA_MAX) resv = VTX_ETAPA_MAX / 100 * RESERVA_MAX;
-                    if (cn_activo) res = resv = 0;              /* (Rev 2.9.9: corte_nodos ya la ha hecho caber entera) */
+                    if (cn_activo || VTX_SIN_CORTE > VTX_ETAPA_MAX) res = resv = 0;              /* (Rev 2.9.9: corte_nodos ya la ha hecho caber entera) */
                     ta_tope_etapa -= res; vtx_reserva = resv; ta_et_corto = 0;
                 for (i = 0; i < 3; i++)                         /* etapa, union y etapa siguiente: las que esten subidas */
 #ifdef DIAG_CICLO
@@ -19512,6 +20507,9 @@ int main(int argc, char **argv)
                 ta_en_bo = 1;
                 bo_dibuja(l);                                   /* pajaros y demas de la union (4A9DF0) */
                 if (variante == 2 || variante == 5) ha_obj_dibuja(l);   /* INFARTO y campeonatos: conos, monedas... (comun/haobj.c) */
+#ifdef PND
+                ex_draw(l, estado == CARRERA, estado == CUENTA ? (sal_on ? (sal_f < 120 ? 360 - sal_f : 300 - sal_f) : 360 - (int)t_estado) : 0, estado == META);
+#endif
                 ta_en_bo = 0;
                 POP_CAT(1);
             }
@@ -19520,7 +20518,7 @@ int main(int argc, char **argv)
             if ((estado != TITULO && !mundo_fuera && coche_modo(estado == CARRERA) == 2) || (estado == TITULO && menu_coche3d()) || (fin24 && final_vista()->coche)) {
 #ifndef DIAG_SIN_COCHE
                 sin_cerca = coche_sin_cerca(estado == CARRERA);                  /* (Rev 2.9.6) la persecucion: sin lo que solo se ve de cerca */
-                sin_trasero = tras_dentro;                      /* (Rev 2.9.8 P3) la camara detras: sin lo que no se ve */
+                sin_trasero = tras_dentro ? NODO_TRASERO : 0;                      /* (Rev 2.9.8 P3) la camara detras: sin lo que no se ve */
                 coche_dibuja(l, &mod_coche, 0);
                 sin_cerca = sin_trasero = 0;
 #endif
@@ -19541,6 +20539,9 @@ int main(int argc, char **argv)
             PRF(6);
 #ifdef DIAG_TRAF
             if (l == 0) traf_vistos = 0;
+#endif
+#ifdef PND
+            if (l == 2) tre_tell();
 #endif
             for (i = 0; i < NTRAF; i++) {                       /* trafico: solo el que esta delante a la vista */
                 static matrix_t mt __attribute__((aligned(32)));
@@ -19568,7 +20569,13 @@ int main(int argc, char **argv)
                     static const uint32_t TO[4] = { 0, 0xA00000u, 0x00A000u, 0x0000C0u };   /* (DESVIACION: el color x 0,5 + el */
                     tin_s = 128; tin_o = TO[(t->ha_m >> 16) & 3];                          /* rojo / verde / azul por el especular; */
                 }                                                                          /* 0x111bb0 SIN averiguar) */
+#ifdef PND
+                if (l == 2) tre_draw(t->modelo, mt, zv);
+#endif
                 traf_dibuja(i, l, &mt);                         /* carroceria y ruedas girando (4AD530) */
+#ifdef PND
+                if (t->rc) ex_driver(l, t, (const float (*)[4])mt, zv);
+#endif
                 mtraf[t->modelo].remap = NULL; solo_lod = -1; tin_s = tin_o = 0;
             }
             POP_CAT(4);
@@ -19636,9 +20643,16 @@ int main(int argc, char **argv)
                         hud_aviso(CU[t_cuenta / 60], t_cuenta % 60, 1);
                     }
                     if (estado == CARRERA && fac_on) hud_aviso("BIFURCA", t_bif % 60, 1);   /* 2B0000 (4BB890) */
+#ifdef PND
+                    /* the goal is on the right: the original's sign, or without it a small one */
+                    if (camp_una && estado == CARRERA && !fk_draw() && aviso_rama) hud_aviso_en("META", 59, 130, 45, 0.4f);
+#endif
                     if (t_ext < 240) hud_aviso("TIEMPO_EXT", t_ext / 5, 1);
-                    if (estado == META && !(variante == 6 && mision_dibuja_fin((int)t_estado))) hud_aviso("META", t_estado < 59 ? t_estado : 59, 1);
-                    if (estado == AGOTADO) hud_aviso("FIN_TIEMPO", t_estado < 40 ? t_estado : 40 + (t_estado - 40) % 8, 1);
+#ifndef PND
+                    const struct { int sign; } gr = { 1 };
+#endif
+                    if (estado == META && gr.sign && !(variante == 6 && mision_dibuja_fin((int)t_estado))) hud_aviso("META", t_estado < 59 ? t_estado : 59, 1);
+                    if (estado == AGOTADO && gr.sign) hud_aviso("FIN_TIEMPO", t_estado < 40 ? t_estado : 40 + (t_estado - 40) % 8, 1);
                     if (he.rev_on) hud_aviso("CAMBIA", cuadro % 30, 1);
                     if ((variante == 2 || variante == 5) && (estado == CARRERA || estado == META)) {   /* INFARTO: el medidor (45FB80) */
                         int rt, rm, rcu;
@@ -19672,6 +20686,9 @@ int main(int argc, char **argv)
                 }
                 if (estado == META || estado == AGOTADO || estado == FIN) texto = 0;
                 if (fin24) final_dibuja2d();                    /* los creditos del final (capa 7) */
+#ifdef PND
+                gr_draw(); pz_draw();
+#endif
                 fin_dibuja();                                   /* millas, continuar y GAME OVER (demo/fin.c) */
                 if (tabla_on) fin_tabla_dibuja();               /* la tabla de tiempos de la meta (GAD 0x19e6d0) */
                 if (pausa && estado == CARRERA) menu_pausa_dibuja();   /* menu de pausa encima de todo */

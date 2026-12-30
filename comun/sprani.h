@@ -32,6 +32,9 @@ float spr_cuadro(int h);
 void spr_suelta_todas(void);                            /* 428600 */
 void spr_paso(void);                                    /* 427F70: un paso de 60 Hz */
 void spr_inmediata(uint32_t token, float x, float y, int capa, int cuadro);  /* 429530: un cuadro en (x, y) */
+#ifdef PND
+void spr_inmediata_k(uint32_t token, float x, float y, int capa, int cuadro, float k);   /* k times its size */
+#endif
 /* dibuja las capas [c0, c1) en la lista TR; z: capa de z de hudd (fondo = 1: detras de la escena 3D). Las inmediatas
    de esas capas se dibujan y se olvidan */
 void spr_dibuja(int c0, int c1, float z, int fondo);

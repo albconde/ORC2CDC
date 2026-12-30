@@ -250,6 +250,9 @@ static void estadisticas(const infarto_coche_t *c)
             else st_62 = (int16_t)c->seccion_union;
         } else st_62 = -1;
     }
+#ifdef PND
+    else st_62 = -1;                                            /* 0x1b2738 */
+#endif
 }
 /* 45D360 (PS2 0x1b2978): bono del nivel l (0 si alguna peticion suya saco nota 0..5): min(5, derrape / (t x 0,8 / 5))
    o min(5, firme / (t x 0,7 / 5)), el mayor, x 10, con t las posiciones en la union; mas (v - 250) x 2 con v la
@@ -265,8 +268,14 @@ static int bono_nivel(int l, int sec_union)
     for (k = 0; k < 6; k++) if (lv[l][0x38 + k]) return 0;
     t = (float)(sec_union - st_5a);
     if (st_5a >= 0 && t > 0) {
+#ifdef PND
+        /* 0x1b2978 and the PC's 45D360: 0.7 is the drift's and 0.8 the wheel's off the road */
+        a = (int)((float)st_5c / (t * 0.7f / 5.0f)); if (a > 5) a = 5;
+        b = (int)((float)st_60 / (t * 0.8f / 5.0f)); if (b > 5) b = 5;
+#else
         a = (int)((float)st_5c / (t * 0.8f / 5.0f)); if (a > 5) a = 5;
         b = (int)((float)st_60 / (t * 0.7f / 5.0f)); if (b > 5) b = 5;
+#endif
         if (a > b) b = a;
         st_54 += b * 10;
     }
@@ -1484,8 +1493,19 @@ int infarto_medidor(infarto_spr_t *v, int max)
 }
 uint32_t infarto_tinte(void) { return m_tinte; }
 int infarto_corazones(void) { return disp / 10000; }
+#ifdef PND
+int infarto_notas(uint8_t *g)
+{
+    int k, n, s = 0;
+    for (k = 0; k < 5; k++) { n = (int8_t)lv[k][0x40]; s += g[k] = (uint8_t)(n > 0 && LV_U32(k, 0x1c) > 0 ? LV_U32(k, 0x1c) / n : 0); }
+    return s / 5;
+}
+#endif
 int infarto_total(void) { return score / 10000; }
 int32_t infarto_disp(void) { return disp; }
+#ifdef PND
+int infarto_marca(void) { return a5_lo; }
+#endif
 int infarto_trafico(void) { return trafico; }
 int infarto_mueven(void) { return mueven; }
 int infarto_grupo_voz(int k) { return dat && k >= 0 && k < 15 ? grp[k] : -1; }

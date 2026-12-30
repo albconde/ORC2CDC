@@ -102,6 +102,11 @@ typedef struct {                /* como en VOCES.DAT */
     uint16_t id, vol;
     uint32_t desp, bytes, frec, n;
 } voz_dat_t;
+#ifdef PND
+#define FORMATO_VOZ(v) ((v).bytes >= (v).n / 28 * 16 ? 3 : 2)    /* (de la imagen del disco de PS2, 28 muestras en 16 bytes: pnd_vox.h) */
+#else
+#define FORMATO_VOZ(v) 2
+#endif
 
 static voz_dat_t voz[MAX_VOCES];
 /* Rev 2.9.9.c (modos "sp"): bloque 'VHG1' de VOCESH.DAT / VOCESHC.DAT (tools/conv_infarto.py vocesh): la mascara de
@@ -175,7 +180,7 @@ static void manda(int canal, uint32_t orden, const muestra_dat_t *m, uint32_t ba
     chan->cmd = orden;
     if (m) {
         chan->base = base;
-        chan->type = m->formato == 2 ? AICA_SM_ADPCM : AICA_SM_16BIT;
+        chan->type = m->formato == 3 ? 3 : m->formato == 2 ? AICA_SM_ADPCM : AICA_SM_16BIT;
         chan->length = m->fin;
         chan->loop = m->bucle;
         chan->loopstart = m->ini;
@@ -256,6 +261,9 @@ static void calla_grupo(int g)
 }
 
 /* (c2c9) frio, solo al cargar: -Os (el codigo cuenta en pasos de 8 KB de RAM) */
+#ifdef PND
+void *pnd_sfx(void *was, uint32_t *size);                       /* pnd/pnd_sfx.h */
+#endif
 __attribute__((optimize("Os"))) int sfx_inicia(void)
 {
     uint32_t tam, h[8], off, total, *cab;
@@ -263,6 +271,9 @@ __attribute__((optimize("Os"))) int sfx_inicia(void)
     if (listo) return 0;
     cab = gd_carga("SFX.DAT", &tam);
     if (!cab) return -1;
+#ifdef PND
+    if (tam > 32) cab = pnd_sfx(cab, &tam);
+#endif
     memcpy(h, cab, sizeof(h));      /* 'SFX1', muestras, grupos, off_m, off_g, off_d, off_rpm, total */
     if (tam < 32 || memcmp(h, "SFX1", 4) || h[1] > MAX_MUESTRAS || h[7] > tam || h[5] > tam) { free(cab); return -1; }
     /* muestras a la RAM del AICA (un solo bloque); en la RAM principal solo quedan las tablas */
@@ -394,6 +405,9 @@ void sfx_menu(int id)
     if (!listo) return;
     sprintf(nm, "se%03x", id & 0xfff);
     for (i = 0; i < n_mues && strncmp(mues[i].nombre, nm, 12); i++) ;
+#ifdef PND
+    if (i >= n_mues && sfx_ps2) sfx_ps2(id & 0xfff);            /* (the arcade menu's voices, which SFX.DAT lacks) */
+#endif
     if (i >= n_mues) return;
     c = canal_menu[menu_turno];
     menu_turno = (menu_turno + 1) % N_CANAL_MENU;
@@ -503,6 +517,7 @@ static void diag_toca(int canal, int id, uint32_t n, uint32_t frec)
 #else
 #define DIAG_TOCA(c, id, n, f) ((void)0)
 #endif
+void (*sfx_ps2_voz)(int id, int canal);
 static void toca_voz(int id, int canal)
 {
     int i, vol;
@@ -516,7 +531,7 @@ static void toca_voz(int id, int canal)
         dbglog(DBG_INFO, "VOZ 0x%x (peticion)\n", id & 0x3ff);
         if (canal == CANAL_SE && (canal = elige_se(id & 0x3ff, voz_x[i].n, voz_x[i].frec)) < 0) return;
         memset(&m, 0, sizeof m);
-        m.formato = 2; m.fin = voz_x[i].n;
+        m.formato = FORMATO_VOZ(voz_x[i]); m.fin = voz_x[i].n;
         DIAG_TOCA(canal, id, voz_x[i].n, voz_x[i].frec);
         snd_sfx_stop(canal); voz_x_suena = 1;
         manda(canal, AICA_CH_CMD_START, &m, voz_x_spu + voz_x[i].desp, voz_x[i].frec, vol, 128);
@@ -532,14 +547,18 @@ static void toca_voz(int id, int canal)
         for (i = 0; i < n_voz && voz[i].id != k; i++) ;
     }
     if (i >= n_voz) for (i = 0; i < n_voz && voz[i].id != (id & 0x1ff); i++) ;
-    if (i >= n_voz) return;
+    if (i >= n_voz) for (i = 0; i < n_voz && voz[i].id != (id & 0x3ff); i++) ;   /* VOCESC.DAT: 0x200..0x203, 0x218, 0x219 */
+#ifdef PND
+    if (i >= n_voz && canal == CANAL_SE && sfx_ps2) sfx_ps2(id & 0x1ff);    /* (Heart Attack's 0x52, of IGC.PAK) */
+#endif
+    if (i >= n_voz) { if (sfx_ps2_voz && canal != CANAL_SE) sfx_ps2_voz(id & 0x3ff, canal); return; }
     vol = (int)(vol_se(voz[i].vol) * vol_general + 0.5f);   /* como los efectos SE (vol_se) */
     if (vol > 255) vol = 255;
     if (vol <= 0) return;
     if (canal == CANAL_SE && (canal = elige_se(id & 0x1ff, voz[i].n, voz[i].frec)) < 0) return;
     if ((id & 0x1ff) != 0x18d) dbglog(DBG_INFO, "VOZ 0x%x\n", id & 0x1ff);   /* para las pruebas (consola) */
     memset(&m, 0, sizeof m);
-    m.formato = 2; m.bucle = 0; m.ini = 0; m.fin = voz[i].n;
+    m.formato = FORMATO_VOZ(voz[i]); m.bucle = 0; m.ini = 0; m.fin = voz[i].n;
     DIAG_TOCA(canal, id, voz[i].n, voz[i].frec);
     snd_sfx_stop(canal);
     manda(canal, AICA_CH_CMD_START, &m, voz_spu + voz[i].desp, voz[i].frec, vol, 128);
@@ -563,7 +582,7 @@ void sfx_muestra_baja(uint32_t a) { if (a) { if (canal_voz_se >= 0) snd_sfx_stop
 void sfx_muestra_toca(uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx) { sfx_muestra_toca_en(canal_voz_se, a, muestras, hz, vol_irx); }
 int  sfx_canal_nuevo(void) { return listo ? snd_sfx_chn_alloc() : -1; }
 void sfx_canal_calla(int canal) { if (canal >= 0) snd_sfx_stop(canal); }
-void sfx_muestra_toca_en(int canal_voz_se, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx)
+static void toca_en(int canal_voz_se, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx, int formato, int bucle)
 {
     muestra_dat_t m; int vol;
     if (!listo || !a || canal_voz_se < 0) return;
@@ -571,11 +590,14 @@ void sfx_muestra_toca_en(int canal_voz_se, uint32_t a, uint32_t muestras, uint32
     if (vol > 255) vol = 255;
     if (vol <= 0) return;
     memset(&m, 0, sizeof m);
-    m.formato = 2; m.bucle = 0; m.ini = 0; m.fin = muestras;
+    m.formato = formato; m.bucle = bucle; m.ini = 0; m.fin = muestras;
     DIAG_TOCA(canal_voz_se, 0x3ff, muestras, hz);
     snd_sfx_stop(canal_voz_se);
     manda(canal_voz_se, AICA_CH_CMD_START, &m, a, hz, vol, 128);
 }
+void sfx_muestra_toca_en(int canal, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx) { toca_en(canal, a, muestras, hz, vol_irx, 2, 0); }
+void sfx_muestra_ps2(int canal, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx, int bucle) { toca_en(canal, a, muestras, hz, vol_irx, 3, bucle); }
+void (*sfx_ps2)(int id);
 
 void sfx_voz_calla(void)
 {

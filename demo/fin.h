@@ -16,10 +16,16 @@ typedef struct {
     /* COAST 2 COAST (variante 6): 44FF10 (meta), tipo (495B20), nota (496510), la de antes (495890), millas de las
        dos (84B900 + 4 nota) y 4959E0 (la licencia ya la tiene superada: nota 4..6) */
     int mis_meta, mis_tipo, mis_nota, mis_ant, mis_millas_nota, mis_millas_ant, mis_superada;
+#ifdef PND
+    int record;             /* 0x36d2e8: the race took a place in the records that gives miles */
+#endif
 } fin_carrera_t;
 
 /* START: coche nuevo, car+E78 = 0 (constructor, PS2 0x239e84); con la consola (1b4878 != 0) tambien las millas y las
    de las etapas (0x1b6154 -> 0x1f3e68: 0x36d2e0 / 0x36d2e4 a 0) */
+#ifdef PND
+void fin_millas(int m);     /* miles for the panel of the end of the race */
+#endif
 void fin_carrera_empieza(int consola);
 void fin_rebufo(int n);                             /* car+E78 += n (CheckSlipStream, PS2 0x186494) */
 void fin_etapa(const int limpio[6], int segundos);  /* 4EF460 / 4EF440 (PS2 0x1f4118 / 0x1f40f8) desde 4F2B20 */

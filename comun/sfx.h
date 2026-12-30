@@ -44,6 +44,9 @@ void sfx_muestra_toca(uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx);
 int  sfx_canal_nuevo(void);                /* -1 si no quedan */
 void sfx_muestra_toca_en(int canal, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx);
 void sfx_canal_calla(int canal);
+void sfx_muestra_ps2(int canal, uint32_t a, uint32_t muestras, uint32_t hz, int vol_irx, int bucle);   /* en los bloques de 16 bytes del PS2 */
+extern void (*sfx_ps2)(int id);            /* (Pinedra) los efectos del PS2 que el disco no trae, por su numero (| 0x8000: lo calla); NULL: no los hay */
+extern void (*sfx_ps2_voz)(int id, int canal);   /* y las voces */
 void sfx_bocina(int on);                   /* Rev 2.9.3: la bocina (boton X; sonido propio en bucle mientras on) */
 
 #endif

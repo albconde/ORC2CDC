@@ -35,6 +35,7 @@
 #include <kos.h>
 #include <string.h>
 #include <math.h>
+#include "../comun/sfx.h"
 #include "final.h"
 #include "../comun/gd.h"
 #include "../comun/sprani.h"
@@ -102,6 +103,10 @@ const final_vista_t *final_vista(void) { return &V; }
 int final_columna(int variante, int preset, int meta)
 {
     int c;
+#ifdef PND
+    c = meta % 5 + (preset == 0 || preset == 2 ? 5 : 0);
+    if (pnd_final(variante, preset, meta < 0 ? -1 : c)) return c;
+#endif
     if (variante != 1 || meta < 0) return -1;                /* 0 / 2 (Contrarreloj, INFARTO) y las demas: SIN PORTAR */
     c = meta % 5;
     if (preset == 0 || preset == 2) c += 5;
@@ -184,6 +189,9 @@ static void cara(int p, uint32_t tok, int32_t n)
 {
     if (!((V.rob[p].cara_b ^ tok) & 0xffff0000u)) { V.rob[p].cara_b = V.rob[p].cara_a; V.rob[p].cara_a = tok; rb[p].d4 = rb[p].d8 = n; }
 }
+/* 0x3780d0: los efectos de los finales (\ENDS.PAK del PS2) por el indice de los sucesos 2 (0x28d668) */
+static const uint16_t son[39] = { 0x21f, 0x220, 0x21e, 0x221, 0x222, 0x23d, 0x226, 0x225, 0x21c, 0x21b, 0x21a, 0x21d, 0x224, 0x223, 0x22d, 0x239, 0x22a, 0x22b, 0x229, 0x227,
+    0x234, 0x235, 0x236, 0x228, 0x22c, 0x231, 0x232, 0x8232, 0x23b, 0x823b, 0x23c, 0x230, 0x8230, 0x237, 0x238, 0x23a, 0x22e, 0x233, 0x22f };
 /* 4B5C40: los sucesos de una fila hasta el cuadro: 10 quita la fila; en las de los robots 1 el movimiento, 6 la cara
    (514830), 7 una mano (514800: +5C con 1, si no +58) */
 static void sucesos(int f)
@@ -193,6 +201,7 @@ static void sucesos(int f)
     while (s + 12 <= Gn && U(s) != 0xffffffffu && !((int32_t)U(s) > cuadro)) {
         b = s + 0xc;
         if (U(s + 4) == 10) fil[f].fl &= ~1u;
+        if (U(s + 4) == 2 && sfx_ps2 && (U(b) & 0xffff) == 0x4a9 && U(b) >> 16 < 39) sfx_ps2(son[U(b) >> 16]);
         if (p >= 0 && p < 2) switch (U(s + 4)) {
         case 1: {   /* 4F2280 / 4F1D30(inicio - 1) / 4F2520 / 4F1E30(inicio + largo - 1) / 4ED890(1 / +10) / 4F1E60(+C) */
             float vel = Fl(b + 0x10);
@@ -201,7 +210,7 @@ static void sucesos(int f)
             break; }
         case 6: cara(p, U(b), (int32_t)U(b + 4)); break;
         case 7: V.rob[p].mano[U(b + 4) ? 1 : 0] = U(b); break;
-        default: break;                                      /* 2 / 4: sonidos (4249F0) SIN PORTAR */
+        default: break;                                      /* 2: sonidos (4249F0), arriba */
         }
         if (!U(s + 8)) { s = 0; break; }
         s += U(s + 8) * 4;

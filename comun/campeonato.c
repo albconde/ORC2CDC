@@ -24,6 +24,7 @@
    14 / 15 / 16 / 19..24: objetos del guion, minijuegos, coches de la peticion) se anuncian y se evaluan con el medidor a
    cero: SIN PORTAR (ver docs/PARIDAD.md, campeonatos). */
 #include <kos.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -31,6 +32,7 @@
 #include "campeonato.h"
 #include "haobj.h"
 #include "minijuego.h"
+#include "sfx.h"
 
 int (*camp_graba)(int tipo, int lista, int nota);
 void (*camp_voz)(int id);
@@ -79,6 +81,11 @@ typedef struct {
     int fila, forzada, lista_cfg, dif, lista, nivel;    /* +0xf0, +0x68, +0x70, +0x1ff8, +0x168 */
     etapa_t et[NIV]; pet_t pet[3]; int npet, cur;       /* +0x7c (la lista), +0x80 */
     float pos, pos_ant; int en_union_ant, union_hecha;  /* +0x3e78 / +0x3e7c, +0x3de0 */
+#ifdef PND
+    int chica;                                                  /* +0x74 */
+    int u_on, u_ini, u_sec, u_der, u_der_s, u_fir, u_fir_s;     /* the junction (+0x1ffc, +0x2006..+0x200e) */
+    int v_n; float v_sum;                                       /* the stage's average speed (+0x3e60, +0x3e64) */
+#endif
     int total, disp, ultima_nota;                       /* +0x1fe4, +0x1fe8 */
     uint32_t reloj, voz_ult; struct { int id, retardo, prio; } vc[8]; int vc_cab, vc_fin;   /* 0x1ac3d8 */
     int ban_on, ban_m4c, ban_txt, ban_mar, ban_n, ban_abre, ban_cierra, ban_ver;          /* rotulo */
@@ -101,8 +108,28 @@ typedef struct {
     int k13[3], s13[3], obj13, hud13, re13, n79, n38, tocado13, t13ant;   /* +0x8c, +0x7a, +0x1c, +0x1d, +0x10.., +0x79, +0x38 */
     int t13ico;                                         /* (c2c9) los pasos del icono del objetivo en el panel (0x231fe0) */
     int8_t cl13[100];                                   /* la clase de cada coche (+0x10 de su registro de +0x5c) */
+#ifdef PND
+    uint8_t *cars; uint32_t cars_n; const uint8_t *row; int nrow, irow;   /* CAMPCARS.DAT; the request's list and its next car */
+    int clear, released; float speed[24];
+#endif
 } camp_t;
 static camp_t *C;
+#ifdef PND
+#define LISTS (C && C->cars)
+static void cars_load(void)
+{
+    FILE *f = fopen("CAMPCARS.DAT", "rb"); long n;
+    if (!f) { dbglog(DBG_INFO, "CAMP: no CAMPCARS.DAT, the requests keep the ordinary traffic\n"); return; }
+    if (!fseek(f, 0, SEEK_END) && (n = ftell(f)) > 8 && n < 1 << 20 && (C->cars = malloc((size_t)n))) {
+        rewind(f);
+        if (fread(C->cars, 1, (size_t)n, f) != (size_t)n || memcmp(C->cars, "CCR1", 4)) { free(C->cars); C->cars = NULL; }
+        C->cars_n = (uint32_t)n;
+    }
+    fclose(f);
+}
+#else
+#define LISTS 0
+#endif
 
 int camp_activo(void) { return C != NULL; }
 int camp_clases(const uint8_t **v) { *v = C ? C->cls : NULL; return C ? C->ncls : 0; }
@@ -116,6 +143,9 @@ void camp_libera(void)
     if (camp_obj) camp_obj(-2, 0, 0, 0, 0);
     if (camp_bancos) camp_bancos(-1, NULL, NULL, 0, NULL);
     mj_libera();
+#ifdef PND
+    free(C->cars);
+#endif
     free(C->d); free(C); C = NULL;
 }
 int camp_inicia(int grupo, int fila, int forzada, int lista, int dificultad)
@@ -128,6 +158,9 @@ int camp_inicia(int grupo, int fila, int forzada, int lista, int dificultad)
     }
     if (!(C = calloc(1, sizeof *C))) { free(d); return -3; }
     (void)grupo; C->d = d; C->pets = (const cpet_t *)((const uint8_t *)d + d->opet);
+#ifdef PND
+    cars_load();
+#endif
     {   uint32_t o = d->opet + d->npet * sizeof(cpet_t), n;   /* los objetos (detras; los CAMP.DAT de antes no los tienen) */
         if (o + 8 <= tam && !memcmp((const uint8_t *)d + o, "OBJ1", 4) && (memcpy(&n, (const uint8_t *)d + o + 4, 4), o + 8 + n * sizeof(cobj_t) <= tam)) {
             C->objs = (const cobj_t *)((const uint8_t *)d + o + 8); C->nobj = n;
@@ -162,6 +195,9 @@ int camp_inicia(int grupo, int fila, int forzada, int lista, int dificultad)
     }
     mj_inicia((const uint8_t *)d, tam);               /* (el tipo 16: comun/minijuego.c) */
     C->fila = fila >= 0 && fila < 4 ? fila : 0; C->forzada = forzada; C->lista_cfg = lista & 3;
+#ifdef PND
+    C->chica = C->fila;
+#endif
     C->dif = dificultad < 0 ? 0 : dificultad > 4 ? 4 : dificultad;
     C->lista = 0; C->nivel = -1; C->cur = -1; C->reloj = 0x10000; C->animo_ult = -1; C->let_k = -1; C->k21_pl = -1;
     dbglog(DBG_INFO, "CAMP: fila %d, forzada %d lista %d, %u bytes\n", C->fila, forzada, C->lista_cfg, (unsigned)(tam + sizeof *C));
@@ -248,6 +284,9 @@ void camp_etapa(int tipo)
     e = et_cur(); memset(e, 0, sizeof *e); e->tipo = tipo; e->idx = -1;
     for (i = 0; i < 4; i++) e->nota[i] = 7;
     C->npet = 0; C->cur = -1; C->union_hecha = 0; C->let_k = -1; C->k21_pl = -1;
+#ifdef PND
+    C->row = NULL; C->clear = 0; memset(C->speed, 0, sizeof C->speed); if (sfx_ps2) sfx_ps2(0x81d8);
+#endif
     if (camp_obj) camp_obj(-1, 0, 0, 0, 0);
     if (camp_chica) camp_chica(-1, 0);                  /* (CHRH.DAT ya leido al empezar la etapa) */
     w = tipo >= 0 && tipo < 60 ? C->d->lista[tipo][C->lista] : 0xffff;
@@ -293,6 +332,55 @@ static void elige_lista(void)
         if (ant == 2 && sin_menores(3, 5)) C->lista = 3;
     }
 }
+#ifdef PND
+/* 0x22f358: the hearts of the junction, only with no grade below 5 in the stage */
+static void bono_union(etapa_t *e)
+{
+    float t = (float)(C->u_sec - C->u_ini), v = C->v_n ? C->v_sum / (float)C->v_n : 0.0f; int a, b, h = 0;
+    C->u_on = 0;
+    if (e->cuenta <= 0 || !sin_menores(C->nivel, 5)) return;
+    if (C->u_ini >= 0 && t > 0.0f) {
+        a = (int)((float)C->u_fir / (t * 0.8f / 5.0f)); if (a > 5) a = 5;
+        b = (int)((float)C->u_der / (t * 0.7f / 5.0f)); if (b > 5) b = 5;
+        h = 10 * (a > b ? a : b);
+    }
+    if (v > 250.0f) h += (int)(v - 250.0f) * 2;
+    e->cor += h;
+    dbglog(DBG_INFO, "CAMP: union: %d corazones (derrape %d, firme %d, en %.0f posiciones; velocidad media %.1f)\n", h, C->u_der, C->u_fir, (double)t, (double)v);
+}
+/* 0x22efe4: a tenth of the hearts in miles, in tens; once a race (0x22c094 on entering the last junction, 0x22c130 at the
+   goal if it was started from the map: here both are the goal) */
+void camp_meta(void)
+{
+    int m;
+    if (!C) return;
+    suma_total(); m = C->total / 10; m -= m % 10;
+    if (m > 0 && camp_millas) camp_millas(m);
+    dbglog(DBG_INFO, "CAMP: %d corazones: %d millas\n", C->total, m);
+}
+/* 0x22c1d0: the left road runs the same stage again, without the hearts and grades of this lap */
+void camp_repite(void)
+{
+    if (!C) return;
+    memset(C->et, 0, sizeof C->et); C->nivel = -1; C->total = C->disp = 0;
+}
+void camp_fin_etapa(void)                                       /* 0x22c000 with 0x1cec50; 0x22edd8: the four lists, not only the
+                                                                   next stage's, which elige_lista has already chosen */
+{
+    etapa_t *e; int k, m = 0, n = 0;
+    if (!C || !(e = et_cur())) return;
+    if (C->u_on) bono_union(e);
+    C->v_n = 0; C->v_sum = 0.0f;
+    for (k = 0; k < 4; k++) {
+        if (e->nota[k] == 7) continue;
+        n++;
+        if (camp_graba && camp_graba(e->tipo, k, e->nota[k])) m += C->d->millas[e->nota[k]] * (k + 1);
+        dbglog(DBG_INFO, "CAMP: etapa %d lista %d nota %d, %d corazones\n", e->tipo, k, e->nota[k], e->cor);
+    }
+    if (m && camp_millas) camp_millas(m);
+    dbglog(DBG_INFO, "CAMP: etapa %d: %d notas, %d millas (%d/%d)\n", e->tipo, n, m, e->idx + 1, e->cuenta);
+}
+#else
 void camp_fin_etapa(void)                               /* 0x22c000 con 0x1cec50: 0x22edd8 y las millas */
 {
     etapa_t *e;
@@ -303,6 +391,7 @@ void camp_fin_etapa(void)                               /* 0x22c000 con 0x1cec50
         dbglog(DBG_INFO, "CAMP: etapa %d lista %d nota %d, %d corazones (%d)\n", e->tipo, C->lista, e->nota[C->lista], e->cor, m);
     } else dbglog(DBG_INFO, "CAMP: etapa %d sin nota (%d/%d)\n", e->tipo, e->idx + 1, e->cuenta);
 }
+#endif
 
 /* ---- la peticion: nota y corazones */
 static void nota_de(pet_t *p)                           /* 0x22e670 + 0x22e6d8 */
@@ -418,7 +507,7 @@ static void reparte13(int k)
 static void trafpet_fijo(const cpet_t *d, int def)
 {
     camp_trafpet_t r; int i; int16_t m64 = (int16_t)(d->p[1] & 0xffff);
-    if (!camp_trafpet) return;
+    if (!camp_trafpet || LISTS) return;
     if (!def) { camp_trafpet(NULL); return; }
     for (i = 0; i < 7; i++) r.modelo[i] = m64 != -1 ? m64 : (int16_t)def;
     r.tope = 0; r.lod = 0; r.marca = 0; camp_trafpet(&r);
@@ -481,10 +570,20 @@ static void tipo_paso(pet_t *p, const camp_coche_t *c, float dpos)
             if (p->fase == 4) {
                 if (c->rebufo > 0.18f && c->rebufo_ang < 0x5dc) { if (!p->h74) { p->h74 = 1; p->h70 = 0; } }
                 else if (p->h74) { p->h70 = 0; p->h74 = 0; }
+#ifdef PND
+                p->tmr++;                               /* the cheers' own clock (+0xc, 0x2a4308); n also divides the mean speed */
+#endif
                 if (p->h74) {
+#ifdef PND
+                    int v = (int)c->kmh, m = p->tmr;
+#else
                     int v = (int)c->kmh, m = ++p->n;
+#endif
                     p->med += dpos * (LLENO / (largo * k));
                     if ((v > 0xf0 && m % 0x78 == 0) || (v > 0xc8 && v <= 0xf0 && m % 0xb4 == 0) || (v > 0x96 && v <= 0xc8 && m % 0xdc == 0)) {
+#ifdef PND
+                        p->tmr = 0;
+#endif
                         if (rand() & 3) animo(12, -1);
                     }
                 }
@@ -611,7 +710,7 @@ static void tipo_paso(pet_t *p, const camp_coche_t *c, float dpos)
             }
             if (C->objetivo <= 0) C->objetivo = 1;
             dbglog(DBG_INFO, "CAMP: suma: %d coches, nivel %d, objetivo %d\n", C->n14c, L, C->objetivo);
-            if (camp_trafpet) {                         /* (c2c8) 0x29cd60: el generador (aqui sin cambiar los modelos) */
+            if (camp_trafpet && !LISTS) {               /* (c2c8) 0x29cd60: el generador (aqui sin cambiar los modelos) */
                 camp_trafpet_t r; for (i = 0; i < 7; i++) r.modelo[i] = -1;
                 r.tope = 4; r.lod = 1; r.marca = 0; camp_trafpet(&r);
             }
@@ -646,6 +745,9 @@ static void tipo_paso(pet_t *p, const camp_coche_t *c, float dpos)
         break;
     case 21:                                            /* 0x292840: los OVNIs (los coches de la peticion): no dejar que te lleven */
         if (p->fase == 1) { p->h70 = p->tmr = 0; C->k21_pl = -1; C->k21_t = 0; trafpet_fijo(d, 0xb4); }   /* (c2c9: 0x2929bc) */
+#ifdef PND
+        else if (p->fase == 3) { if (sfx_ps2) sfx_ps2(0x1d8); }    /* (its hum, until 5) */
+#endif
         else if (p->fase == 2 || p->fase == 4) {        /* (0x11c090(0x1d8) en la 3 y 0x81d8 en la 5: SIN, el sonido continuo) */
             if (p->fase == 4 && c->kmh > 100.0f && c->lat >= 0.0f && c->lat <= 1.0f && C->k21_pl < 0) {   /* 0x2325a0(0, 1) y +0x18 == 0 */
                 p->med += dpos * (LLENO / (largo * 0.85f));
@@ -660,6 +762,9 @@ static void tipo_paso(pet_t *p, const camp_coche_t *c, float dpos)
             }
         } else if (p->fase == 5) {
             C->k21_pl = -1; trafpet_fijo(d, 0);
+#ifdef PND
+            if (sfx_ps2) sfx_ps2(0x81d8);
+#endif
             if (p->nota == 6) p->extra += (!p->c50 && !p->c4c && !p->c54 ? 30 : 0) + (int)(40.0f * frena(p->v_ini, p->v_fin));
         }
         break;
@@ -677,7 +782,7 @@ static void tipo_paso(pet_t *p, const camp_coche_t *c, float dpos)
             for (i = 0; i < C->nf13; i++) C->s13[i] = d->ini + i * (d->fin - d->ini) / C->nf13;   /* +0x7a: el cambio de objetivo */
             reparte13(0);
             p->h7c = C->p98 > 0 ? LLENO / (float)C->p98 : 0.0f;   /* (en la fase 3: +0x74 = 80 / p98) */
-            if (camp_trafpet) {                         /* 0x1f20e8(+0x10): los modelos +0x64 (o 0x6e) */
+            if (camp_trafpet && !LISTS) {               /* 0x1f20e8(+0x10): los modelos +0x64 (o 0x6e) */
                 camp_trafpet_t r; int16_t m64 = (int16_t)(e[8] | e[9] << 8);
                 for (i = 0; i < 7; i++) r.modelo[i] = m64 == -1 ? 0x6e : m64;
                 r.tope = 4; r.lod = 1; r.marca = 0; camp_trafpet(&r);
@@ -808,7 +913,7 @@ void camp_autos(haobj_auto_t *v, int n)
         if (!v[i].pos) continue;
         if (!(v[i].marca & HA_VISTO)) {                 /* (una plaza nueva: el coche acaba de aparecer) */
             v[i].marca |= HA_VISTO; C->fr11[i] = 0;
-            if (p && v[i].sec > js && t != 14 && t != 13 && t != 16) v[i].marca |= HA_CAMP | (t == 11 && p->d->sub == 1 ? HA_FANT : 0);   /* (14: camp_coche14) */
+            if (p && !LISTS && v[i].sec > js && t != 14 && t != 13 && t != 16) v[i].marca |= HA_CAMP | (t == 11 && p->d->sub == 1 ? HA_FANT : 0);   /* (14: camp_coche14) */
         }
         if (!(v[i].marca & HA_CAMP)) continue;
         if (!p) { v[i].marca &= ~(HA_CAMP | HA_FANT | HA_PAR | HA_SUELTO | 0xff); continue; }   /* (0x1f20e8(0) en la fase 5) */
@@ -915,6 +1020,67 @@ int camp_coche13(int *sec, int *carril, int *marca)   /* (c2c8) como camp_coche1
     *marca = (int)(HA_VISTO | HA_CAMP) | (C->nx13 + 1); C->t13ant = C->cl13[C->nx13] == C->k13[C->obj13]; C->nx13++;
     return 1;
 }
+#ifdef PND
+int camp_listas(void) { return LISTS; }
+static const pet_t *request(int a, int b)               /* the one in progress, in phases a..b */
+{
+    const pet_t *p = LISTS && C->cur >= 0 ? &C->pet[C->cur] : NULL;
+    return p && p->fase >= a && p->fase <= b ? p : NULL;
+}
+int camp_no_traffic(void) { const pet_t *p = request(1, 4); return p && p->d->p[2]; }
+int camp_clear(void) { int k; if (!LISTS) return 0; k = C->clear; C->clear = 0; return k; }
+int camp_released(void) { return !LISTS || C->released; }
+float camp_speed(int slot) { return LISTS && slot >= 0 && slot < 24 ? C->speed[slot] : 0.0f; }
+/* phase 1: the list (4FBFC0) and the speed record each type sets up (+0x64 or its own, + rand % +0x66 for each slot) */
+static void cars_start(const pet_t *p)
+{
+    const cpet_t *d = p->d; const uint8_t *e = C->cars + 8, *end = C->cars + C->cars_n; uint32_t k, n;
+    int v = (int16_t)(d->p[1] & 0xffff), r = (int16_t)(d->p[1] >> 16), v0 = 0, r0 = 0, i;
+    C->row = NULL; C->nrow = C->irow = C->released = 0; if (d->p[2]) C->clear = 1;
+    memcpy(&n, C->cars + 4, 4);
+    for (k = 0; k < n && e + 8 <= end && e + 8 + 4 * e[3] <= end; k++, e += 8 + 4 * e[3])
+        if ((e[0] | e[1] << 8) == (int)(d - C->pets) && e[2] == d->tipo && (int16_t)(e[4] | e[5] << 8) == d->ini) { C->row = e + 8; C->nrow = e[3]; break; }
+    switch (d->tipo) {
+    case 3: case 4: v0 = 0; r0 = 20; break;             /* (without +0x64, the road's own speeds) */
+    case 11: v0 = d->sub == 1 ? 0xa5 : 0x96; r0 = 25; break;
+    case 13: v0 = 0x6e; r0 = 5; break;
+    case 14: v0 = 0x64; break;
+    case 16: if (d->sub == 6) { v0 = 0x104; r0 = 20; } else v = 0; break;
+    case 20: v0 = 0x104; break;
+    case 21: v0 = 0xb4; r0 = 10; break;
+    default: v = 0;
+    }
+    if (v == -1) v = v0;
+    if (r == -1) r = r0;
+    for (i = 0; i < 24; i++) C->speed[i] = v > 0 ? (float)(v + (r > 0 ? rand() % r : 0)) : 0.0f;
+    dbglog(DBG_INFO, "CAMP: %d cars in the list, speed %d + %d, ordinary traffic %s\n", C->nrow, v, r, d->p[2] ? "off" : "on");
+}
+/* 4FC0B0: from 100 sections ahead of the player; those already nearer than 30 are lost */
+int camp_row(camp_row_t *r, int room)
+{
+    const pet_t *p = request(2, 4); int t, js, k, s, two;
+    if (!p || !C->row) return 0;
+    t = p->d->tipo; two = t == 20; js = (int)floorf(C->pos);
+    for (; C->irow + two < C->nrow; C->irow += 1 + two) {
+        const uint8_t *e = C->row + 4 * C->irow, *a = C->irow ? e - 4 : NULL;
+        if (room < 1 + two) return 0;
+        s = p->d->ini + (int16_t)(e[0] | e[1] << 8);
+        if (s < js + 30) continue;
+        if (s > js + 100) break;
+        r->n = 1 + two; r->follow = a && t != 13 && t != 14; r->truck2 = t == 3 && p->d->sub == 1;
+        for (k = 0; k < r->n; k++, e += 4) {
+            r->c[k].sec = p->d->ini + (int16_t)(e[0] | e[1] << 8); r->c[k].lane = (int8_t)e[2]; r->c[k].kind = e[3];
+            r->c[k].ds = a ? (int16_t)(e[0] | e[1] << 8) - (int16_t)(a[0] | a[1] << 8) : 0;
+        }
+        r->mark = t == 13 || t == 14 ? (int)(HA_VISTO | HA_CAMP) | (C->irow + 1) : t == 11 || two || t == 21 ? (int)HA_CAMP | (t == 11 && p->d->sub == 1 ? HA_FANT : 0) : 0;
+        if (t == 13) C->t13ant = C->cl13[C->irow] == C->k13[C->obj13];
+        C->irow += r->n; C->nx13 = C->nx14 = C->irow;
+        return 1;
+    }
+    C->nx13 = C->nx14 = C->irow;
+    return 0;
+}
+#endif
 int camp_cuenta14(int *objetivo, int *suma)
 {
     const pet_t *p = pet11();
@@ -1040,6 +1206,14 @@ static void fases(pet_t *p, const camp_coche_t *c)
     else if (s < d->ini) p->fase = a == 0 ? 1 : 2;
     else if (s <= d->fin) p->fase = a == 2 ? 3 : 4;
     else p->fase = a == 4 ? 5 : a == 5 ? 6 : 7;
+#ifdef PND
+    if (LISTS) {
+        if (p->fase == 1) cars_start(p);
+        else if (p->fase == 3 || (p->fase == 2 && s > d->ini - 5)) C->released = 1;
+        else if (p->fase == 5) memset(C->speed, 0, sizeof C->speed);
+        else if (p->fase == 6) { C->clear = d->p[3] ? 1 : 2; C->row = NULL; }
+    }
+#endif
     switch (p->fase) {
     case 1:                                             /* el anuncio: 0x22f9d0 y la voz 0x2a6358 */
         if (e) e->idx++;
@@ -1108,8 +1282,28 @@ void camp_paso(const camp_coche_t *c)
     if (!C) return;
     C->reloj++;
     C->pos_ant = C->pos; C->pos = c->pos; memcpy(C->xyz, c->xyz, sizeof C->xyz); C->fx = c->fx; C->fz = c->fz;
+#ifdef PND
+    if (C->v_n < 20000) { C->v_n++; C->v_sum += c->kmh_v; }     /* 0x22c3a0 */
+#endif
     if (c->en_union) {                                  /* 0x22c000: la lista de la siguiente al entrar en la union */
+#ifdef PND
+        if (!C->union_hecha) {
+            C->union_hecha = 1;
+            if (!c->ultima) { elige_lista(); C->u_on = 1; C->u_ini = -1; C->u_sec = C->u_der = C->u_der_s = C->u_fir = C->u_fir_s = 0; }
+        }
+        if (C->u_on) {                                  /* 0x22f148: the sections drifting and with a wheel off the road */
+            int s = C->u_sec = c->sec_union; uint32_t mm = c->sup[0] | c->sup[1] | c->sup[2] | c->sup[3];
+            if (C->u_ini < 0) C->u_ini = s;
+            if (!c->derrapando) C->u_der_s = -1;
+            else if (C->u_der_s <= 0) C->u_der_s = s;
+            else if (s > C->u_der_s) { C->u_der += s - C->u_der_s; C->u_der_s = s; }
+            if (c->choque_ini || !(mm & 0x3b00u) || c->derrapa) C->u_fir_s = -1;
+            else if (C->u_fir_s <= 0) C->u_fir_s = s;
+            else if (s > C->u_fir_s) { C->u_fir += s - C->u_fir_s; C->u_fir_s = s; }
+        }
+#else
         if (!C->union_hecha) { elige_lista(); C->union_hecha = 1; }
+#endif
         C->cur = -1;                                    /* 0x22b7d0: sin peticion en la union */
         letrero(-1000);
     } else {
@@ -1131,6 +1325,15 @@ void camp_paso(const camp_coche_t *c)
 }
 int camp_total(void) { return C ? C->total : 0; }
 int camp_corazones(void) { return C ? C->disp : 0; }
+#ifdef PND
+int camp_notas(uint8_t *g, int *media, int *chica, int *una)
+{
+    int k, s = 0;
+    if (!C) return 0;
+    for (k = 0; k <= C->nivel && k < NIV; k++) s += g[k] = (uint8_t)(C->et[k].nota_media < 0 ? 0 : C->et[k].nota_media > 6 ? 6 : C->et[k].nota_media);
+    *media = k ? s / k : 0; *chica = C->chica; *una = C->forzada; return k;
+}
+#endif
 int camp_filas(int32_t *v)                              /* 0x22a5b8: 0x1bd920(k, R[k] +0x20c) por cada nivel hasta el actual */
 {
     int k, n = C ? C->nivel : -1;

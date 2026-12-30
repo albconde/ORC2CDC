@@ -29,6 +29,9 @@ struct spr_banco {
     const uint32_t *tex_esc;                            /* por escena: {desplazamiento de la lista, n} */
     const uint8_t *masc;
     const uint8_t *extra; uint32_t tam_extra;
+#ifdef PND
+    const uint8_t *sigue;                               /* 'MAS1': 1 for the sprites whose picture goes on in the next one */
+#endif
     int tramos; uint64_t esc_m;                         /* por tramos (spr_por_tramos): las texturas de las escenas */
 };
 static spr_banco_t *bancos[0x30];                       /* por banco - 0x20 */
@@ -51,6 +54,9 @@ spr_banco_t *spr_abre_en(const char *fich, void *ram, uint32_t cap)
     b->blq = x; b->banco = c[0]; b->n_esc = c[1]; b->n_spr = c[2]; b->ani = x + c[3];
     b->frac = (const float *)(x + c[5]); b->tex_esc = (const uint32_t *)(x + c[6]);
     b->masc = x + c[7]; b->n_masc = c[8]; b->extra = c[10] ? x + c[9] : NULL; b->tam_extra = c[10];
+#ifdef PND
+    if (b->extra && b->tam_extra >= 4u + (uint32_t)b->n_spr && !memcmp(b->extra, "MAS1", 4)) b->sigue = b->extra + 4;
+#endif
     if (b->banco < 0x20 || b->banco >= 0x50) { hudd_cierra(b->h); free(b); return NULL; }
     if (bancos[b->banco - 0x20]) spr_cierra(bancos[b->banco - 0x20]);
     bancos[b->banco - 0x20] = b;
@@ -68,7 +74,11 @@ typedef struct {
 #define HUECOS 64
 static inst_t ins[SPR_CAPAS * HUECOS];
 static uint8_t usadas[SPR_CAPAS], cursor[SPR_CAPAS];
-typedef struct { spr_banco_t *b; int esc, capa, cuadro; float x, y; uint64_t m; } inm_t;
+typedef struct { spr_banco_t *b; int esc, capa, cuadro; float x, y; uint64_t m;
+#ifdef PND
+    float k;
+#endif
+} inm_t;
 #define N_INM 160                                       /* (la entrada de nombre: hasta ~110 por cuadro) */
 static inm_t inm[N_INM]; static int n_inm;
 /* bancos por tramos: las texturas que necesita cada instancia (las de los cuadros de su tramo) */
@@ -235,8 +245,18 @@ void spr_inmediata(uint32_t token, float x, float y, int capa, int cuadro)
     if (b->tramos) { m = mascara_tramo(b, k, (float)cuadro, (float)cuadro); if (sube_m(b, m)) return; }
     else if (sube(b, k)) return;
     inm[n_inm].m = m; inm[n_inm].b = b; inm[n_inm].esc = k; inm[n_inm].capa = capa; inm[n_inm].cuadro = cuadro; inm[n_inm].x = x; inm[n_inm].y = y;
+#ifdef PND
+    inm[n_inm].k = 1;
+#endif
     n_inm++;
 }
+#ifdef PND
+static float esc_k = 1;                                 /* the size of the next scene */
+void spr_inmediata_k(uint32_t token, float x, float y, int capa, int cuadro, float k)
+{
+    const int n = n_inm; spr_inmediata(token, x, y, capa, cuadro); if (n_inm > n) inm[n].k = k;
+}
+#endif
 
 /* ---- evaluacion ---- */
 static const spr_banco_t *E; static int e_esc, e_cuadro;
@@ -293,7 +313,13 @@ static void pieza(int s, const float *m, float w, float h, float alfa, int adi)
 {
     float q[4]; const float *fr;
     if (s < 0 || s >= E->n_spr || alfa < 0.004f || fabsf(m[0] * m[3] - m[1] * m[2]) < 1e-6f) return;
+#ifdef PND
+    if (rec_m && E->sigue && E->sigue[s]) pieza(s + 1, m, w, h, alfa, adi);
+#endif
     if (rec_m) { int t = hudd_sprite_tex(E->h, s); if (t >= 0 && t < 64) *rec_m |= 1ull << t; return; }
+#ifdef PND
+    if (E->sigue && E->sigue[s]) pieza(s + 1, m, w, h, alfa, adi);
+#endif
     fr = E->frac + 4 * s; q[0] = fr[0] * w; q[1] = fr[1] * h; q[2] = fr[2] * w; q[3] = fr[3] * h;
     hudd_sprite(s, m, q, alfa, adi);
 }
@@ -332,6 +358,9 @@ static void escena(const spr_banco_t *b, int k, float f, float tx, float ty)
     const uint8_t *r = raiz(b, k); float M[6]; int q; uint32_t pl = rd32(r + 0x20);
     E = b; e_esc = k; e_cuadro = (int)f; m_pend = 0;
     M[0] = 1; M[1] = 0; M[2] = 0; M[3] = 1; M[4] = 320 - rd16(r) / 2.0f + tx; M[5] = 240 - rd16(r + 2) / 2.0f + ty;
+#ifdef PND
+    M[0] = M[3] = esc_k; M[4] = 320 - rd16(r) / 2.0f * esc_k + tx; M[5] = 240 - rd16(r + 2) / 2.0f * esc_k + ty;
+#endif
     for (q = (int)rd32(r + 0x1c) - 1; q >= 0; q--) capa(pl + q * 0x4c, f, M, 1.0f);
 }
 
@@ -348,7 +377,13 @@ void spr_dibuja(int c0, int c1, float z, int fondo)
         }
         for (i = 0; i < n_inm; i++) if (inm[i].b && inm[i].capa == capa) {
             CAMBIA(inm[i].b);
+#ifdef PND
+            esc_k = inm[i].k;
+#endif
             escena(inm[i].b, inm[i].esc, inm[i].cuadro, inm[i].x, inm[i].y);
+#ifdef PND
+            esc_k = 1;
+#endif
         }
     }
 #undef CAMBIA

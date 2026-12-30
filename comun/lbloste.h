@@ -58,7 +58,8 @@ static inline __attribute__((always_inline)) void lb_ftrv(float *x, float *y, fl
 }
 
 #else                                                   /* en C (-DSIN_LBLOSTE o fuera de la Dreamcast): la misma XMTRX */
-static float lb_xm[16];
+#include <dc/matrix.h>
+#define lb_xm pnd_xm
 static inline void lb_xmtrx_carga(const float *m) { memcpy(lb_xm, m, sizeof lb_xm); }
 static inline void lb_xmtrx_guarda(float *m) { memcpy(m, lb_xm, sizeof lb_xm); }
 static inline void lb_ftrv(float *x, float *y, float *z, float *w)

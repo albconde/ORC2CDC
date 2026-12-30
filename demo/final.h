@@ -26,6 +26,9 @@ typedef struct {
 
 /* 0x19bae0 (4527F0) para la variante 1: la columna (meta 0..4 = 450380(8) - 0xA, + 5 con los presets 0 / 2); -1 si
    no hay final para esa variante */
+#ifdef PND
+int  pnd_final(int variante, int preset, int columna);  /* 1: EXTRAS.DAT has the ending that the disc has not */
+#endif
 int  final_columna(int variante, int preset, int meta);
 /* modo 24: ram / cap del hueco de la etapa (FINAL.DAT entero; el guion se usa en su sitio), staff / scap del hueco de
    la union prestado (tablas de STAFF.DAT). 0 bien */

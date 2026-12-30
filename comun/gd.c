@@ -52,6 +52,9 @@ static int lee(uint32_t lba, int n, void *dst)
     sig_lba = lba + n;
 #endif
     for (k = 0; k < 4; k++) {
+#ifdef PND
+        if (lba >= PND_EXTRA) { r = pnd_extra_lee(lba, (size_t)n, dst); break; }
+#endif
         if (!(r = cdrom_read_sectors_ex(dst, lba + 150, n, ((uintptr_t)dst & 31) == 0))) break;
         n_err++; ult_err = r;
         if (r == ERR_DISC_CHG || r == ERR_NO_DISC) cdrom_reinit();
@@ -97,6 +100,9 @@ static int entrada(const uint8_t *blk, const char *nombre, size_t ln, uint32_t *
 static int busca(const char *nombre, uint32_t *lba, uint32_t *tam)
 {
     uint32_t rl, rs, o; size_t ln = strlen(nombre);
+#ifdef PND
+    if (pnd_extra_busca(nombre, lba, tam)) return 0;
+#endif
     if (!dir_tam) {
         /* (Rev 3.9.17, CD-R / CDI: sin zona de alta densidad, el volumen de datos es el de la segunda sesion, que
            cdi4dc / mkdcdisc ponen en el LBA 11702; los LBA del directorio son absolutos: mkisofs -C 0,11702) */

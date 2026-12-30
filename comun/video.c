@@ -460,6 +460,9 @@ static int reproduce(const char *nombre, pvr_ptr_t tex[2], kthread_t **hilo)
     return saltado;
 }
 
+#ifdef PND
+#include "pnd_film.h"
+#endif
 int video_reproduce(const char *nombre)
 {
     uint32_t tam, i;
@@ -469,6 +472,9 @@ int video_reproduce(const char *nombre)
     int r;
 
     nombre_act = nombre;
+#ifdef PND
+    if ((r = film_play(nombre)) >= 0) return r;
+#endif
     fuente_prepara();
     if (gd_busca(nombre, &lba0, &tam)) return -1;
     c0 = memalign(32, 2048);

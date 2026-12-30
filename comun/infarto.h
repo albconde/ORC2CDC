@@ -39,6 +39,9 @@ typedef struct {
 /* coche que pide abrir el gestor (45D470): clase (+324), seccion de la etapa, carril, modelo del juego */
 typedef struct { int clase, seccion, carril, modelo, id, fantasma; } infarto_coche_nuevo_t;   /* fantasma: +C5C 0x80000 */
 
+#ifdef PND
+int  infarto_notas(uint8_t *g);              /* 0x1ae238: the grades (0-7) of the five stages; their mean */
+#endif
 int  infarto_inicia(void);                  /* lee INFARTO.DAT; 0 bien */
 void infarto_preset(int preset);            /* el preset [0x44350c] de la carrera, antes de infarto_inicia */
 const char *infarto_voces(void);           /* (Rev 2.9.9.c) VOCESHC.DAT (HAM.CVT) con el preset 0 si esta, si no VOCESH.DAT */
@@ -64,6 +67,9 @@ int  infarto_total(void);                   /* 7F23C4 / 10000 */
 int32_t infarto_disp(void);                /* 7F1C80 (45B820): 10000 por corazon */
 int  infarto_grupo_voz(int clave);          /* banco HAM de la clave (sfx_voz_grupo) */
 int  infarto_mueven(void);                  /* 45D820 (7F250C): los coches de la mision ya se mueven */
+#ifdef PND
+int  infarto_marca(void);                   /* the section of the request's start banner (action -5) */
+#endif
 int  infarto_trafico(void);                 /* 64E08C: 0 = sin trafico normal (lo cierra y no abre) */
 int  infarto_coche_pide(infarto_coche_nuevo_t *n);   /* 1 si hay un coche que abrir (la tabla de 45D710) */
 void infarto_coche_abierto(int ok);         /* respuesta: 1 abierto (o gastado sin coche), 0 sin suceso libre */

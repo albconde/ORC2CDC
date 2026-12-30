@@ -17,6 +17,9 @@
 #include "rival.h"
 #include "hud.h"
 #include "mision.h"
+#ifdef PND
+#include "menu.h"
+#endif
 
 int  (*mision_cuadros)(const char *nombre);
 void (*mision_voz)(int id);
@@ -356,7 +359,11 @@ void mision_dibuja(int prof, int jug_pos, int puntos_vivos)
         dec = p / 10; uni = p % 10; cd = n / 10; cu = n % 10;
         if (dec > 0) { dib("C2C_DPOS", dec, OD[dec] + OU[uni] + 0x1be, 0x42, 92); dib("C2C_DPOS", uni, OU[uni] + 0x1e6, 0x42, 92); }
         else dib("C2C_DPOS", uni, OU[uni] + 0x1e6, 0x42, 92);
+#ifdef PND
+        dib("C2C_SUF", pnd_sufijo(p), 0x206 + 4, pnd_idioma(0) > 2 ? 0x38 : 0x56, 92);   /* 0x1c05b0: lower but in Italian and Spanish */
+#else
         dib("C2C_SUF", p == 1 ? 0 : 3, 0x206 + 4, 0x38, 92);
+#endif
         if (cd > 0) { dib("C2C_DN", cd, 0x22c, 0x46, 92); dib("C2C_DN", cu, 0x23c, 0x46, 92); }
         else dib("C2C_DN", cu, 0x22c, 0x46, 92);
         dib("C2C_BARRA", 0, 0x21c, 0x44, 92);

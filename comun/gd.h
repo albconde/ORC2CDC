@@ -1,6 +1,12 @@
 #ifndef GD_H
 #define GD_H
 #include <stdint.h>
+#ifdef PND
+int pnd_musica(int n, uint32_t *lba, uint32_t *tam);        /* la pista n de MUSIC.PS2, de la imagen del disco de PS2 del usuario (pnd_vox.h) */
+#define PND_EXTRA 0x40000000u                           /* from this sector on: things of EXTRAS.DAT (pnd_extra.h) */
+int pnd_extra_busca(const char *nombre, uint32_t *lba, uint32_t *tam);
+int pnd_extra_lee(uint32_t lba, size_t sectores, void *dst);
+#endif
 int gd_busca(const char *nombre, uint32_t *lba, uint32_t *tam);
 void *gd_carga(const char *nombre, uint32_t *tam);
 int gd_carga_en(const char *nombre, void *dst, uint32_t cap, uint32_t *tam);   /* en dst (cap bytes); 0 bien */

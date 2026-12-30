@@ -230,7 +230,7 @@ __attribute__((optimize("Os"))) hud_dat_t *hudd_abre(const char *fich, int model
         if (!h->gp) for (i = 0; i < np; i++) { h_pie_t q = f[i]; pieza_compacta(&q, o + i); }   /* o[i] no pisa f[i + 1] */
     }
     h->pie = h->gp ? NULL : (h_pc_t *)(h->dat + c[9]); h->uso = (h_uso_t *)(h->dat + c[10]); h->off_taco = c[11];
-    h->taco = h->dat[c[11] + (modelo & 15)]; if (h->taco == 0xff) h->taco = -1;
+    h->taco = h->dat[c[11] + (modelo < 15 ? modelo : 15)]; if (h->taco == 0xff) h->taco = -1;
     H = h;
 #ifdef DIAG_PVRMEM
     dbglog(DBG_INFO, "PVRMEM: %s es %p\n", fich, (void *)h);
@@ -603,7 +603,7 @@ void hud_pon_modelo(int modelo)
 {
     hud_dat_t *h = hud_principal; uint32_t i, j;
     if (!h) return;
-    H = h; h->taco = h->dat[h->off_taco + (modelo & 15)]; if (h->taco == 0xff) h->taco = -1;
+    H = h; h->taco = h->dat[h->off_taco + (modelo < 15 ? modelo : 15)]; if (h->taco == 0xff) h->taco = -1;
     memset(h->usada, 0, h->n_tex);                          /* texturas que se suben: las del tacometro nuevo */
     for (i = 0; i < h->n_grp; i++)
         if (grupo_util(i)) for (j = 0; j < h->grp[i].np; j++) h->usada[h->spr[pz(h, i)[j].spr].tex] = 1;
@@ -886,6 +886,17 @@ void hud_aviso(const char *nombre, int cuadro, float alfa)
     dibuja(nombre, 0, cuadro, alfa);
 }
 
+#ifdef PND
+/* a banner at a scale about the centre of the screen, moved (dx, dy) pixels */
+void hud_aviso_en(const char *nombre, int cuadro, float dx, float dy, float s)
+{
+    hud_dat_t *h = hud_principal;
+    if (!h) return;
+    hudd_escala(s, s);
+    hudd_dibuja(h, hudd_uso(h, nombre), cuadro, dx, dy, 1, 100, 0);
+    hudd_escala(1, 1);
+}
+#endif
 /* 4BA9D0: cifras del estilo del uso en (x, y), avance del uso por caracter (los que no son cifras no se dibujan) */
 void hud_cifras(const char *uso, const char *txt, float x, float y, uint32_t rgb)
 {

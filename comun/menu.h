@@ -16,6 +16,13 @@ void menu_carga_dibuja(float avance);
 void menu_carga_baja(void);
 int menu_carga_sube(void);
 void menu_carga_sale(void);
+#ifdef PND
+int  pnd_idiomas(void);                             /* LANG_xx.DAT: a bit for each language there is (en fr de it es); 0: only the disc's */
+int  pnd_idioma_hay(int voces);                     /* the languages the texts (0) or the voices (1) can be in, a bit each */
+int  pnd_idioma(int voces);                         /* the one of the texts (0) or of the voices (1) */
+int  pnd_sufijo(int puesto);                        /* which of the four goes after a position: 1st 2nd 3rd 4th; 1er 2e; 1. 2. */
+void pnd_idioma_pon(int textos, int voces);         /* others: the game starts again */
+#endif
 int menu_inicia(void);                      /* abre MENU.DAT (solo tablas en la RAM) y lee la VMU; 0 bien */
 /* entra en el titulo: texturas a la VRAM bajo demanda (antes hay que dejar el hueco: hud_baja_tex) */
 void menu_entra(int manual, int pista, int npistas);
@@ -36,6 +43,10 @@ void menu_pon_misiones(int n, const int16_t *idx, const uint8_t *clave, const ui
 /* RAM para las tablas de C2C.DAT (las pantallas de COAST 2 COAST) mientras se ven: tam bytes; 0 la devuelve */
 extern void *(*menu_hueco)(uint32_t tam);
 int menu_mision(void);
+#ifdef PND
+int menu_premio(void);                                  /* 0x1a0d78: the set of C2C's races to congratulate for, or -1 */
+void menu_premio_visto(int fila);
+#endif
 void menu_nota_mision(int clave, int sub, int nota);
 int menu_nota_de(int clave, int sub);         /* licencia +0x1D7 + 5 clave + subclave (7 sin jugar) */
 void menu_elige_mision(int idx);             /* 495A60: la mision siguiente para REINTENTAR */
@@ -56,6 +67,7 @@ void menu_libera_vram(void);                /* echa las pantallas guardadas que 
 /* opciones de la licencia activa (las del original: +D8 vista, +DC unidades, +E0 dificultad) */
 int menu_vista(void);                       /* 0 parachoques, 1 interior, 2 exterior */
 int menu_mph(void);                         /* 0 km/h, 1 mph */
+int menu_nombre_es(const char *n);          /* the name on the licence in use */
 int menu_vibracion(void);                   /* 0..10 (licencia +CC): escala de la vibracion */
 int menu_formato(void);                     /* rama config: 0 4:3, 1 16:9 anamorfico (licencia +E8) */
 int menu_fantasmas(void);                   /* 1 con el coche fantasma de CONTRARRELOJ (licencia +E9 = 0, Si) */

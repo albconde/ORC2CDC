@@ -1,0 +1,14 @@
+What this program is made of, and whose it is.
+
+- ORC2CDC, the game's engine: ArkRetro (PORT BY ARKRETRO). Its terms are ArkRetro's.
+- The Pinedra GPU driver's device layer and its port kit (pnd_dev.c, pnd_vr2.c, pnd_hud.c): Pinedra GPU, GNU Lesser General Public License,
+  version 3 (COPYING.LESSER-Pinedra-driver.txt, with the GPL it builds on in COPYING-GPL-3.txt).
+- Parts of KallistiOS (the PowerVR primitive and fog helpers, its texture memory allocator, the VMU file header):
+  the KOS License, a BSD licence (LICENSE.KOS-KallistiOS.txt).
+- The console font: Terminus Font by Dimitar Toshkov Zhekov, SIL Open Font License 1.1 (OFL-Terminus.txt).
+- The performance overlay's font: DejaVu Sans Bold, Bitstream Vera licence (DejaVu-Bitstream-Vera.txt).
+- The rest of the port to the MiSTer (the host layer, sound, memory card, the build): the port's own.
+
+Not affiliated with, nor endorsed by, SEGA or the owners of the OutRun trademarks; the trademarks are their owners'.
+Nothing of the game's data is in this package: it reads the GD-ROM image that ArkRetro's converter made from the
+player's own disc.
