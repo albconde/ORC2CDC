@@ -90,7 +90,7 @@ class Caratula(unittest.TestCase):
                     with self.assertRaises(SystemExit): gdi.pon_caratula(o, D)
             self.assertTrue(gdi.pon_caratula(o, D))
             s = os.path.join(d, 's'); gdi.escribe(s, b, ip, D, informe=lambda *_: None)
-            t = os.path.join(s, 'track03.iso'); e = extension(t, '0GDTEX.PVR')
+            t = os.path.join(s, 'track03.iso'); e = extension(t, '0GDTEX.PVR')[0]
             with open(t, 'rb') as f, open(o, 'rb') as g:
                 c = g.read(); f.seek((e - gdi.LBA_ALTA) * SECT); self.assertEqual(f.read(len(c)), c)
 
