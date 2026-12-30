@@ -15,10 +15,10 @@ Que hace cada version
 Hay dos paquetes de este programa. Los dos tienen los mismos pasos de conversion
 (tools/regenera.py) y se diferencian en de donde sale cada fichero:
 
-- Clasica, Rev 3.9.29 (OutRun2DC.zip, OutRun2DC.bat): TODO sale de tu ISO de PS2. Despues de
+- Outrun DC Clasica, Rev 3.9.30 (OutRun2DC.zip, OutRun2DC.bat): TODO sale de tu ISO de PS2. Despues de
   convertir (etapas, uniones, coches, menus, musica, peliculas, COAST 2 COAST, INFARTO,
   OUTRUN2SP) y de los mipmaps en lo lejano (tools/remip.py), hace en este orden los pasos de
-  la entrega (y los que se han anadido despues, hasta la Rev 3.9.29):
+  la entrega (y los que se han anadido despues, hasta la Rev 3.9.30):
    1. tools/aligera.py: decoracion -15 % en todas las etapas, fachadas de los edificios de
       PALM nitidas (a su tamano, VQ de 256 entradas, sin mipmaps), y el recorte: carteles de
       la carretera y farolas de las bifurcaciones -50 %, muros de las bifurcaciones a 32x32.
@@ -38,6 +38,7 @@ Hay dos paquetes de este programa. Los dos tienen los mismos pasos de conversion
    9. tools/reacciones.py: los corazones, las frases y los gestos de la copiloto en el modo
       OutRun y el letrero "Rival" (REACC.DAT, CHRO.DAT y seis muestras mas en VOCES.DAT).
   10. tools/radio.py: el dibujo de la radio de la carrera (RADIO.DAT, desde tools\radio\radio.png).
+  11. La caratula del disco para los menus de GDEMU (0GDTEX.PVR, de programa\caratula\).
   Los Ferrari van con la conversion original (sin aligerar). Con una carpeta de una version
   anterior, solo rehace lo que falta o lo que ha cambiado (minutos, no horas).
 - Mod Taxi, Rev 2.15.7 (OutRunMod_Taxi.zip, OutRunTaxi.bat): parte de TU GD-ROM de OutRun para

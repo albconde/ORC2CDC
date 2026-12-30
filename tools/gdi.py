@@ -132,6 +132,17 @@ def iso9660(salida, ficheros, volumen, base=0, ip=None, relleno_final=True, fech
         if relleno_final: pon(fh, bytes(150 * SECTOR))
     return total
 
+CARATULA = '0GDTEX.PVR'               # (Rev 3.9.30) la caratula del disco, en la raiz del track03: la leen gdMENU y GDMENU Card Manager
+
+def pon_caratula(origen, datos):
+    """copia la caratula (PVRT de 256x256) a la carpeta de datos; False si no hay (se queda la que ya tuviera el disco)"""
+    if not os.path.isfile(origen): return False
+    with open(origen, 'rb') as f: b = f.read()
+    i = b.find(b'PVRT', 0, 64)
+    if i < 0 or struct.unpack_from('<2H', b, i + 12) != (256, 256): raise SystemExit('%s no es una caratula PVR de 256x256' % origen)
+    with open(os.path.join(datos, CARATULA), 'wb') as f: f.write(b)
+    return True
+
 def ficheros_datos(datos):
     """los ficheros de la carpeta de datos (con su peso de mkgdi.py) y los repetidos byte a byte enlazados al primero
     (como los enlaces duros de mkgdi.py, que genisoimage escribe una vez): (lista, bytes ahorrados)"""

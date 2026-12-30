@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """compila_revision.py [disc.gdi] [carpeta] [--sin-zip] [--parte MB] [--iso ISO de PS2]: la entrega completa de una revision de la clasica, en el PC del
 usuario y desde su propio disco (COMPILA_REVISION.bat). Actualiza el ultimo disco que funciona (el que se le da; si no, el ultimo que
-hizo este programa; si no, lo pide): sus mismos datos con el motor y el arranque de esta revision (tools/gdi.py); comprueba la imagen y deja en <carpeta>/OutRun_Clasica_X.X.XX/ el disc.gdi, sus tres
-pistas, SHA256.txt, LEEME.txt y CAMBIOS.txt, y al lado OutRun_Clasica_X.X.XX.zip (en partes .001, .002... si pasa de --parte MB, 400).
+hizo este programa; si no, lo pide): sus mismos datos con el motor y el arranque de esta revision (tools/gdi.py); comprueba la imagen y deja en <carpeta>/Outrun_DC_Clasica_X.X.XX/ el disc.gdi, sus tres
+pistas, SHA256.txt, LEEME.txt y CAMBIOS.txt, y al lado Outrun_DC_Clasica_X.X.XX.zip (en partes .001, .002... si pasa de --parte MB, 400).
 Vale un disco de la 3.9.18 o posterior; lo nuevo de la 3.9.28 (corazones, frases y letrero del rival) se hace con los datos del
 propio disco (tools/reacciones.py), menos dos gestos de la copiloto que solo salen de la ISO (--iso). En los de antes de la 3.9.19 avisa de los edificios (esos
-solo se rehacen desde la ISO, OutRun2DC.bat). No admite un disco de RetroCars: son dos productos. Nunca toca el disco de entrada ni sobrescribe una entrega anterior (la siguiente es OutRun_Clasica_X.X.XX_R2). Todo se queda en el PC."""
+solo se rehacen desde la ISO, OutRun2DC.bat). No admite un disco de RetroCars: son dos productos. Nunca toca el disco de entrada ni sobrescribe una entrega anterior (la siguiente es Outrun_DC_Clasica_X.X.XX_R2). Todo se queda en el PC."""
 import hashlib, io, os, re, shutil, struct, sys, tempfile, time, zipfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__)); BASE = os.path.dirname(AQUI)
@@ -135,7 +135,7 @@ def libre(base, nom):
 
 
 def leeme(rev):
-    t = ['OUTRUN 2006 COAST 2 COAST PARA DREAMCAST - CLASICA, Rev %s' % rev, '', 'disc.gdi, track01.iso, track02.raw y track03.iso son el disco.',
+    t = ['OUTRUN DC CLASICA, Rev %s (OutRun 2006 Coast 2 Coast para Dreamcast)' % rev, '', 'disc.gdi, track01.iso, track02.raw y track03.iso son el disco.',
          '- Flycast: abre disc.gdi.', '- GDEMU: copia los cuatro ficheros a una carpeta numerada de la tarjeta SD.', '',
          'Comprobar la copia (PowerShell): Get-FileHash track03.iso   y compara con SHA256.txt.',
          '',
@@ -228,7 +228,7 @@ def main(a=None):
         elif x == '--parte': parte = int(a.pop(0))
         elif x == '--iso': iso = os.path.abspath(a.pop(0))
         else: pos.append(x)
-    rev = revision(); print('OutRun clasica Rev %s: compila esta revision' % rev, flush=True)
+    rev = revision(); print('Outrun DC Clasica Rev %s: compila esta revision' % rev, flush=True)
     g = pos[0] if pos else ultimo()
     if g and not pos: print('Desde el ultimo disco que hizo este programa: %s' % g, flush=True)
     g = os.path.abspath(g or elige()); lee_gdi(g)
@@ -249,6 +249,8 @@ def main(a=None):
         import radio
         if os.path.isfile(radio.PNG): radio.hace(os.path.join(D, 'RADIO.DAT'))
         elif not os.path.isfile(os.path.join(D, 'RADIO.DAT')): print('AVISO: falta programa/tools/radio/radio.png: la carrera sale sin el dibujo de la radio.', flush=True)
+        if not gdi.pon_caratula(os.path.join(AQUI, 'caratula', gdi.CARATULA), D) and not os.path.isfile(os.path.join(D, gdi.CARATULA)):
+            print('AVISO: falta programa/caratula/0GDTEX.PVR: el disco sale sin caratula en el menu de GDEMU.', flush=True)
         if edificios_pendientes(D):
             print('AVISO: ese disco es anterior a la 3.9.19: en algunas etapas los edificios de cerca siguen con menos detalle.')
             print('       Ese arreglo sale de la ISO (OutRun2DC.bat). Todo lo demas queda como en esta revision.', flush=True)
@@ -256,7 +258,7 @@ def main(a=None):
         gdi.escribe(hecho, os.path.join(AQUI, 'dc', '1ST_READ.BIN'), os.path.join(AQUI, 'dc', 'IP.BIN'), D, volumen='OUTRUN_DC')
         print('== comprobando la imagen', flush=True)
         comprueba_imagen(os.path.join(hecho, 'disc.gdi'), motor, ip); comprueba_datos(os.path.join(hecho, 'disc.gdi'), D)
-        nom = libre(base, 'OutRun_Clasica_%s' % rev); car = os.path.join(base, nom); listo = os.path.join(tmp, nom); os.makedirs(listo)
+        nom = libre(base, 'Outrun_DC_Clasica_%s' % rev); car = os.path.join(base, nom); listo = os.path.join(tmp, nom); os.makedirs(listo)
         for f in PISTAS: os.replace(os.path.join(hecho, f), os.path.join(listo, f))
         with open(os.path.join(listo, 'SHA256.txt'), 'w', encoding='ascii', newline='') as f:
             for x in PISTAS: f.write('%s  %s\r\n' % (sha256(os.path.join(listo, x)), x))

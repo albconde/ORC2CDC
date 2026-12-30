@@ -10831,3 +10831,10 @@ Medida (Flycast, piloto, -DDIAG_MS, mismos tramos; 3.9.28 -> 3.9.29), fps medios
 
 Probado en Flycast con mando: OutRun, INFARTO, campeonatos, CONTRARRELOJ, OUTRUN2SP y un tipo de mision de cada (0, 1, 2, 3 y 6), pausa,
 REINTENTAR (sigue la cancion de la radio) y marchas manuales. Sin probar en Android ni en la consola.
+
+## Caratula y nombre (clasica 3.9.30, 2026-12-30)
+
+- El disco se llama OUTRUN DC CLASICA (IP.BIN, en ASCII: sin tilde) y lleva en la raiz del track03 `0GDTEX.PVR`, 256x256 ARGB1555 twiddled, del
+  propietario. No va en el repositorio: `windows/construye.sh`, GDTEX=ruta. gdMENU y GDMENU Card Manager la leen del disco.
+- openMenu la busca por numero de producto en su BOX.DAT, no en el disco. El de la clasica es ahora ORC2CDC-C (ORC2CDC-R el de RetroCars): con
+  el mismo numero saldria la misma caratula en las dos. Sin cambios en el motor ni en las partidas guardadas.

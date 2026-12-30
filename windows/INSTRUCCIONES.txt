@@ -1,5 +1,5 @@
-OUTRUN 2006 COAST 2 COAST PARA DREAMCAST - PROGRAMA PARA WINDOWS (clasica, Rev 3.9.29)
-====================================================================================
+OUTRUN DC CLASICA (OutRun 2006 Coast 2 Coast para Dreamcast) - PROGRAMA PARA WINDOWS (Rev 3.9.30)
+=================================================================================================
 
 Crea el disco de Dreamcast a partir de TU copia del juego de PS2.
 
@@ -28,7 +28,7 @@ Arrastra su disc.gdi encima de COMPILA_REVISION.bat. Vale de la 3.9.18 en adelan
 algunas etapas siguen con menos detalle (eso solo se arregla desde la ISO). No vale un disco de RetroCars.
 Con un disco anterior a la 3.9.28, la copiloto tiene los corazones y las frases, pero le faltan dos gestos de las bifurcaciones, que
 salen de la ISO: COMPILA_REVISION.bat tu_disco\disc.gdi --iso tu_juego.iso
-Deja en la carpeta "entregas" OutRun_Clasica_X.X.XX con disc.gdi, sus tres pistas, SHA256.txt, LEEME.txt y CAMBIOS.txt, y al lado el
+Deja en la carpeta "entregas" Outrun_DC_Clasica_X.X.XX con disc.gdi, sus tres pistas, SHA256.txt, LEEME.txt y CAMBIOS.txt, y al lado el
 .zip, en partes de 400 MB si hace falta. No toca tu disco ni borra entregas anteriores. Hacen falta unos 5 GB libres.
 
 SI YA TIENES UN DISCO HECHO CON UNA VERSION ANTERIOR DE ESTE PROGRAMA

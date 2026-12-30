@@ -151,6 +151,7 @@ def main():
     informe('Logo de las vallas de AMD: %s' % (logo or 'ninguno (solo se quitan las vallas)'))
     regenera.regenera(iso, D, W, jobs, informe=informe, extras=os.path.join(car, 'extras'), logo=logo)   # (paso opcional)
     regenera.limpia(W)
+    if not gdi.pon_caratula(os.path.join(AQUI, 'caratula', gdi.CARATULA), D): informe('Sin programa/caratula/0GDTEX.PVR: el disco va sin caratula')
     informe('== GD-ROM en %s' % car)
     ultimo = [-1]
     def progreso(n, total):

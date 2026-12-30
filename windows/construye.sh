@@ -15,7 +15,7 @@ PYVER=3.13.17                                            # (la ultima 3.13 con e
 # las mismas versiones que el entorno de Linux donde se prueban los conversores (tools/instala_entorno.sh)
 RUEDAS="numpy==2.5.3 scipy==1.18.1 pillow==12.3.0 imageio-ffmpeg==0.8.1"
 KOS=${KOS_BASE:-/opt/toolchains/dc/kos}
-NOMBRE=${NOMBRE:-"OUTRUN DC PRUEBA"}                              # (el titulo del IP.BIN, el de tools/mkgdi.py)
+NOMBRE=${NOMBRE:-"OUTRUN DC CLASICA"}                              # (el titulo del IP.BIN, el de tools/mkgdi.py)
 DL=$SAL/descargas; P=$SAL/OutRun2DC; G=$P/programa
 rm -rf "$P"; mkdir -p "$DL/ruedas" "$G/python" "$G/tools/ps2" "$G/nativo" "$G/dc"
 
@@ -54,7 +54,7 @@ set +u; . "$KOS/environ.sh"; set -u
 # (desde la Rev 2.9.2.c sin SH4ZAM: las matematicas del SH-4 son Little Bloste, comun/lbloste.h, codigo propio)
 make -s -C "$REPO/demo" > /dev/null
 "$KOS_CC_BASE/bin/sh-elf-objcopy" -R .stack -O binary "$REPO/demo/demo.elf" "$G/dc/1ST_READ.BIN"
-"$KOS/utils/makeip/makeip" -g "$NOMBRE" -c HOMEBREW -n ORC2CDC -f "$G/dc/IP.BIN" > /dev/null
+"$KOS/utils/makeip/makeip" -g "$NOMBRE" -c HOMEBREW -n ORC2CDC-C -f "$G/dc/IP.BIN" > /dev/null
 git -C "$REPO" log -1 --format='demo de orc2cdc %h (%cs)' > "$G/dc/VERSION.txt"
 
 echo "== codigo"
@@ -70,6 +70,9 @@ sed 's/\r*$/\r/' "$REPO/windows/CAMBIOS.txt" > "$G/CAMBIOS.txt"            # (en
 RADIO_PNG=${RADIO_PNG:-$REPO/tools/radio/radio.png}
 [ -s "$RADIO_PNG" ] || { echo "falta el dibujo de la radio: RADIO_PNG=radio.png" >&2; exit 1; }
 mkdir -p "$G/tools/radio"; cp "$RADIO_PNG" "$G/tools/radio/radio.png"
+# GDTEX=0GDTEX.PVR (Rev 3.9.30): la caratula del disco para los menus de GDEMU, del usuario: igual, nunca en el repositorio
+[ -s "${GDTEX:-}" ] || { echo "falta la caratula: GDTEX=0GDTEX.PVR" >&2; exit 1; }
+mkdir -p "$G/caratula"; cp "$GDTEX" "$G/caratula/0GDTEX.PVR"
 # LOGO=logo.png (Rev 3.9.7): el logo del usuario para las vallas de AMD (tools/vallas.py) en programa/logo/; es del
 # usuario: va en el paquete, nunca en el repositorio. Sin LOGO, el paso de las vallas solo las quita.
 if [ -n "${LOGO:-}" ]; then mkdir -p "$G/logo"; cp "$LOGO" "$G/logo/$(basename "$LOGO")"; echo "   logo: $(basename "$LOGO")"; fi
